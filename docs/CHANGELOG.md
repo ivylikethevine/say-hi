@@ -8,6 +8,8 @@ in the list below, and nothing else is ever done to this file.
 
 ## Since 0.8.0
 
+- A `hi` typed in a session, and the target it connects on to, show the version of the checkout the first connect came from, in place of `unknown`.
+- The seven test and package-build base images behind upstream move to rebuilt ones, five of them closing fixable high and critical CVEs, and CI's bashcov and four of its actions move to current releases.
 - A pull request into `main` takes nine fewer CI runners, and the Debian and Ubuntu test and package-build images move to rebuilt bases that close the fixable high and critical CVEs the scan found in them.
 - The package check no longer warns about `exa`, which eza installs beside itself for compatibility.
 - A published release can no longer be changed: its tag and assets are fixed once it is out, and GitHub attests them.

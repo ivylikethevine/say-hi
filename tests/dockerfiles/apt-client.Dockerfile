@@ -15,7 +15,7 @@
 #
 # The dependabot.yml ignore for ubuntu's major/minor applies here as it does
 # to fish4.Dockerfile: the digest moves weekly, the tag does not.
-FROM ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac
+FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
 RUN apt-get update \
     && apt-get install -y --no-install-recommends openssh-client \
     && rm -rf /var/lib/apt/lists/* /etc/apt/sources.list.d/ubuntu.sources

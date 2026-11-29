@@ -191,7 +191,7 @@ jobs:
     # job-level so the cache step below and check_tool_versions.local.sh's
     # roster regex for the literal `BASHCOV_VERSION: "..."` both still find it
     env:
-      BASHCOV_VERSION: "4.0.0"
+      BASHCOV_VERSION: "4.0.3"
     concurrency:
       group: coverage-bashcov-${{ github.event.pull_request.number || 'main' }}-${{ matrix.shard }}
       cancel-in-progress: true

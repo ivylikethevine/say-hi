@@ -914,7 +914,7 @@ jobs:
           set -euo pipefail
           docker run --rm -v "$PWD/dist:/dist:ro" \
             -v "$RUNNER_TEMP/smoke.rsa.pub:/etc/apk/keys/say-hi.rsa.pub:ro" \
-            alpine:3.24@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a \
+            alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf \
             sh -c 'apk add /dist/say-hi_*_noarch.apk && sh -lc "hi --version" && ls /usr/share/say-hi/common/core.sh'
 
       # The reproducibility contract: the same commit builds byte-identical
@@ -978,7 +978,7 @@ jobs:
       # the store, and `nix run` starts hi. !cancelled(), so a red package step
       # above still gets nix's verdict.
       - if: ${{ !cancelled() }}
-        uses: cachix/install-nix-action@448cde739abec1eaf0646249e3d25bb8d9bc7702 # v31.11.2
+        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
 
       # --no-update-lock-file: a flake.lock that is missing or behind
       # flake.nix fails here instead of being rewritten for this run alone

@@ -438,6 +438,17 @@ function test_release_or_describe_empty_without_either() {
   ) || _hi_why dir
 }
 
+# a session's tree: no stamp and no .git, only what load() wrote there, which
+# a stamp still beats
+function test_release_or_describe_reads_the_sessions_version() {
+  local dir="$_HI_WORKDIR/treerelease" got
+  mkdir "$dir" && printf 'v1.2.3\n' >"$dir/hi.version" || _hi_why dir || return 1
+  got="$(_HI_RELEASE="" _HI_ROOT="$dir" _hi_release_or_describe)"
+  [ "$got" = v1.2.3 ] || _hi_why got dir || return 1
+  got="$(_HI_RELEASE=9.9.9 _HI_ROOT="$dir" _hi_release_or_describe)"
+  [ "$got" = 9.9.9 ] || _hi_why got dir
+}
+
 # _hi_interactive_extras sets the debian_chroot label and nothing for less:
 # no lesspipe, so no LESSOPEN or LESSCLOSE, whatever the box has installed
 function test_interactive_extras_leaves_less_alone() {
@@ -512,6 +523,7 @@ function run_core_target_tests() {
   _hi_check "Falls back to git describe against \$_HI_ROOT" test_release_or_describe_falls_back_to_git
   _hi_check "_hi_git_version names commits past a v* tag as <tag>+N" test_git_version_names_commits_past_the_tag
   _hi_check "Empty with neither a stamp nor a .git" test_release_or_describe_empty_without_either
+  _hi_check "Reads a session tree's hi.version" test_release_or_describe_reads_the_sessions_version
   _hi_check "_hi_interactive_extras sets nothing for less" test_interactive_extras_leaves_less_alone
 
   _hi_suite_end "core.sh (a bare target)"

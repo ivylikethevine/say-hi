@@ -183,6 +183,28 @@ function test_load_claims_its_tree_and_a_watcher_outlives_it() {
 }
 function _hi_pid_gone() { ! kill -0 "$1" 2>/dev/null; }
 
+# A session leaves the client's version in its disposable tree, where a `hi`
+# typed in it, with no $_HI_RELEASE, finds it for --version and for a relay's
+# next hop; an install's tree gets none.
+function test_tree_version_outlives_the_environment() {
+  local t other="$_HI_WORKDIR/treeversion-install" got want
+  t="$(_hi_scratch_tree treeversion common config load.sh hi.sh)" || _hi_why || return 1
+  mkdir -p "$other" || _hi_why other || return 1
+  (
+    _HI_RELEASE=v1.2.3 _HI_CLEANUP="$t" _HI_ROOT="$other"
+    _hi_tree_version
+    _HI_ROOT="$t/say-hi"
+    _hi_tree_version
+  )
+  [ ! -e "$other/hi.version" ] || _hi_because "a version landed outside the tree" || return 1
+  got="$(env -u _HI_RELEASE _HI_HOME="$t" _HI_ROOT="$t/say-hi" "$BASH" "$t/say-hi/hi.sh" --version 2>&1)"
+  [[ "$got" == "v1.2.3 (tree at "* ]] || _hi_because "hi --version in the session: $got" || return 1
+  # shellcheck disable=SC2016 # the child's to expand
+  got="$(env -u _HI_RELEASE _HI_HOME="$t" _HI_ROOT="$t/say-hi" "$BASH" -c 'source "$1"; DOMAIN=next; _hi_session_env' hop "$t/say-hi/hi.sh" 2>&1)"
+  printf -v want '_HI_RELEASE\t%s' v1.2.3
+  [[ "$got" == *"$want"* ]] || _hi_because "what a relay sends on: $got"
+}
+
 # _hi_held_session <tree> <timeout> - a session that holds its tree and ends
 # with its terminal gone, as a dropped one does: its pid and its watcher's
 # land in <tree>.ids. A child bash, since the claim is the shell's own pid.
@@ -751,6 +773,7 @@ function run_load_session_tests() {
   _hi_check "...and so does a box with no editor at all" _hi_load_editor_on "E=unset|V=unset|S=unset" "$(_hi_editorless_path)"
   _hi_check "clean_all removes the session rc dir at exit" test_load_cleans_up_its_session_rc_dir
   _hi_check "A session claims its tree, and a watcher removes it after a kill" test_load_claims_its_tree_and_a_watcher_outlives_it
+  _hi_check "A session leaves the client's version in its tree" test_tree_version_outlives_the_environment
   _hi_check "Prints the disconnect banner and footer" test_load_prints_the_disconnect_banner_and_footer
   _hi_check "Closes the OSC 133 mark pair with the shell's status" test_load_closes_the_prompt_mark_pair_on_exit
   _hi_check "Disconnect clock row follows \$_HI_HEADER_ORDER" test_load_disconnect_timestamp_follows_the_header_order

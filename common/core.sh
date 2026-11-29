@@ -820,12 +820,15 @@ function _hi_sanitize_var() {
 }
 
 # The version, unpresented: a packager's stamp (or the client's, shipped by
-# the ssh preamble) wins, else the checkout's, else nothing. Callers present it.
+# the ssh preamble) wins, else the checkout's, else the one load() left in a
+# session's tree, else nothing. Callers present it.
 function _hi_release_or_describe() {
   if [ -n "${_HI_RELEASE:-}" ]; then
     printf '%s\n' "$_HI_RELEASE"
   elif [ -d "$_HI_ROOT/.git" ]; then
     _hi_git_version "$_HI_ROOT"
+  elif [ -r "$_HI_ROOT/hi.version" ]; then
+    command cat "$_HI_ROOT/hi.version"
   fi
 }
 
