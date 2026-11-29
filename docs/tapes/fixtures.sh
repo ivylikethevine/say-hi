@@ -170,6 +170,9 @@ function up_container() { # <backend> <name> <flavor: debian|tools|web|zsh|fish|
   # resolver; docker's builds already go through it.
   local -a net=() run=(tail -f /dev/null) runopt=()
   [ "$backend" != podman ] || net=(--network=host)
+  # the tapes run sudo in these boxes, which refuses under no-new-privileges,
+  # and a docker daemon may default to it
+  [ "$backend" != docker ] || runopt=(--security-opt no-new-privileges=false)
   case "$flavor" in
   debian) image=debian:bookworm-slim ;;
   # the debian with your tools on it - git, nano, vim, bat, and a checkout under
@@ -187,7 +190,7 @@ function up_container() { # <backend> <name> <flavor: debian|tools|web|zsh|fish|
     "$backend" build "${net[@]}" -t hi-demo-web-img \
       -f "$_HI_ROOT/tests/dockerfiles/demo-web.Dockerfile" "$_HI_DEMO_DIR" >&2
     image=hi-demo-web-img run=(/sbin/init)
-    runopt=(--privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock -u root)
+    runopt+=(--privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock -u root)
     ;;
   # fish-bash is fish with bash beside it: a box hi can give a *full* session on, in fish
   # (fish leads the shell tree) - the overlay demo's second target, since
