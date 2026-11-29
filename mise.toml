@@ -16,7 +16,7 @@ vhs = "0.12.1"
 node = "24"
 # floats in CI too (the runner's own); only runs bashcov
 ruby = "3"
-"gem:bashcov" = "4.0.0"
+"gem:bashcov" = "4.0.3"
 
 [settings]
 # a prebuilt ruby rather than a half-hour compile

@@ -16,7 +16,7 @@
 # and version as tests/dockerfiles/frameworks/starship.sh, into /usr/local/bin
 # so every account has it. The installer leaves its download in /tmp (a
 # mktemp directory and its tarball), which demo.tape counts as left behind.
-FROM debian:bookworm-slim@sha256:99c0b25c46d0214d5a2091092e7908907dcaecd6a962cde0ac700acee222b6f3
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 # The checksum assertion below is a pipe, and a pipe in a RUN needs pipefail or
 # a failing `echo` is masked by sha256sum's status - DL4006, which
 # .hadolint.yaml records as a finding that was real and got fixed. Same

@@ -476,6 +476,14 @@ function _hi_tree_watch() {
   disown "$_hi_tree_watch_pid" 2>/dev/null || true
 }
 
+# The client's version, left in the tree for a `hi` typed in the session,
+# which inherits no $_HI_RELEASE (GLOSSARY: HI.47). Only into a tree this
+# session may remove, never an install's.
+function _hi_tree_version() {
+  [[ -n "${_HI_RELEASE:-}" && -n "${_HI_CLEANUP:-}" && "$_HI_ROOT" == "$_HI_CLEANUP"/* ]] || return 0
+  printf '%s\n' "$_HI_RELEASE" >"$_HI_ROOT/hi.version"
+}
+
 function load() {
   local start total
   start="$(_hi_now)"
@@ -488,6 +496,7 @@ function load() {
   # an ordinary ssh session can be kept from inside; an owner pane already is
   [ -z "${_HI_KEEP_AS:-}" ] || [ -n "${_HI_KEEP_MUX:-}" ] || _hi_keep_file >"$_HI_ROOT/hi.keep"
   _hi_keep_claim
+  _hi_tree_version
   # a tree a dropped session left, taken by this connect (common/keep.sh's
   # _hi_keep_held), still has the directory that session was in
   local banner=Connected

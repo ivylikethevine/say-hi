@@ -10,7 +10,7 @@
 #
 # iproute2 is for the starved case: it is what carries `tc`, which the case
 # runs inside the container to put netem on its eth0.
-FROM debian:bookworm-slim@sha256:99c0b25c46d0214d5a2091092e7908907dcaecd6a962cde0ac700acee222b6f3
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 RUN apt-get update && apt-get install -y --no-install-recommends \
       openssh-server bash dash zsh fish iproute2 \
     && rm -rf /var/lib/apt/lists/* \

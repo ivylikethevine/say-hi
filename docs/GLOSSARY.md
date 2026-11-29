@@ -830,6 +830,8 @@ machine and must never reach a target's process table. They are no roster
 names: `_hi_session_rc_setup` writes them into each session rc as plain
 assignments (HI.46), and fish hands them to its one `bash -c` through
 `__hi_bash`'s `set -fx` (a `-l` in the loop would be gone by then).
+`_HI_RELEASE` is also left in the tree, as `hi.version`, for a `hi` typed in
+the session: in the environment, a target's own hi would take it for its own.
 
 **Not covered**: a POSIX `sh` started in a session re-sources `paths.sh`
 through `$ENV` and dash cannot un-export; the bash-less fallback rc (HI.20)

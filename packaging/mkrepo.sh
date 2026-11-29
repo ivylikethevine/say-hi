@@ -49,8 +49,8 @@ _HI_APK_ARCHES="x86_64 aarch64"
 # does. Not trixie yet: its createrepo_c 1.2 writes .zst repodata
 # where bookworm's writes .gz, a change to what every existing dnf/yum client
 # of the published repository reads.
-_HI_ALPINE_IMAGE="alpine:3.24@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a"
-_HI_DEBIAN_IMAGE="debian:bookworm-slim@sha256:99c0b25c46d0214d5a2091092e7908907dcaecd6a962cde0ac700acee222b6f3"
+_HI_ALPINE_IMAGE="alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf"
+_HI_DEBIAN_IMAGE="debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e"
 _HI_USAGE="Usage: mkrepo.sh [--dist <dir>] [--outdir <dir>] [--gpg-key <file> [--public-key <asc>]] [--apk-key <file>] [--base-url <url>] [--tarball <file>]"
 
 function usage() {

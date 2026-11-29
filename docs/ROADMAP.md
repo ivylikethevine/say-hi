@@ -7,18 +7,21 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 
 ## Where it stands
 
-As of 2026-11-21, branch `dev`.
+As of 2026-11-29, branch `dev`.
 
-- Every entry waits on something outside this checkout: ci-shared's batch
-  (1), the 1.0.0 tag (2), or an upstream account or review (4 to 6).
-- `rerun-timeouts.yml` is still here, with its line in CONTRIBUTING.md's
-  _What CI runs_; ci-shared drops it only after its stuck-runner workaround
-  goes.
+- v0.8.8 is out (2026-11-26), from a commit CI passed.
+- Every entry waits on something outside this checkout: the shared CI files'
+  batch (1), the 1.0.0 tag (2), or an upstream account or review (4 to 6).
+- Not run: the suites over the session tree's `hi.version`, a connect on from a
+  session to a second target, the container suites on the repinned test images,
+  and CI on the moved actions and bashcov 4.0.3.
+- Open work that is no entry here: the unticked items of
+  [the simplify pass](plans/simplify-pass.md).
 - Open question: when the 1.0.0 tag is cut, and whether 2 lands before it.
 
 ## Order of work
 
-- 1, once ci-shared's batch drops `rerun-timeouts.yml`.
+- 1, once the shared CI files' batch drops `rerun-timeouts.yml`.
 - 2, with the 1.0.0 tag.
 - 4, 5 and 6 after it, each when its upstream allows.
 
@@ -30,22 +33,20 @@ Nothing that can start in this checkout.
 
 ### 1. Fewer workflows (S)
 
-Gone: `usage.yml`, now `pages.yml`'s `render-usage` job, `apple-container.yml`,
-whose finding is COMPATIBILITY.md's row, and `cancel-closed-pr.yml`, cut in
-ci-shared's batch. Left: `rerun-timeouts.yml`, which retries hung jobs where
-the rule is to fix slow jobs in code, ci-shared's and so cut in its batch once
-the stuck runners it retries are fixed upstream and ci-shared's workaround for
-them is gone. The six scanners stay as they are: dependency review blocks a new
-dependency with a high advisory at the PR, and the image scan, the link check
-and the tool-versions report each opened issues that were acted on.
-CONTRIBUTING.md's _What CI runs_ has a line per workflow.
+`rerun-timeouts.yml` retries hung jobs, where the rule is to fix a slow job in
+code. It is a shared CI file, so it is cut in that batch, once the stuck runners
+it retries are fixed upstream and the workaround for them is gone. The six
+scanners stay as they are: dependency review blocks a new dependency with a high
+advisory at the PR, and the image scan, the link check and the tool-versions
+report each opened issues that were acted on.
 
-- **Do:** the cut in ci-shared's batch, and drop its line.
+- **Do:** delete the workflow in that batch, with its line in CONTRIBUTING.md's
+  _What CI runs_.
 - **Ticks when:** `rerun-timeouts.yml` is gone from this repository.
 
 ### 2. The pre-1.0 conversions go at the tag (S)
 
-`scripts/convert_settings.sh` (23 KB, 12 functions) rewrites overlay shapes
+`scripts/convert_settings.sh` (24 KB, 12 functions) rewrites overlay shapes
 nothing after the tag has a contract for.
 
 - **Do:** keep the entry point, which `--install`, `--configure` and
