@@ -10,8 +10,9 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 As of 2026-11-29, branch `dev`.
 
 - v0.8.8 is out (2026-11-26), from a commit CI passed.
-- Every entry waits on something outside this checkout: the shared CI files'
-  batch (1), the 1.0.0 tag (2), or an upstream account or review (4 to 6).
+- 7 and 8, the packages' GPG key, can start here. Every other entry waits on
+  something outside this checkout: the shared CI files' batch (1), the 1.0.0 tag
+  (2), or an upstream account or review (4 to 6).
 - Not run: the suites over the session tree's `hi.version`, a connect on from a
   session to a second target, the container suites on the repinned test images,
   and CI on the moved actions and bashcov 4.0.3.
@@ -21,13 +22,38 @@ As of 2026-11-29, branch `dev`.
 
 ## Order of work
 
+- 7, then 8, which restores into the keyring 7 describes.
 - 1, once the shared CI files' batch drops `rerun-timeouts.yml`.
 - 2, with the 1.0.0 tag.
 - 4, 5 and 6 after it, each when its upstream allows.
 
 ## Now
 
-Nothing that can start in this checkout.
+### 7. The packages' GPG key is made outside the everyday keyring (S)
+
+[RELEASING.md](RELEASING.md)'s _Setting it up, once_ makes the key in the
+default keyring with `--passphrase ''`, so the secret key stays there
+unprotected after the export, and a gpg-agent set to
+`no-allow-loopback-pinentry` refuses the command.
+
+- **Do:** make and export the key under a throwaway `GNUPGHOME` (`mktemp -d`),
+  removed once `say-hi.gpg.key` and `packaging/gpg/say-hi.asc` are written.
+- **Ticks when:** the documented commands leave no secret key in `~/.gnupg`, and
+  run where the everyday agent takes no loopback pinentry.
+
+### 8. The packages' GPG key at rest (S)
+
+The runner's copy, `GPG_SIGNING_KEY`, has no passphrase because nothing there
+can type one. RELEASING.md says nothing of any other copy: where one is kept,
+how it is protected, or how it comes back for a rotation.
+
+- **Do:** write that the one copy outside the secret is offline and under a
+  passphrase, that a keyring a maintainer works in holds none, and how it is
+  restored into a throwaway `GNUPGHOME` to rotate or export again. A restore is
+  tried, its signature verified against `packaging/gpg/say-hi.asc`, before any
+  other copy is removed.
+- **Ticks when:** those steps are in RELEASING.md, and a restore from the
+  offline copy has verified against the committed public key.
 
 ## On hold
 
