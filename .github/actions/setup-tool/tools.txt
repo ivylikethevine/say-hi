@@ -86,7 +86,7 @@ actionlint|1.7.12|tar.gz|https://github.com/rhysd/actionlint/releases/download/v
 # Every target installs zizmor from here, never from a Python lock: the shared
 # workflows' inline ignores hold on this version, and another can read them
 # differently (1.31.0 missed one on `on:` that 1.31.1 honours).
-zizmor|1.33.0|tar.gz|https://github.com/zizmorcore/zizmor/releases/download/v%v/zizmor-x86_64-unknown-linux-gnu.tar.gz|--version|github:zizmorcore/zizmor||d38ea7058985610f989e1798dba346962dbec479858d14306e1f2202116563ad
+zizmor|1.33.1|tar.gz|https://github.com/zizmorcore/zizmor/releases/download/v%v/zizmor-x86_64-unknown-linux-gnu.tar.gz|--version|github:zizmorcore/zizmor||3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43
 # A pin, not `releases/latest`: new rules arrive as a reviewed bump instead of
 # changing what an unrelated PR's lint reports.
 hadolint|2.15.1|raw|https://github.com/hadolint/hadolint/releases/download/v%v/hadolint-linux-x86_64|--version|github:hadolint/hadolint||c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507
@@ -100,7 +100,7 @@ lychee|0.24.2|tar.gz|https://github.com/lycheeverse/lychee/releases/download/lyc
 gitleaks|8.30.1|tar.gz|https://github.com/gitleaks/gitleaks/releases/download/v%v/gitleaks_%v_linux_x64.tar.gz|version|github:gitleaks/gitleaks||551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
 # For .claude/plan-scan, whose patterns need PCRE2: the musl release is built
 # with it, where the runner image's apt ripgrep may not be.
-rg|15.2.0|tar.gz|https://github.com/BurntSushi/ripgrep/releases/download/%v/ripgrep-%v-x86_64-unknown-linux-musl.tar.gz|--pcre2-version|github:BurntSushi/ripgrep||33e15bcf1624b25cdd2a55813a47a2f95dbe126268203e76aa6a585d1e7b149c
+rg|16.0.0|tar.gz|https://github.com/BurntSushi/ripgrep/releases/download/%v/ripgrep-%v-x86_64-unknown-linux-musl.tar.gz|--pcre2-version|github:BurntSushi/ripgrep||54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0
 typos|1.52.2|tar.gz|https://github.com/crate-ci/typos/releases/download/v%v/typos-v%v-x86_64-unknown-linux-musl.tar.gz|--version|github:crate-ci/typos||3b13d1291281d39d01822e54035636487a7a0f228e70097899b1e33aeb0e7e93
 # Every lockfile as Scorecard's Vulnerabilities check reads it, before a merge
 # rather than after. Like trivy, the advisories are fetched on every run,
