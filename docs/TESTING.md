@@ -548,6 +548,13 @@ lychee (settings in `lychee.toml`) offline over the tracked Markdown, so a
 broken relative link or `#fragment` fails the PR that makes it;
 `link-check.yml`'s weekly sweep checks the external URLs.
 
+`tests/check.sh --fast` is the quick lint between two runs of the group: its
+single-file checks alone (shellcheck behind the same guard, shfmt,
+checkbashisms, typos, markdownlint, prettier), by the same commands, over the
+files changed since the last push, with the tools on `PATH` at whatever
+version. It starts no container and runs no suite; the sweeps over the whole
+tree (`dialects`, `drift`, `drift_docs`) are the group's alone.
+
 **`shellcheck`** (`tests/lint/shellcheck_test.sh`) — one check, and most of
 the group's cost. A fatal guard runs **before** it: every `source` of a
 `$_HI_CONFIG_DIR/...` path must carry a `# shellcheck source=` directive, or
