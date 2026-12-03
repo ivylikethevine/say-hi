@@ -657,10 +657,10 @@ jobs:
               _HI_HOME=/home/hi/hi-tree _HI_RUN_DEADLINE=420 bash tests/test_runner.sh --host-report --group fast"'
 
   # The checks that take seconds and need no setup of their own, on one runner:
-  # actionlint, the workflow conventions, zizmor, gitleaks, hadolint, and a pull
-  # request's usage render. Each gate's step is continue-on-error, so a finding
-  # in one does not stop the next from reporting; the trailing step fails the
-  # job if any did. Keep this job on the ruleset's required checks: gitleaks
+  # actionlint, the workflow conventions, zizmor, gitleaks, plan-scan, hadolint,
+  # and a pull request's usage render. Each gate's step is continue-on-error,
+  # so a finding in one does not stop the next from reporting; the trailing
+  # step fails the job if any did. Keep this job on the ruleset's required checks: gitleaks
   # is a merge gate (docs/CONTRIBUTING.md).
   #
   # Local actions are `uses: ./.github/...`, not zizmor's `$/...`
@@ -703,7 +703,7 @@ jobs:
       # PATH - pin it so both tools lint shell with the same version
       - uses: ./.github/actions/setup-tools
         with:
-          tools: shellcheck actionlint zizmor gitleaks hadolint freeze
+          tools: shellcheck actionlint zizmor gitleaks rg hadolint freeze
 
       - id: actionlint
         name: Lint the workflows
@@ -736,6 +736,19 @@ jobs:
         name: Scan the full history for secrets
         continue-on-error: true
         run: gitleaks git --redact --no-banner --verbose .
+
+      # The committed plans (docs/plans/) and agent rules (.claude/rules/), for
+      # a developer's paths, addresses and names, and through gitleaks for
+      # secrets: both are public once merged. The scan blocks the login it
+      # runs as, which here is a word a plan about CI spells, so the allow
+      # file excuses it.
+      - id: plan-scan
+        name: Scan the plans and agent rules
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/plan-scan"
+          printf 'runner\n' >"$RUNNER_TEMP/plan-scan/allow"
+          PLAN_SCAN_DIR="$RUNNER_TEMP/plan-scan" .claude/plan-scan
 
       # Advisory, not a gate: a dockerfile nit has never shipped a bug.
       # ./.github/actions/advisory-note restates the verdict as a warning in the
@@ -798,7 +811,7 @@ jobs:
         if: >-
           steps.actionlint.outcome == 'failure' || steps.lint-workflows.outcome == 'failure'
           || steps.zizmor.outcome == 'failure' || steps.gitleaks.outcome == 'failure'
-          || steps.usage.outcome == 'failure'
+          || steps.plan-scan.outcome == 'failure' || steps.usage.outcome == 'failure'
         run: exit 1
 
   # Per-command profiles of the same four hot paths, through timep in the
