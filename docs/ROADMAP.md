@@ -26,6 +26,7 @@ As of 2026-11-29, branch `dev`.
 - 1, once the shared CI files' batch drops `rerun-timeouts.yml`.
 - 2, with the 1.0.0 tag.
 - 4, 5 and 6 after it, each when its upstream allows.
+- 9, any time: nothing waits on it.
 
 ## Now
 
@@ -119,7 +120,16 @@ The flake in this repository is the nix channel until then
 
 ## Later
 
-Nothing beyond the stages above.
+### 9. Dev tools in standing use leave `tests/scratch/` (S)
+
+`tests/scratch/` is for one-offs, and five scripts there are named as tools:
+`shard_costs.sh` by `tests/test_runner.sh` and its harness test, and
+`bsd_vm.sh`, `run_cases.sh`, `trace_volume.sh` and `trace_sweep.sh` by
+[TESTING.md](TESTING.md).
+
+- **Do:** move them to `tests/`, with every mention, and give each a case
+  where one runs without a VM or a CI run's data.
+- **Ticks when:** nothing outside `tests/scratch/` names a file in it.
 
 ## Decisions
 
