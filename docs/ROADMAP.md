@@ -136,6 +136,23 @@ The flake in this repository is the nix channel until then
 What was weighed and not shipped lives with its subject:
 [COMPATIBILITY.md](COMPATIBILITY.md) for targets, OSes and shells, and
 [RELEASING.md](RELEASING.md#channels-weighed-and-not-shipped) for channels.
+Decided against, with no subject doc of their own:
+
+- **A CI suite for finch.** `setup-backends` does not install finch, so its
+  suite would be a row that always reads SKIPPED. Its apt package comes from
+  AWS's own repository; the distributions' package named finch is another
+  program.
+- **The shipped tree under `src/`.** `$_HI_ROOT` is the checkout root,
+  `/usr/share/say-hi` and the unpacked payload root at once, which a move would
+  end.
+- **Splitting a file for its length.** `hi.sh`, `common/core.sh`,
+  `common/header.sh`, the workflows, [GLOSSARY.md](GLOSSARY.md) and `hi.1` stay
+  whole. A split follows a feature that can be switched off and left out, as
+  `common/keep.sh` did.
+- **A core-first payload.** Starting the session on a core subset of the tree
+  while the rest lands saves one round trip, on a cold ssh connect with no
+  command and a small overlay, and nothing for containers or `hi host cmd`. It
+  costs a rewrite of the boot probe and bounded waits in the session files.
 
 ## Done
 
