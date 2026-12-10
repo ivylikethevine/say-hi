@@ -287,11 +287,16 @@ function _hi_session_rc_setup() {
 
   _hi_session_sh_rc '[ -r "$HOME/.bashrc" ] && . "$HOME/.bashrc"' "$_HI_BASHRC" "$dir/bashrc"
 
-  # ZDOTDIR moves *all* of zsh's startup files, so the target's .zshenv needs
-  # a shim (.zprofile/.zlogin are login-shell only). A .zshenv that sets
-  # ZDOTDIR itself would have zsh read that directory's .zshrc and never
-  # hi's, so the shim runs it with ZDOTDIR unset, keeps what it chose, and
-  # points zsh back here; the .zshrc sources the target's under that ZDOTDIR.
+  # ZDOTDIR moves *all* of zsh's startup files, so each of the target's needs
+  # a shim. A .zshenv that sets ZDOTDIR itself would have zsh read that
+  # directory's .zshrc and never hi's, so its shim runs it with ZDOTDIR unset,
+  # keeps what it chose, and points zsh back here; the others source the
+  # target's file under that ZDOTDIR. The session's zsh is a login shell
+  # (_hi_session_shell_cmd), so .zprofile and .zlogin have theirs: an ssh
+  # login reads both, and Homebrew's shellenv line is a .zprofile's. An
+  # /etc/zprofile may have rebuilt $PATH by then (Alpine's sources
+  # /etc/profile), so the overlay's bin/ goes back on it.
+  local f bin=""
   printf -v q '%q' "$dir"
   {
     printf 'unset ZDOTDIR\n'
@@ -299,12 +304,20 @@ function _hi_session_rc_setup() {
     printf '_hi_zdotdir="${ZDOTDIR:-$HOME}"\n'
     printf 'export ZDOTDIR=%s\n' "$q"
   } >"$dir/.zshenv"
-  printf -v zsh_rc '%s\n%s\n%s\n%s' \
-    'ZDOTDIR="${_hi_zdotdir:-$HOME}"' \
-    '[ -r "$ZDOTDIR/.zshrc" ] && . "$ZDOTDIR/.zshrc"' \
-    "export ZDOTDIR=$q" \
-    'unset _hi_zdotdir'
-  _hi_session_sh_rc "$zsh_rc" "$_HI_ZSHRC" "$dir/.zshrc"
+  [ -z "${_HI_CONFIG_DIR:-}" ] || [ ! -d "$_HI_CONFIG_DIR/bin" ] || printf -v bin '%q' "$_HI_CONFIG_DIR/bin"
+  for f in .zprofile .zshrc .zlogin; do
+    printf -v zsh_rc 'ZDOTDIR="${_hi_zdotdir:-$HOME}"\n[ -r "$ZDOTDIR/%s" ] && . "$ZDOTDIR/%s"\nexport ZDOTDIR=%s' "$f" "$f" "$q"
+    case "$f" in
+    .zprofile)
+      {
+        printf '%s\n' "$zsh_rc"
+        [ -z "$bin" ] || printf '[[ ":$PATH:" == *:%s:* ]] || PATH="$PATH":%s\n' "$bin" "$bin"
+      } >"$dir/$f"
+      ;;
+    .zshrc) _hi_session_sh_rc "$zsh_rc"$'\n''[[ -o login ]] || unset _hi_zdotdir' "$_HI_ZSHRC" "$dir/$f" ;;
+    *) printf '%s\n' "$zsh_rc" 'unset _hi_zdotdir' >"$dir/$f" ;;
+    esac
+  done
 
   # fish reads config.fish before -C, so the host's config is already in place
   # by the time this is sourced - the same order as above, for free. The
@@ -344,8 +357,10 @@ function _hi_session_shell_cmd() {
   case "$1" in
   bash) shell_cmd=(bash --rcfile "$_HI_SESSION_RC_DIR/bashrc" -i) ;;
   fish) shell_cmd=(fish -C "source $_HI_SESSION_RC_DIR/fish.config" -i) ;;
-  # zsh included: _hi_session_rc_setup already exported ZDOTDIR, so `zsh -i`
-  # needs nothing more than any other shell here
+  # _hi_session_rc_setup already exported ZDOTDIR; a login shell, so the
+  # target's .zprofile and .zlogin run as an ssh login runs them, where
+  # bash's login files are restored by hand (_hi_restore_profile)
+  zsh) shell_cmd=(zsh -l -i) ;;
   *) shell_cmd=("$1" -i) ;;
   esac
 }

@@ -515,7 +515,7 @@ function _hi_plugin_off() {
 # a next hop; <off> toggles are tested there. Each line is written once.
 # Builtins only: every connect runs it. GLOSSARY: HI.62
 function _hi_overlay_wiring() {
-  local _hi_ow_out="$1" _hi_ow_m _hi_ow_r _hi_ow_ws _hi_ow_g _hi_ow_p _hi_ow_v _hi_ow_l _hi_ow_n _hi_ow_all=$'\n'
+  local _hi_ow_out="$1" _hi_ow_m _hi_ow_r _hi_ow_ws _hi_ow_g _hi_ow_p _hi_ow_v _hi_ow_l _hi_ow_n _hi_ow_a _hi_ow_all=$'\n'
   local _hi_wr_kind _hi_wr_vars _hi_wr_names _hi_wr_env _hi_wr_cmd _hi_wr_words
   shift
   for _hi_ow_m; do
@@ -560,8 +560,20 @@ function _hi_overlay_wiring() {
         # body back for $EDITOR, and a quote inside one does not survive
         # that. No trailing blank either, which would have the shell expand
         # the next word as an alias too.
-        _hi_ow_v="${_hi_wr_env:+env $_hi_wr_env}$_hi_wr_cmd${_hi_wr_words:+ $_hi_wr_words}"
-        case "$_hi_wr_words" in *=) _hi_ow_v="$_hi_ow_v$_hi_ow_p" ;; *) _hi_ow_v="$_hi_ow_v${_hi_ow_p:+ $_hi_ow_p}" ;; esac
+        _hi_ow_a="${_hi_wr_words:+ $_hi_wr_words}"
+        case "$_hi_wr_words" in *=) _hi_ow_a="$_hi_ow_a$_hi_ow_p" ;; *) _hi_ow_a="$_hi_ow_a${_hi_ow_p:+ $_hi_ow_p}" ;; esac
+        _hi_ow_v="$_hi_wr_cmd"
+        if [ "$_hi_wr_cmd" = nano ]; then
+          # nano through common/nano.sh, told how many of the words are
+          # hi's: it picks the nano at each run, and passes over the pico
+          # macOS keeps under that name, which takes a flag's path as the
+          # file to edit
+          _hi_ow_n=0
+          # shellcheck disable=SC2086 # the split is the count
+          for _hi_ow_v in $_hi_ow_a; do _hi_ow_n=$((_hi_ow_n + 1)); done
+          _hi_ow_v="sh \$_HI_ROOT/common/nano.sh $_hi_ow_n"
+        fi
+        _hi_ow_v="${_hi_wr_env:+env $_hi_wr_env}$_hi_ow_v$_hi_ow_a"
         _hi_ow_l="${_hi_ow_l}command -v $_hi_wr_cmd >/dev/null 2>&1"
         _hi_ow_n="$_hi_wr_names,"
         while [ -n "$_hi_ow_n" ]; do

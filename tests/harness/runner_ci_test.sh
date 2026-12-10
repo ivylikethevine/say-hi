@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # The shipped suite table against the workflows that run it: repo text, which
-# gives the same answer on every platform, so the ci group runs it once.
+# gives the same answer on every platform, so the ci group runs it once. The
+# dev tools beside the runner have their cases here too, each in a tree of its
+# own.
 # A part of runner_test.sh, a suite of its own so the Windows shards split them.
 # The preamble's source line is runner_test.sh's - it sources the harness, and
 # holds the helpers the parts share (GLOSSARY: HI.34).
@@ -244,7 +246,7 @@ function test_cost_tables_name_the_suites_they_deal() {
       case "$keys" in *" $n "*) ;; *) bad="$bad $var:$n(missing)" ;; esac
     done
   done
-  [ -z "$bad" ] || _hi_because "cost tables out of step with the suite table:$bad - refresh them (tests/scratch/shard_costs.sh)"
+  [ -z "$bad" ] || _hi_because "cost tables out of step with the suite table:$bad - refresh them (tests/shard_costs.sh)"
 }
 
 # coverage.yml's sweep takes its slices dealt by bashcov's costs
@@ -304,6 +306,131 @@ function test_every_suite_script_on_disk_is_in_the_table() {
   [ -z "$missing" ] || _hi_because "suites on disk but not in the runner's table:$missing"
 }
 
+# _hi_tool_tree <name> <tool...> - a tree under $_HI_WORKDIR/<name> holding
+# copies of the named tests/ tools, each of which finds its tree from its own
+# path and writes under that tree's local/; prints the tree
+function _hi_tool_tree() {
+  local tree="$_HI_WORKDIR/$1/say-hi" tool
+  shift
+  mkdir -p "$tree/tests"
+  for tool in "$@"; do cp "$_HI_ROOT/tests/$tool" "$tree/tests/$tool"; done
+  printf '%s' "$tree"
+}
+
+# tests/run_cases.sh: of a suite's cases, the ones a word names and no other,
+# a continued line read as one, run with no inherited _HI_*, the suite's
+# status its own, and the copy it ran gone after
+function test_run_cases_runs_the_named_cases_alone() {
+  local tree out rc=0
+  tree="$(_hi_tool_tree runcases run_cases.sh)"
+  # shellcheck disable=SC2016 # the stand-in harness's own text
+  printf '%s\n' 'function _hi_check() { printf "ran:%s\n" "$2"; }' >"$tree/tests/test_lib.sh"
+  # shellcheck disable=SC2016 # the stand-in suite's own text
+  printf '%s\n' 'source "$_HI_TEST_LIB"' \
+    'printf "stray:%s beside:%s\n" "${_HI_STRAY:-none}" "${BASH_SOURCE[0]%/*}"' \
+    '_hi_check one test_one' "_hi_check two \\" '  test_two' '_hi_check three test_three' 'exit 3' \
+    >"$tree/tests/mini_test.sh"
+  out="$(_HI_STRAY=1 "$tree/tests/run_cases.sh" mini_test.sh test_two three 2>&1)" || rc=$?
+  [ "$rc" -eq 3 ] && [ "$out" = "stray:none beside:$tree/tests"$'\n'"ran:test_two"$'\n'"ran:test_three" ] ||
+    _hi_why rc out || return 1
+  out="$(ls "$tree/local" 2>&1)"
+  [ -z "$out" ] || _hi_because "run_cases.sh left its copy behind: $out" || return 1
+  out="$("$tree/tests/run_cases.sh" none_test.sh x 2>&1)" && rc=0 || rc=$?
+  [ "$rc" -eq 2 ] && [[ "$out" == *"no suite at $tree/tests/none_test.sh"* ]] || _hi_why rc out
+}
+
+# _hi_trace_tree <name> - a _hi_tool_tree of the trace tools and a suite table
+# of three: in the fast group one suite of many traced lines and one of few
+function _hi_trace_tree() {
+  local tree
+  tree="$(_hi_tool_tree "$1" trace_volume.sh trace_sweep.sh)"
+  printf '%s\n' '  "fast:idle:idle_test.sh"' '  "fast:busy:busy_test.sh"' '  "ci:other:idle_test.sh"' \
+    >"$tree/tests/test_runner.sh"
+  printf '%s\n' 'function busy_work() { for i in 1 2 3 4 5 6 7 8 9; do :; done; }' busy_work \
+    >"$tree/tests/busy_test.sh"
+  printf '%s\n' ':' >"$tree/tests/idle_test.sh"
+  printf '%s' "$tree"
+}
+
+# tests/trace_volume.sh: a suite from the table run under xtrace, its trace
+# lines counted by file and by function into local/trace-<suite>/, the raw
+# trace dropped. Run as from a prompt: a coverage sweep's own xtrace stays out.
+function test_trace_volume_counts_a_suites_trace_lines() {
+  local tree out rc=0
+  tree="$(_hi_trace_tree tracevolume)"
+  out="$(env -u SHELLOPTS -u BASH_XTRACEFD "$tree/tests/trace_volume.sh" busy 5 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] && [[ "$out" == "busy: exit 0, "*" trace lines"$'\n'* && "$out" == *" busy_test.sh:busy_work"* ]] ||
+    _hi_why rc out || return 1
+  [ -f "$tree/local/trace-busy/volume.txt" ] && [ ! -e "$tree/local/trace-busy/trace" ] ||
+    _hi_because "no volume.txt, or the raw trace kept, in $tree/local/trace-busy" || return 1
+  out="$(env -u SHELLOPTS -u BASH_XTRACEFD "$tree/tests/trace_volume.sh" nosuch 2>&1)" && rc=0 || rc=$?
+  [ "$rc" -eq 1 ] && [[ "$out" == *"no suite nosuch in tests/test_runner.sh"* ]] || _hi_why rc out
+}
+
+# tests/trace_sweep.sh: every suite of the groups named and no other group's,
+# ranked by trace lines into local/trace-sweep.txt
+function test_trace_sweep_ranks_a_groups_suites() {
+  local tree out rc=0
+  tree="$(_hi_trace_tree tracesweep)"
+  out="$(env -u SHELLOPTS -u BASH_XTRACEFD "$tree/tests/trace_sweep.sh" 2 fast 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] && [[ "$out" == "busy: exit 0, "*$'\n'"idle: exit 0, "*" trace lines" && "$out" != *other:* ]] ||
+    _hi_why rc out || return 1
+  [ -f "$tree/local/trace-sweep.txt" ] || _hi_because "no ranking at $tree/local/trace-sweep.txt"
+}
+
+# _hi_gh_stub <dir> - a gh in <dir> that answers shard_costs.sh's calls: the
+# repository, two job ids for any run, a job's name, and a job's log from
+# <dir>/log.<id>
+function _hi_gh_stub() {
+  # shellcheck disable=SC2016 # the stub's own text
+  _hi_script "$1/gh" '#!/usr/bin/env bash' 'case "$*" in' \
+    '"repo view"*) printf "o/r\n" ;;' \
+    '*/jobs\?per_page=*) printf "11\n12\n" ;;' \
+    '*/logs) id="${3%/logs}" && cat "${0%/*}/log.${id##*/}" ;;' \
+    '*"--jq .name") printf "bashcov over the suite sweep (%s)\n" "${2##*/}" ;;' \
+    '*) exit 1 ;;' 'esac'
+}
+
+# tests/shard_costs.sh over a stand-in gh: a run's summary tables read into a
+# cost table, a suite in two jobs keeping the larger figure and a row outside
+# the summary left out; then a coverage run's tracing stamps, each suite timed
+# to the next stamp or its job's end
+function test_shard_costs_reads_a_run_into_cost_tables() {
+  local tree bin="$_HI_WORKDIR/shardgh" at=2026-01-01T00 out err rc=0
+  tree="$(_hi_tool_tree shardcosts shard_costs.sh)"
+  _hi_gh_stub "$bin"
+  printf '%s\n' "$at:00:00.0000000Z coverage: tracing alpha" "$at:00:30.0000000Z coverage: tracing beta" \
+    "$at:01:10.0000000Z Post job cleanup." "$at:02:00.0000000Z | early PASS 50.0s" \
+    "$at:02:00.0000000Z = Summary =" "$at:02:00.0000000Z | SUITE STATUS TIME" \
+    "$at:02:00.0000000Z | alpha PASS 12.4s" "$at:02:00.0000000Z | beta FAILED 3.6s" \
+    "$at:02:00.0000000Z | TOTAL 16.0s" >"$bin/log.11"
+  printf '%s\n' "$at:00:05.0000000Z coverage: tracing gamma" "$at:00:25.0000000Z Post job cleanup." \
+    "$at:02:00.0000000Z = Summary =" "$at:02:00.0000000Z | alpha PASS 20.6s" \
+    "$at:02:00.0000000Z | TOTAL 20.6s" >"$bin/log.12"
+  out="$(PATH="$bin:$PATH" "$tree/tests/shard_costs.sh" 7 '^e2e' E2E 2>"$bin/err")" || rc=$?
+  err="$(cat "$bin/err")"
+  [ "$rc" -eq 0 ] && [ "$out" = $'_HI_TEST_COSTS_E2E="\n  alpha:21 beta:4\n"' ] && [ "$err" = "# 2 suites, 25s" ] ||
+    _hi_why rc out err || return 1
+  [ -s "$tree/local/shard-costs-7.txt" ] || _hi_because "no rows at $tree/local/shard-costs-7.txt" || return 1
+  out="$(PATH="$bin:$PATH" "$tree/tests/shard_costs.sh" 8 --coverage 2>"$bin/err")" || rc=$?
+  err="$(cat "$bin/err")"
+  [ "$rc" -eq 0 ] && [ "$out" = $'_HI_TEST_COSTS_BASHCOV="\n  beta:40 alpha:30 gamma:20\n"' ] || _hi_why rc out err
+}
+
+# tests/bsd_vm.sh with no VM up: its usage for no command, through the last
+# example, and sync and down each saying there is none
+function test_bsd_vm_says_when_no_vm_is_up() {
+  local tree out rc=0
+  tree="$(_hi_tool_tree bsdvm bsd_vm.sh)"
+  out="$("$tree/tests/bsd_vm.sh" 2>&1)" || rc=$?
+  [ "$rc" -eq 2 ] && [[ "$out" == *"Usage: tests/bsd_vm.sh <command> [args]"*"tests/bsd_vm.sh sh "* ]] ||
+    _hi_why rc out || return 1
+  out="$("$tree/tests/bsd_vm.sh" sync 2>&1)" && rc=0 || rc=$?
+  [ "$rc" -eq 1 ] && [ "$out" = "VM not running: tests/bsd_vm.sh up" ] || _hi_why rc out || return 1
+  out="$("$tree/tests/bsd_vm.sh" down 2>&1)" && rc=0 || rc=$?
+  [ "$rc" -eq 0 ] && [ "$out" = "not running" ] || _hi_why rc out
+}
+
 function run_runner_ci_tests() {
   _hi_runner_begin
 
@@ -330,6 +457,13 @@ function run_runner_ci_tests() {
   _hi_check_requires ruby "coverage_v2.sh --merge ranks and figures the subject alone" test_coverage_v2_merge_reports_the_subject_alone
   _hi_check_requires ruby "...and writes no figure where the subject has no line" test_coverage_v2_merge_writes_no_figure_without_the_subject
   _hi_check "Each group selects only its own" test_every_group_selects_only_its_own_suites
+
+  _hi_h2 "Testing: the dev tools beside the runner"
+  _hi_check "run_cases.sh runs the cases a word names and no other" test_run_cases_runs_the_named_cases_alone
+  _hi_check "trace_volume.sh counts a suite's trace lines by file and function" test_trace_volume_counts_a_suites_trace_lines
+  _hi_check "trace_sweep.sh ranks the suites of the groups named" test_trace_sweep_ranks_a_groups_suites
+  _hi_check_requires python3 "shard_costs.sh reads a run's summaries and a coverage run's stamps into cost tables" test_shard_costs_reads_a_run_into_cost_tables
+  _hi_check "bsd_vm.sh says so when no VM is up" test_bsd_vm_says_when_no_vm_is_up
 
   _hi_suite_end "test_runner.sh (ci)"
 }

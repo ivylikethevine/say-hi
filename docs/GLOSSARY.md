@@ -789,6 +789,15 @@ a bare `$shell -i` would read the target's `~/.bashrc` alone. So
 `ZDOTDIR` moves all of zsh's startup files, so `~/.zshenv` is sourced too,
 with `ZDOTDIR` unset (it may set its own), and then pointed back.
 
+**The session's zsh is a login shell** (`zsh -l -i`), as the shell an ssh
+login starts is, so the target's `.zprofile` and `.zlogin` run, each through
+a shim of its own in that directory: Homebrew's `shellenv` line is a
+`.zprofile`'s, and without it a Mac's own tools come ahead of Homebrew's. An
+`/etc/zprofile` may rebuild `$PATH` (Alpine's sources `/etc/profile`), so the
+`.zprofile` shim puts the overlay's `bin/` back on it. bash has no such
+flag beside `--rcfile`; its login files are sourced by the bootloader
+(`_hi_restore_profile`).
+
 **How each shell is reached:**
 
 | shell         | reached by      | inherited by a nested shell? |
@@ -1250,7 +1259,12 @@ target only. A row's wire says how:
   `flagdir:` the directory. `<names>=<command>` adds names, and `VAR=value`
   words before the command are its environment (neovim answers to `vim` too).
   The path goes in unquoted, since `load.sh` reads an alias body back for
-  `$EDITOR`.
+  `$EDITOR`. nano's alias names `common/nano.sh` in place of nano, with a
+  count of the words that are hi's: at each run it takes the first nano on
+  `$PATH` that is no link to pico, since macOS's `/usr/bin/nano` is one and
+  pico takes the flag's path as the file to edit, and with no other it starts
+  the nano there is on the caller's words alone. Chosen at the run, it holds
+  for `$EDITOR` too, and no shell tests for a nano as it starts.
 - `xdg:<command>` aliases with `$XDG_CONFIG_HOME` at the overlay, the last
   resort, since everything the command starts inherits it (helix's
   `languages.toml`, whose row follows the flag row so its alias wins).

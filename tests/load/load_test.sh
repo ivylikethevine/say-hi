@@ -147,7 +147,7 @@ function _hi_rc_setup_in_a_subshell() {
     _HI_SESSION_RC_DIR=""
     _hi_session_rc_setup || exit 1
     printf '%s\n' "$_HI_SESSION_RC_DIR" "$_HI_SESSION_RC" "$ZDOTDIR" "$ENV"
-    for f in bashrc .zshrc .zshenv fish.config shrc; do
+    for f in bashrc .zshrc .zshenv .zprofile .zlogin fish.config shrc; do
       [ -f "$_HI_SESSION_RC_DIR/$f" ] || {
         printf 'MISSING %s\n' "$f"
         exit 1
@@ -264,15 +264,15 @@ function test_session_rc_setup_stands_alone_without_cleanup() {
 }
 
 # The session shell must be started against hi's rc, not a bare `$shell -i`
-# that would read the target's $HOME. zsh is the one arm with no flag, because
-# _hi_session_rc_setup exported $ZDOTDIR for it.
+# that would read the target's $HOME. zsh is the one arm with no path, because
+# _hi_session_rc_setup exported $ZDOTDIR for it, and the one login shell.
 function test_session_shell_cmd_points_each_shell_at_his_rc() {
   local -a shell_cmd=()
   local _HI_SESSION_RC_DIR="$_HI_WORKDIR/rcdir"
   _hi_session_shell_cmd bash
   [ "${shell_cmd[*]}" = "bash --rcfile $_HI_SESSION_RC_DIR/bashrc -i" ] || _hi_because "bash: ${shell_cmd[*]}" || return 1
   _hi_session_shell_cmd zsh
-  [ "${shell_cmd[*]}" = "zsh -i" ] || _hi_because "zsh: ${shell_cmd[*]}" || return 1
+  [ "${shell_cmd[*]}" = "zsh -l -i" ] || _hi_because "zsh: ${shell_cmd[*]}" || return 1
   _hi_session_shell_cmd fish
   [ "${shell_cmd[*]}" = "fish -C source $_HI_SESSION_RC_DIR/fish.config -i" ] || _hi_because "fish: ${shell_cmd[*]}"
 }
@@ -309,15 +309,16 @@ EOF
   return 0
 }
 
-# <home>: what a session zsh under that $HOME prints - the target's .zshrc and
-# a probe standing in for hi's each print their $ZDOTDIR, then the shell its
-# own - followed by the session rc dir. In a $( ): the setup exports ZDOTDIR.
+# <home> [-l]: what a session zsh under that $HOME prints - the target's
+# .zshrc and a probe standing in for hi's each print their $ZDOTDIR, then the
+# shell its own - followed by the session rc dir; -l starts it a login shell,
+# as a session does. In a $( ): the setup exports ZDOTDIR.
 function _hi_session_zsh_in() {
   local _HI_SESSION_RC_DIR="" _HI_ZSHRC="$_HI_WORKDIR/probe-hi.zsh"
   printf 'print -rn -- "hi:$ZDOTDIR "\n' >"$_HI_ZSHRC"
   _hi_session_rc_setup || return 1
   # -d: no /etc/zsh rc but zshenv, which zsh reads regardless
-  HOME="$1" zsh -d -i -c 'print -rn -- "end:$ZDOTDIR:${_hi_zdotdir-unset}"' </dev/null 2>/dev/null
+  HOME="$1" zsh -d ${2:+"$2"} -i -c 'print -rn -- "end:$ZDOTDIR:${_hi_zdotdir-unset}"' </dev/null 2>/dev/null
   printf ' dir:%s' "$_HI_SESSION_RC_DIR"
   case "$_HI_SESSION_RC_DIR" in */hi.rc.??????) rm -rf "$_HI_SESSION_RC_DIR" ;; esac
 }
@@ -346,6 +347,20 @@ function test_session_zsh_follows_a_zshenv_that_moves_zdotdir() {
   printf 'export ZDOTDIR="$HOME/.config/zsh"\n' >"$h/.zshenv"
   printf 'print -rn -- "target:$ZDOTDIR "\n' >"$h/.config/zsh/.zshrc"
   _hi_session_zsh_layers "$h" "$h/.config/zsh" || _hi_why h
+}
+
+# A session's zsh is a login shell, as an ssh login's is: the target's
+# .zprofile runs ahead of its .zshrc and its .zlogin after hi's rc, each under
+# the target's own ZDOTDIR, and the shell is left on the session's
+function test_session_zsh_reads_the_login_files_around_the_rc() {
+  local h="$_HI_WORKDIR/zsh-login" out dir
+  mkdir -p "$h"
+  printf 'print -rn -- "profile:$ZDOTDIR "\n' >"$h/.zprofile"
+  printf 'print -rn -- "target:$ZDOTDIR "\n' >"$h/.zshrc"
+  printf 'print -rn -- "login:$ZDOTDIR "\n' >"$h/.zlogin"
+  out="$(_hi_session_zsh_in "$h" -l)"
+  dir="${out##* dir:}"
+  [ "$out" = "profile:$h target:$h hi:$dir login:$h end:$dir:unset dir:$dir" ] || _hi_because "$out"
 }
 
 # <shell>: a target whose rc wires a hi of its own reads the session's
@@ -380,6 +395,9 @@ function test_hooks_run_once_a_shell_from_the_session_tree() {
     'if status is-interactive; and test -r "$_HI_HOME/say-hi/common/config.fish"' \
     '  source "$_HI_HOME/say-hi/common/config.fish"' 'end' >"$home/.config/fish/config.fish"
   printf 'export PATH=%q\n[ -r "$HOME/.bashrc" ] && . "$HOME/.bashrc"\n' "$base/bin:$PATH" >"$home/.profile"
+  # ...and a ~/.zprofile the same, for the session's zsh: a login shell, whose
+  # /etc/zprofile may source /etc/profile again
+  printf 'export PATH=%q\n' "$base/bin:$PATH" >"$home/.zprofile"
   # To a file, never a $( ): an interactive bash asks tcgetpgrp of its stderr,
   # and on FreeBSD and OpenBSD a pipe answers 0 (their pipe ioctl takes
   # TIOCGPGRP), so the shell reads it as a terminal another group owns and
@@ -596,6 +614,23 @@ function test_nano_fallback_resolves_extendsyntax() {
 }
 
 # _hi_load_begin - what every part of this suite starts from, and the tally
+# common/nano.sh (GLOSSARY: HI.62): the first nano on $PATH that is nano gets
+# hi's words and the caller's; one that is a link to pico, as macOS's
+# /usr/bin/nano is, is passed over; and with no other, the nano there is gets
+# the caller's words alone, the flag and the nanorc left out
+# shellcheck disable=SC2016 # the stand-ins' own text
+function test_nano_sh_passes_over_a_pico_under_nanos_name() {
+  local d="$_HI_WORKDIR/nanosh" tools out rc=0
+  _hi_script "$d/mac/pico" '#!/bin/sh' 'printf "pico:%s\n" "$*"'
+  ln -s pico "$d/mac/nano"
+  _hi_script "$d/brew/nano" '#!/bin/sh' 'printf "nano:%s\n" "$*"'
+  tools="$(_hi_real_path nanosh-tools sh readlink)"
+  out="$(PATH="$d/mac:$d/brew:$tools" sh "$_HI_ROOT/common/nano.sh" 2 --rcfile /rc/nanorc a.txt 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] && [ "$out" = "nano:--rcfile /rc/nanorc a.txt" ] || _hi_why rc out || return 1
+  out="$(PATH="$d/mac:$tools" sh "$_HI_ROOT/common/nano.sh" 2 --rcfile /rc/nanorc a.txt 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] && [ "$out" = "pico:a.txt" ] || _hi_why rc out
+}
+
 function _hi_load_begin() {
   _hi_workdir loadtest
   # the editor configs an overlay carried in, for load() to hand the session
@@ -642,12 +677,14 @@ function run_load_tests() {
   _hi_check "_hi_session_sh_rc writes the three layers in order" test_session_sh_rc_writes_the_three_layers
   _hi_check_requires zsh "a session zsh reads ~/.zshrc, then hi's" test_session_zsh_reads_the_home_zshrc_then_his
   _hi_check_requires zsh "...and follows a ~/.zshenv that moves ZDOTDIR" test_session_zsh_follows_a_zshenv_that_moves_zdotdir
+  _hi_check_requires zsh "...a login shell, its ~/.zprofile ahead and ~/.zlogin after" test_session_zsh_reads_the_login_files_around_the_rc
   _hi_check "[bash] a hook runs once a shell, from the session's tree" test_hooks_run_once_a_shell_from_the_session_tree bash
   _hi_check_requires zsh "[zsh] ...and in zsh" test_hooks_run_once_a_shell_from_the_session_tree zsh
   _hi_check_requires fish "[fish] ...and in fish" test_hooks_run_once_a_shell_from_the_session_tree fish
   _hi_check "a dropped nano syntax include falls back to the target's" test_nano_fallback_follows_the_target
   _hi_check "nano extendsyntax follows the target's syntax names" test_nano_fallback_resolves_extendsyntax
   _hi_check "...an include the nanorc kept, a ~/ one included" test_nano_fallback_reads_a_kept_home_include
+  _hi_check_capable symlink "nano.sh passes over a pico under nano's name, for the next nano on \$PATH" test_nano_sh_passes_over_a_pico_under_nanos_name
 
   _hi_h2 "Testing: _hi_login_shell"
   _hi_check "\$SHELL answers as its basename" test_login_shell_answers_with_the_basename_of_shell

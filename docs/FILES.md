@@ -93,6 +93,7 @@ the shipped defaults an overlay copy replaces.
 | `common/flags`                          | hi's own flags, one row each: dispatch, `--help`, and completion all read it.                                                                                                                                                               |
 | `common/keep.sh`                        | The kept session, both halves: what `hi.sh` sends a target to reattach, start, or hold one, `hi --end`, the retry of a dropped link, and what `load.sh` runs for a session's claim on its tree and in an owner pane.                        |
 | `common/mux.sh`                         | What `tmux`, `zellij`, and `screen` run in a session: bare, the kept session; with words, the tool on your config.                                                                                                                          |
+| `common/nano.sh`                        | What `nano` runs in a session: the first nano on `$PATH` that is no link to pico, on your nanorc.                                                                                                                                           |
 | `common/aliases.sh`                     | The aliases, in the subset bash, zsh, and fish all parse.                                                                                                                                                                                   |
 | `config/colors`                         | Color pins, in TOML.                                                                                                                                                                                                                        |
 | `config/packages`                       | What the package check looks for, in TOML, a table per group: `core` and `deprecated` run by default, `useful` under the `everything` preset; `base` waits to be switched on. `docs/packages.example` is a longer list to copy.             |
@@ -165,7 +166,9 @@ All **dev**; [TESTING.md](TESTING.md) is the full layout.
 | `tests/targets/`                     | The e2e and backends groups: ssh, docker, podman, nomad, kube, install methods, frameworks.                                                     |
 | `tests/dockerfiles/`                 | Every image those suites build: sshd targets, shell floors, installed-target variants, frameworks.                                              |
 | `tests/coverage_v2.sh`, `profile.sh` | bashcov coverage, and timep profiles.                                                                                                           |
-| `tests/scratch/`                     | Untested one-off tools: a BSD VM, case runners, trace and cost rankings, each saying in its header how to run it.                               |
+| `tests/bsd_vm.sh`, `run_cases.sh`    | A FreeBSD VM for a case that fails only on the BSD jobs, and a suite's named cases run alone.                                                   |
+| `tests/shard_costs.sh`, `trace_*.sh` | The shard cost tables off a CI run, and a suite's trace lines ranked by function.                                                               |
+| `tests/scratch/`                     | Untested one-off scripts, each saying in its header how to run it.                                                                              |
 
 ### .github/
 

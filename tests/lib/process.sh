@@ -157,8 +157,19 @@ function _hi_wait_quiet() {
   local pid="$1" quiet_s="$2" file="$3" label="$4" t0=$SECONDS last=$SECONDS tick="" size="" now
   _HI_WAIT_EXIT=0
   while kill -0 "$pid" 2>/dev/null; do
-    if [ $((SECONDS - last)) -gt "$quiet_s" ] || [ $((SECONDS - t0)) -gt $((quiet_s * 5)) ]; then
-      _hi_h3 " | [$label] -- TIMED OUT: $((SECONDS - last))s with nothing new, $((SECONDS - t0))s in all, killing" "$RED"
+    # the size once a second, not once a poll: reading it is a fork. Read
+    # ahead of the verdict, on one reading of the clock: judged first, a
+    # second that turned between the two had the child's last second of
+    # output count as silence
+    if [ "$tick" != "$SECONDS" ]; then
+      tick=$SECONDS
+      now="$(wc -c <"$file" 2>/dev/null || true)"
+      if [ "$now" != "$size" ]; then
+        size="$now" last=$tick
+      fi
+    fi
+    if [ $((tick - last)) -gt "$quiet_s" ] || [ $((tick - t0)) -gt $((quiet_s * 5)) ]; then
+      _hi_h3 " | [$label] -- TIMED OUT: $((tick - last))s with nothing new, $((tick - t0))s in all, killing" "$RED"
       _hi_wedge_report "$file"
       kill -9 "$pid" 2>/dev/null
       wait "$pid" 2>/dev/null
@@ -166,14 +177,6 @@ function _hi_wait_quiet() {
       return 0
     fi
     sleep 0.05
-    # the size once a second, not once a poll: reading it is a fork
-    if [ "$tick" != "$SECONDS" ]; then
-      tick=$SECONDS
-      now="$(wc -c <"$file" 2>/dev/null || true)"
-      if [ "$now" != "$size" ]; then
-        size="$now" last=$SECONDS
-      fi
-    fi
   done
   wait "$pid" 2>/dev/null || _HI_WAIT_EXIT=$?
 }

@@ -6,17 +6,17 @@
 # then counts lines by file and by file:function. Output and the raw trace
 # go to local/trace-<suite>/.
 #
-#   tests/scratch/trace_volume.sh configure_pty
-#   tests/scratch/trace_volume.sh hi_keep 40
-#   TRACE_KEEP=1 tests/scratch/trace_volume.sh hi_keep   # keep the raw trace too
+#   tests/trace_volume.sh configure_pty
+#   tests/trace_volume.sh hi_keep 40
+#   TRACE_KEEP=1 tests/trace_volume.sh hi_keep   # keep the raw trace too
 #
 # The raw trace is dropped by default: hundreds of MB under local/, which the
 # lint suites' tree-wide greps would read.
 set -euo pipefail
 
-suite="${1:?usage: tests/scratch/trace_volume.sh <suite> [top]}"
+suite="${1:?usage: tests/trace_volume.sh <suite> [top]}"
 top="${2:-30}"
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 out="$here/local/trace-$suite"
 mkdir -p "$out"
 
@@ -28,6 +28,7 @@ row="$(sed -n "s/^ *\"[a-z]*:$suite:\([^\"]*\)\".*/\1/p" "$here/tests/test_runne
 }
 script="$here/tests/$row"
 
+# shellcheck disable=SC2046 # one name a word
 unset $(env | sed -n 's/^\(_HI_[A-Za-z0-9_]*\)=.*/\1/p')
 export _HI_HOME="${here%/*}" _HI_TEST_LIB="$here/tests/test_lib.sh"
 export _HI_PAR_WIDTH=1 _HI_PAR_CASE_LIMIT=0 _HI_TRACE_RERUN=0

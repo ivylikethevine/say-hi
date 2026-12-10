@@ -13,24 +13,24 @@
 #
 # The rows land in local/shard-costs-<run>.txt.
 #
-#   tests/scratch/shard_costs.sh 38678529977 'Git Bash arm64' GITBASH
-#   tests/scratch/shard_costs.sh 38678529977 '^e2e \((ssh|podman)' E2E
-#   tests/scratch/shard_costs.sh 38649751933 --coverage
+#   tests/shard_costs.sh 38678529977 'Git Bash arm64' GITBASH
+#   tests/shard_costs.sh 38678529977 '^e2e \((ssh|podman)' E2E
+#   tests/shard_costs.sh 38649751933 --coverage
 #
 # Needs gh with read access; the logs come from *.blob.core.windows.net.
 set -euo pipefail
 
-run="${1:?usage: tests/scratch/shard_costs.sh <run id> <job name regex> <table name> | <run id> --coverage}"
+run="${1:?usage: tests/shard_costs.sh <run id> <job name regex> <table name> | <run id> --coverage}"
 match="${2:?a job name regex, or --coverage}"
 table=""
 [ "$match" = --coverage ] || table="${3:?a table name}"
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 repo="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
 out="$here/local/shard-costs-$run.txt"
 mkdir -p "${out%/*}"
 
 # job_log <id> - that job's log, its colors out
-job_log() { gh api --allow-escape-sequences "repos/$repo/actions/jobs/$1/logs" | sed $'s/\e\\[[0-9;]*m//g'; }
+function job_log() { gh api --allow-escape-sequences "repos/$repo/actions/jobs/$1/logs" | sed $'s/\e\\[[0-9;]*m//g'; }
 
 : >"$out"
 if [ -n "$table" ]; then

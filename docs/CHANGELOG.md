@@ -8,6 +8,8 @@ in the list below, and nothing else is ever done to this file.
 
 ## Since 0.8.0
 
+- On a Mac target, `nano` in a session opens the file you name: hi no longer puts its `--rcfile` alias on macOS's `/usr/bin/nano`, which is pico and took your nanorc for the file, and still does on a nano ahead of it on `$PATH`.
+- A session's zsh is a login shell, so a target's `~/.zprofile` and `~/.zlogin` are read as an ssh login reads them, and Homebrew's tools come ahead of macOS's own.
 - A `hi` typed in a session, and the target it connects on to, show the version of the checkout the first connect came from, in place of `unknown`.
 - The seven test and package-build base images behind upstream move to rebuilt ones, five of them closing fixable high and critical CVEs, and CI's bashcov and four of its actions move to current releases.
 - A pull request into `main` takes nine fewer CI runners, and the Debian and Ubuntu test and package-build images move to rebuilt bases that close the fixable high and critical CVEs the scan found in them.
@@ -17,6 +19,9 @@ in the list below, and nothing else is ever done to this file.
 
 From the roadmap:
 
+- `nano` in a session, and `$EDITOR` where nano is the editor, pick their nano as they run: the first on `$PATH` that is no link to pico, on your nanorc, so a Homebrew nano behind macOS's own is the one that starts, and with pico alone you get it on the file you name.
+- [RELEASING.md](RELEASING.md#package-repository) makes the packages' GPG key in a keyring of its own, removed with its agent once the key is exported, so no secret key stays in `~/.gnupg` and an everyday agent that refuses a loopback pinentry is no bar.
+- The five dev tools in standing use (`bsd_vm.sh`, `run_cases.sh`, `shard_costs.sh`, `trace_volume.sh`, `trace_sweep.sh`) moved from `tests/scratch/` to `tests/`, under the lint gate, each with a case in the `test_runner_ci` suite.
 - eza's flags are `_HI_EZA_OPTS`, apart from `ls`'s `_HI_LS_OPTS`, so a target with only `ls` never gets flags it refuses; `_HI_EZA_ADD`, `_HI_LS_ADD` and `_HI_BAT_ADD` add flags after hi's in place of an alias in `aliases.sh` that restates them, and a variable such as `TIME_STYLE` rides through a table of your `plugins` that names it.
 - [SECURITY.md](SECURITY.md#supported-versions) supports the latest release and the tip of `main`, before 1.0 and after it, with fixes shipped forward and no backports, so no release changes it.
 - The apt, rpm and apk repository stays a channel beside the release's own package files, subscribers or none; [PACKAGING.md](PACKAGING.md#install-channels) lists what ships.

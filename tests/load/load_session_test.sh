@@ -742,6 +742,9 @@ function run_load_session_tests() {
   _hi_load_begin
   local vim="env XDG_STATE_HOME=$_HI_HOME/vim/state XDG_DATA_HOME=$_HI_HOME/vim/data XDG_CACHE_HOME=$_HI_HOME/vim/cache vim -i NONE -u $_HI_VIMRC"
   local nvim="env XDG_STATE_HOME=$_HI_HOME/nvim/state XDG_DATA_HOME=$_HI_HOME/nvim/data XDG_CACHE_HOME=$_HI_HOME/nvim/cache nvim -u $_HI_NVIMRC"
+  # nano's goes through common/nano.sh of the run's own tree, two words of it
+  # hi's; the wants are globs, and the tree is each case's
+  local nano="sh */loadroot/common/nano.sh 2 --rcfile $_HI_NANORC"
 
   _hi_h1 "Testing load.sh (the session)"
 
@@ -761,13 +764,13 @@ function run_load_session_tests() {
   _hi_check "vim and nvim off leave VIMINIT unset" _hi_load_viminit_on "*VIM=unset*" "$(_hi_fake_path withvim vim):$PATH" _HI_PLUGINS_OFF=lazygit,vim,nvim
   _hi_check "Exports EDITOR/VISUAL/SUDO_EDITOR with hi's flags" _hi_load_editor_is "E=$nvim|V=$nvim|S=$nvim"
   _hi_check "...and a vim-only box keeps vimrc's" _hi_load_editor_on "E=$vim|" "$(_hi_fake_path withvimonly vim):$(_hi_editorless_path)"
-  _hi_check "_HI_EDITOR picks the editor" _hi_load_editor_is "E=nano --rcfile $_HI_NANORC|" _HI_EDITOR=nano
+  _hi_check "_HI_EDITOR picks the editor" _hi_load_editor_is "E=$nano|" _HI_EDITOR=nano
   _hi_check "...and falls back down the ladder when absent" _hi_load_editor_is "E=$nvim|" _HI_EDITOR=no-such-editor
-  _hi_check "The client's \$EDITOR and \$VISUAL stay two" _hi_load_editor_is "E=nano --rcfile $_HI_NANORC|V=$nvim|S=nano --rcfile $_HI_NANORC" _HI_CLIENT_EDITOR=nano _HI_CLIENT_VISUAL=nvim
-  _hi_check "...one set stands in for the other" _hi_load_editor_is "E=nano --rcfile $_HI_NANORC|V=nano --rcfile $_HI_NANORC|" _HI_CLIENT_EDITOR=nano
+  _hi_check "The client's \$EDITOR and \$VISUAL stay two" _hi_load_editor_is "E=$nano|V=$nvim|S=$nano" _HI_CLIENT_EDITOR=nano _HI_CLIENT_VISUAL=nvim
+  _hi_check "...one set stands in for the other" _hi_load_editor_is "E=$nano|V=$nano|" _HI_CLIENT_EDITOR=nano
   _hi_check "...a name the target lacks falls to the ladder" _hi_load_editor_is "E=$nvim|" _HI_CLIENT_EDITOR=no-such-editor
   _hi_check "..._HI_EDITOR still wins" _hi_load_editor_is "E=micro -backup false -savehistory false -config-dir $_HI_SUITE_WORKDIR/overlay/micro|V=micro -backup" _HI_EDITOR=micro _HI_CLIENT_EDITOR=nano _HI_CLIENT_VISUAL=nvim
-  _hi_check "An editor that is off is passed over" _hi_load_editor_on "E=nano --rcfile $_HI_NANORC|" "$(_hi_fake_path withnvimnano nvim nano):$(_hi_editorless_path)" _HI_PLUGINS_OFF=bat,nvim
+  _hi_check "An editor that is off is passed over" _hi_load_editor_on "E=$nano|" "$(_hi_fake_path withnvimnano nvim nano):$(_hi_editorless_path)" _HI_PLUGINS_OFF=bat,nvim
   _hi_check "...its group's word switches none" _hi_load_editor_is "E=$nvim|" _HI_PLUGINS_OFF=editors
   _hi_check "Every editor off leaves EDITOR unset" _hi_load_editor_is "E=unset|V=unset|S=unset" "_HI_PLUGINS_OFF=nvim vim micro hx kak nano emacs"
   _hi_check "...and so does a box with no editor at all" _hi_load_editor_on "E=unset|V=unset|S=unset" "$(_hi_editorless_path)"
