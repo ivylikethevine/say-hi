@@ -313,7 +313,7 @@ anything. The sweep pins `_HI_PAR_WIDTH=1`, since a batch writing into
 a suite's one trace stream side by side loses lines, and puts a bash-as-`sh`
 link first on its own `PATH`: bashcov does not follow a dash child, so a
 `#!/bin/sh` file a suite executes as `sh …` (`common/targets.sh`,
-`common/mux.sh`) would read 0% where `/bin/sh` is dash.
+`common/mux.sh`, `common/nano.sh`) would read 0% where `/bin/sh` is dash.
 
 It reports one subject: every tracked `*.sh` file outside `tests/` (its
 `scratch/` included), `docs/` and `.github/` (`_HI_COV_NOT_SUBJECT` in `tests/lib/coverage.sh`),

@@ -1259,10 +1259,12 @@ target only. A row's wire says how:
   `flagdir:` the directory. `<names>=<command>` adds names, and `VAR=value`
   words before the command are its environment (neovim answers to `vim` too).
   The path goes in unquoted, since `load.sh` reads an alias body back for
-  `$EDITOR`. nano's alias has one more test: where `/usr/bin/nano` is a link
-  and `/usr/bin/pico` is there, as on macOS, whose nano is pico and takes the
-  flag's path as the file to edit, the alias is made only for a nano a shell
-  finds somewhere else.
+  `$EDITOR`. nano's alias names `common/nano.sh` in place of nano, with a
+  count of the words that are hi's: at each run it takes the first nano on
+  `$PATH` that is no link to pico, since macOS's `/usr/bin/nano` is one and
+  pico takes the flag's path as the file to edit, and with no other it starts
+  the nano there is on the caller's words alone. Chosen at the run, it holds
+  for `$EDITOR` too, and no shell tests for a nano as it starts.
 - `xdg:<command>` aliases with `$XDG_CONFIG_HOME` at the overlay, the last
   resort, since everything the command starts inherits it (helix's
   `languages.toml`, whose row follows the flag row so its alias wins).

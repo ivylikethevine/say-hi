@@ -202,30 +202,25 @@ function _hi_test_vim_stays_in_tree() {
     _hi_because "[$shell] no undo file under the tree"
 }
 
-# _hi_test_nano_alias <shell> <dir> <fake> - nano's wiring.sh lines (GLOSSARY:
-# HI.62) alias a nano found on $PATH, <fake>'s here, and never the one that
-# is pico: macOS's /usr/bin/nano, a link to it, which takes --rcfile's path as
-# the file to edit. That half runs where this machine has the pair.
+# _hi_test_nano_alias <shell> <dir> <fake> - nano's wiring.sh line (GLOSSARY:
+# HI.62) aliases it to common/nano.sh, told that two of the words are hi's,
+# the flag and the nanorc: the nano is chosen there, at each run, and no
+# shell tests for one at its start (load/load_test.sh has what it chooses).
 # shellcheck disable=SC2016 # the scripts we write out, not code to run here
 function _hi_test_nano_alias() {
-  local shell="$1" cfg="$2/nanocfg" t="$2/nanoalias.$1" bin got
-  bin="$(command -v "$shell")"
+  local shell="$1" cfg="$2/nanocfg" t="$2/nanoalias.$1" got
   if [ ! -s "$cfg/wiring.sh" ]; then
     mkdir -p "$cfg"
     _hi_wiring_for nano/nanorc >"$cfg/wiring.sh" || _hi_because "[$shell] no wiring.sh for nano/nanorc" || return 1
   fi
   if [ "$shell" = fish ]; then
-    printf '%s\n' 'source "$_HI_CONFIG_DIR/wiring.sh"; or exit 2' \
-      'functions -q nano; and printf "aliased\n"; or printf "bare\n"' >"$t"
+    printf '%s\n' 'source "$_HI_CONFIG_DIR/wiring.sh"; or exit 2' 'functions nano' >"$t"
   else
-    printf '%s\n' '. "$_HI_CONFIG_DIR/wiring.sh" || exit 2' \
-      'alias nano >/dev/null 2>&1 && printf "aliased\n" || printf "bare\n"' >"$t"
+    printf '%s\n' '. "$_HI_CONFIG_DIR/wiring.sh" || exit 2' 'alias nano' >"$t"
   fi
-  got="$(PATH="$3:$PATH" _HI_CONFIG_DIR="$cfg" "$bin" "$t" 2>&1)"
-  [ "$got" = aliased ] || _hi_because "[$shell] a nano first on \$PATH: $got" || return 1
-  [ -L /usr/bin/nano ] && [ -e /usr/bin/pico ] || return 0
-  got="$(PATH=/usr/bin:/bin _HI_CONFIG_DIR="$cfg" "$bin" "$t" 2>&1)"
-  [ "$got" = bare ] || _hi_because "[$shell] pico as /usr/bin/nano: $got"
+  got="$(PATH="$3:$PATH" _HI_CONFIG_DIR="$cfg" "$shell" "$t" 2>&1)"
+  [[ "$got" == *"sh $_HI_ROOT/common/nano.sh 2 --rcfile $cfg/nano/nanorc"* ]] ||
+    _hi_because "[$shell] nano is: $got"
 }
 
 function run_alias_test() {

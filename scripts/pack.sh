@@ -560,21 +560,27 @@ function _hi_overlay_wiring() {
         # body back for $EDITOR, and a quote inside one does not survive
         # that. No trailing blank either, which would have the shell expand
         # the next word as an alias too.
-        _hi_ow_v="${_hi_wr_env:+env $_hi_wr_env}$_hi_wr_cmd${_hi_wr_words:+ $_hi_wr_words}"
-        case "$_hi_wr_words" in *=) _hi_ow_v="$_hi_ow_v$_hi_ow_p" ;; *) _hi_ow_v="$_hi_ow_v${_hi_ow_p:+ $_hi_ow_p}" ;; esac
-        _hi_ow_n="$_hi_wr_names," _hi_ow_a=""
+        _hi_ow_a="${_hi_wr_words:+ $_hi_wr_words}"
+        case "$_hi_wr_words" in *=) _hi_ow_a="$_hi_ow_a$_hi_ow_p" ;; *) _hi_ow_a="$_hi_ow_a${_hi_ow_p:+ $_hi_ow_p}" ;; esac
+        _hi_ow_v="$_hi_wr_cmd"
+        if [ "$_hi_wr_cmd" = nano ]; then
+          # nano through common/nano.sh, told how many of the words are
+          # hi's: it picks the nano at each run, and passes over the pico
+          # macOS keeps under that name, which takes a flag's path as the
+          # file to edit
+          _hi_ow_n=0
+          # shellcheck disable=SC2086 # the split is the count
+          for _hi_ow_v in $_hi_ow_a; do _hi_ow_n=$((_hi_ow_n + 1)); done
+          _hi_ow_v="sh \$_HI_ROOT/common/nano.sh $_hi_ow_n"
+        fi
+        _hi_ow_v="${_hi_wr_env:+env $_hi_wr_env}$_hi_ow_v$_hi_ow_a"
+        _hi_ow_l="${_hi_ow_l}command -v $_hi_wr_cmd >/dev/null 2>&1"
+        _hi_ow_n="$_hi_wr_names,"
         while [ -n "$_hi_ow_n" ]; do
-          _hi_ow_a="$_hi_ow_a && alias ${_hi_ow_n%%,*}=\"$_hi_ow_v\""
+          _hi_ow_l="$_hi_ow_l && alias ${_hi_ow_n%%,*}=\"$_hi_ow_v\""
           _hi_ow_n="${_hi_ow_n#*,}"
         done
-        if [ "$_hi_wr_cmd" = nano ]; then
-          # macOS's /usr/bin/nano is a link to pico, which takes a flag's path
-          # as the file to edit: where that pair is, the alias is made only
-          # for a nano found somewhere else, at one grep a shell
-          _hi_ow_l="${_hi_ow_g}command -v nano >/dev/null 2>&1 && [ ! -L /usr/bin/nano -o ! -e /usr/bin/pico ]$_hi_ow_a || true"$'\n'"${_hi_ow_g}[ -L /usr/bin/nano ] && [ -e /usr/bin/pico ] && command -v nano | grep -v -x /usr/bin/nano >/dev/null$_hi_ow_a || true"
-        else
-          _hi_ow_l="${_hi_ow_l}command -v $_hi_wr_cmd >/dev/null 2>&1$_hi_ow_a || true"
-        fi
+        _hi_ow_l="$_hi_ow_l || true"
         ;;
       esac
       case "$_hi_ow_all" in *$'\n'"$_hi_ow_l"$'\n'*) ;; *) _hi_ow_all="$_hi_ow_all$_hi_ow_l"$'\n' ;; esac

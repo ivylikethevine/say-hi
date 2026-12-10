@@ -614,6 +614,23 @@ function test_nano_fallback_resolves_extendsyntax() {
 }
 
 # _hi_load_begin - what every part of this suite starts from, and the tally
+# common/nano.sh (GLOSSARY: HI.62): the first nano on $PATH that is nano gets
+# hi's words and the caller's; one that is a link to pico, as macOS's
+# /usr/bin/nano is, is passed over; and with no other, the nano there is gets
+# the caller's words alone, the flag and the nanorc left out
+# shellcheck disable=SC2016 # the stand-ins' own text
+function test_nano_sh_passes_over_a_pico_under_nanos_name() {
+  local d="$_HI_WORKDIR/nanosh" tools out rc=0
+  _hi_script "$d/mac/pico" '#!/bin/sh' 'printf "pico:%s\n" "$*"'
+  ln -s pico "$d/mac/nano"
+  _hi_script "$d/brew/nano" '#!/bin/sh' 'printf "nano:%s\n" "$*"'
+  tools="$(_hi_real_path nanosh-tools sh readlink)"
+  out="$(PATH="$d/mac:$d/brew:$tools" sh "$_HI_ROOT/common/nano.sh" 2 --rcfile /rc/nanorc a.txt 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] && [ "$out" = "nano:--rcfile /rc/nanorc a.txt" ] || _hi_why rc out || return 1
+  out="$(PATH="$d/mac:$tools" sh "$_HI_ROOT/common/nano.sh" 2 --rcfile /rc/nanorc a.txt 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] && [ "$out" = "pico:a.txt" ] || _hi_why rc out
+}
+
 function _hi_load_begin() {
   _hi_workdir loadtest
   # the editor configs an overlay carried in, for load() to hand the session
@@ -667,6 +684,7 @@ function run_load_tests() {
   _hi_check "a dropped nano syntax include falls back to the target's" test_nano_fallback_follows_the_target
   _hi_check "nano extendsyntax follows the target's syntax names" test_nano_fallback_resolves_extendsyntax
   _hi_check "...an include the nanorc kept, a ~/ one included" test_nano_fallback_reads_a_kept_home_include
+  _hi_check_capable symlink "nano.sh passes over a pico under nano's name, for the next nano on \$PATH" test_nano_sh_passes_over_a_pico_under_nanos_name
 
   _hi_h2 "Testing: _hi_login_shell"
   _hi_check "\$SHELL answers as its basename" test_login_shell_answers_with_the_basename_of_shell

@@ -19,6 +19,7 @@ in the list below, and nothing else is ever done to this file.
 
 From the roadmap:
 
+- `nano` in a session, and `$EDITOR` where nano is the editor, pick their nano as they run: the first on `$PATH` that is no link to pico, on your nanorc, so a Homebrew nano behind macOS's own is the one that starts, and with pico alone you get it on the file you name.
 - [RELEASING.md](RELEASING.md#package-repository) makes the packages' GPG key in a keyring of its own, removed with its agent once the key is exported, so no secret key stays in `~/.gnupg` and an everyday agent that refuses a loopback pinentry is no bar.
 - The five dev tools in standing use (`bsd_vm.sh`, `run_cases.sh`, `shard_costs.sh`, `trace_volume.sh`, `trace_sweep.sh`) moved from `tests/scratch/` to `tests/`, under the lint gate, each with a case in the `test_runner_ci` suite.
 - eza's flags are `_HI_EZA_OPTS`, apart from `ls`'s `_HI_LS_OPTS`, so a target with only `ls` never gets flags it refuses; `_HI_EZA_ADD`, `_HI_LS_ADD` and `_HI_BAT_ADD` add flags after hi's in place of an alias in `aliases.sh` that restates them, and a variable such as `TIME_STYLE` rides through a table of your `plugins` that names it.
