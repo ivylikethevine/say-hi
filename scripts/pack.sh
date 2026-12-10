@@ -515,7 +515,7 @@ function _hi_plugin_off() {
 # a next hop; <off> toggles are tested there. Each line is written once.
 # Builtins only: every connect runs it. GLOSSARY: HI.62
 function _hi_overlay_wiring() {
-  local _hi_ow_out="$1" _hi_ow_m _hi_ow_r _hi_ow_ws _hi_ow_g _hi_ow_p _hi_ow_v _hi_ow_l _hi_ow_n _hi_ow_all=$'\n'
+  local _hi_ow_out="$1" _hi_ow_m _hi_ow_r _hi_ow_ws _hi_ow_g _hi_ow_p _hi_ow_v _hi_ow_l _hi_ow_n _hi_ow_a _hi_ow_all=$'\n'
   local _hi_wr_kind _hi_wr_vars _hi_wr_names _hi_wr_env _hi_wr_cmd _hi_wr_words
   shift
   for _hi_ow_m; do
@@ -562,13 +562,19 @@ function _hi_overlay_wiring() {
         # the next word as an alias too.
         _hi_ow_v="${_hi_wr_env:+env $_hi_wr_env}$_hi_wr_cmd${_hi_wr_words:+ $_hi_wr_words}"
         case "$_hi_wr_words" in *=) _hi_ow_v="$_hi_ow_v$_hi_ow_p" ;; *) _hi_ow_v="$_hi_ow_v${_hi_ow_p:+ $_hi_ow_p}" ;; esac
-        _hi_ow_l="${_hi_ow_l}command -v $_hi_wr_cmd >/dev/null 2>&1"
-        _hi_ow_n="$_hi_wr_names,"
+        _hi_ow_n="$_hi_wr_names," _hi_ow_a=""
         while [ -n "$_hi_ow_n" ]; do
-          _hi_ow_l="$_hi_ow_l && alias ${_hi_ow_n%%,*}=\"$_hi_ow_v\""
+          _hi_ow_a="$_hi_ow_a && alias ${_hi_ow_n%%,*}=\"$_hi_ow_v\""
           _hi_ow_n="${_hi_ow_n#*,}"
         done
-        _hi_ow_l="$_hi_ow_l || true"
+        if [ "$_hi_wr_cmd" = nano ]; then
+          # macOS's /usr/bin/nano is a link to pico, which takes a flag's path
+          # as the file to edit: where that pair is, the alias is made only
+          # for a nano found somewhere else, at one grep a shell
+          _hi_ow_l="${_hi_ow_g}command -v nano >/dev/null 2>&1 && [ ! -L /usr/bin/nano -o ! -e /usr/bin/pico ]$_hi_ow_a || true"$'\n'"${_hi_ow_g}[ -L /usr/bin/nano ] && [ -e /usr/bin/pico ] && command -v nano | grep -v -x /usr/bin/nano >/dev/null$_hi_ow_a || true"
+        else
+          _hi_ow_l="${_hi_ow_l}command -v $_hi_wr_cmd >/dev/null 2>&1$_hi_ow_a || true"
+        fi
         ;;
       esac
       case "$_hi_ow_all" in *$'\n'"$_hi_ow_l"$'\n'*) ;; *) _hi_ow_all="$_hi_ow_all$_hi_ow_l"$'\n' ;; esac

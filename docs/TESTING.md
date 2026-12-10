@@ -331,7 +331,7 @@ In CI the sweep is sharded (`--shard i/n`, which `_hi_cov_select_suites` passes
 to `test_runner.sh` with `_HI_SHARD_BY=bashcov`: the suites dealt by
 `$_HI_TEST_COSTS_BASHCOV`, the seconds CI took tracing each, costliest first to
 the lightest slice, so the slices take about as long;
-`tests/scratch/shard_costs.sh --coverage` re-reads them off a coverage run) and
+`tests/shard_costs.sh --coverage` re-reads them off a coverage run) and
 merged by a gather job: a plain JSON hash union of the `--command-name`-keyed
 `.resultset.json` files, safe because shards partition the suite table.
 
@@ -339,7 +339,7 @@ The Windows client's shards and `ci.yml`'s e2e shards are dealt the same way,
 by `_HI_SHARD_BY=gitbash` (`$_HI_TEST_COSTS_GITBASH`, each suite's time under
 Git Bash on arm64), `_HI_SHARD_BY=e2e` (`$_HI_TEST_COSTS_E2E`), and
 `_HI_SHARD_BY=backends` (`$_HI_TEST_COSTS_BACKENDS`, which leaves kube a runner
-to itself); `tests/scratch/shard_costs.sh` re-reads any of them off a CI run's summary
+to itself); `tests/shard_costs.sh` re-reads any of them off a CI run's summary
 tables.
 
 bashcov reads bash's `xtrace`, and skews in known ways: a **heredoc body**
@@ -389,9 +389,11 @@ ranking, not the milliseconds. `ci.yml`'s `profile` job runs it beside `bench`
 and uploads the `profiles` artifact (14 days); it is advisory
 (`continue-on-error`), the bench ceilings stay the gate.
 
-`tests/scratch/trace_volume.sh <suite>` ranks a suite's traced lines by function, the
-cost bashcov pays, and `tests/scratch/trace_sweep.sh` ranks every suite the same way:
-the first place to look when a CI job nears its time limit.
+`tests/trace_volume.sh <suite>` ranks a suite's traced lines by function, the
+cost bashcov pays, and `tests/trace_sweep.sh` ranks every suite the same way:
+the first place to look when a CI job nears its time limit. The
+`test_runner_ci` suite runs both over a stand-in suite table, and
+`tests/shard_costs.sh` over a stand-in `gh`.
 
 ### Timing and shared state
 
@@ -455,9 +457,9 @@ flake may pass, a run that wrote nothing is made once more and listed under
 _Flaky cases_. A run that said anything is never made twice.
 
 A case that fails only on one BSD runner can be reproduced locally:
-`tests/scratch/bsd_vm.sh up` boots FreeBSD's cloud image under qemu with KVM, and
-`tests/scratch/bsd_vm.sh cases <suite> <word>` runs matching cases there through
-`tests/scratch/run_cases.sh`.
+`tests/bsd_vm.sh up` boots FreeBSD's cloud image under qemu with KVM, and
+`tests/bsd_vm.sh cases <suite> <word>` runs matching cases there through
+`tests/run_cases.sh`.
 
 ### The images are files; the build contexts are not
 

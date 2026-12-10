@@ -436,9 +436,16 @@ byte-reproducible ([Reproducibility](#reproducibility)).
 **Setting it up, once:**
 
 ```sh
-gpg --batch --passphrase '' --quick-generate-key 'say-hi packages <ivylikethevine@gmail.com>' rsa4096 sign never
-gpg --armor --export-secret-keys 'say-hi packages' >say-hi.gpg.key # -> GPG_SIGNING_KEY, the whole file
-gpg --armor --export 'say-hi packages' >packaging/gpg/say-hi.asc    # -> commit
+(
+  set -e
+  keyring="$(mktemp -d /tmp/say-hi-key.XXXXXX)" # a keyring of its own: nothing is made in ~/.gnupg
+  export GNUPGHOME="$keyring"
+  trap 'gpgconf --kill all; case "$keyring" in /tmp/say-hi-key.??????) rm -rf "$keyring" ;; esac' EXIT
+  gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'say-hi packages <ivylikethevine@gmail.com>' rsa4096 sign never
+  gpg --armor --export-secret-keys 'say-hi packages' >say-hi.gpg.key # -> GPG_SIGNING_KEY, the whole file
+  gpg --armor --export 'say-hi packages' >packaging/gpg/say-hi.asc    # -> commit
+  gpg --pinentry-mode loopback --symmetric --cipher-algo AES256 -o say-hi.gpg.key.gpg say-hi.gpg.key # -> the offline copy; asks for its passphrase
+)
 openssl genrsa -out say-hi.rsa 4096                                   # -> APK_SIGNING_KEY, the whole file
 openssl rsa -in say-hi.rsa -pubout -out packaging/apk/say-hi.rsa.pub  # -> commit
 ```
@@ -446,6 +453,38 @@ openssl rsa -in say-hi.rsa -pubout -out packaging/apk/say-hi.rsa.pub  # -> commi
 RSA 4096 rather than ed25519 because every rpm a supported distro ships
 verifies RSA, and EdDSA needs rpm 4.18 (RHEL 8 and 9 have older). No
 passphrase, as with the minisign key: nothing at the runner can type one.
+The subshell (bash or zsh, not fish) makes the key in a keyring of its own
+and removes that keyring with its agent on the way out, a failed step
+included, so the secret key is never in `~/.gnupg`. That keyring's agent
+takes the loopback pinentry an everyday agent set to
+`no-allow-loopback-pinentry` refuses, and it sits under `/tmp` because the
+agent's socket path has to stay short.
+
+**The GPG key at rest.** `GPG_SIGNING_KEY` is the copy that signs. The one
+copy outside it is `say-hi.gpg.key.gpg`, the export under a passphrase, kept
+offline; no keyring a maintainer works in holds the key. To rotate the secret
+or export the key again, restore that copy into a keyring of its own:
+
+```sh
+(
+  set -e
+  keyring="$(mktemp -d /tmp/say-hi-key.XXXXXX)"
+  export GNUPGHOME="$keyring"
+  trap 'gpgconf --kill all; case "$keyring" in /tmp/say-hi-key.??????) rm -rf "$keyring" ;; esac' EXIT
+  gpg --pinentry-mode loopback --decrypt say-hi.gpg.key.gpg | gpg --batch --import # asks for the copy's passphrase
+  printf 'restore check\n' >"$keyring/check"
+  gpg --batch --detach-sign "$keyring/check"
+  gpg --dearmor <packaging/gpg/say-hi.asc >"$keyring/committed.gpg"
+  gpgv --keyring "$keyring/committed.gpg" "$keyring/check.sig" "$keyring/check" # the committed public key verifies it
+  # to export again: gpg --armor --export-secret-keys 'say-hi packages' >say-hi.gpg.key
+)
+```
+
+`gpgv` exits 0 only when the committed public key verifies a signature the
+restored key made. Run the restore once, to that exit, before deleting
+`say-hi.gpg.key`, the unprotected export; after that the secret and the
+offline copy are the only two.
+
 Then cut a release and, once Pages has deployed, run the three subscriptions
 in [README.md's Installation](../README.md#installation) from a clean box.
 Locally, `packaging/mkpkg.sh && packaging/mkrepo.sh` builds an unsigned

@@ -17,6 +17,12 @@
 #
 # <kin>: `source` is a source or . of a path held in a variable, `sh -c` a
 # shell handed a script in a word, `rm -r` a recursive delete.
+#
+# A session sources the target's own startup files, as the ssh login it
+# stands in for would: /etc/profile and bash's login file, ~/.bashrc, and
+# zsh's .zshenv, .zprofile, .zshrc and .zlogin (GLOSSARY: HI.46). load.sh's
+# count holds them, and one of its lines writes the source line of the three
+# zsh shims after .zshenv, so a shim added there moves no count: say it here.
 
 eval|common/aliases.sh|const|eval 'export _HI_TOOL_ALIASES="${_HI_TOOL_ALIASES-0}" _HI_SUDO_ALIAS="${
 eval|common/bash.sh|name|eval "$1=(\${_hi_pf[@]+\"\${_hi_pf[@]}\"})"

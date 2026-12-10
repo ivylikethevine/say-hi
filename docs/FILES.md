@@ -165,7 +165,9 @@ All **dev**; [TESTING.md](TESTING.md) is the full layout.
 | `tests/targets/`                     | The e2e and backends groups: ssh, docker, podman, nomad, kube, install methods, frameworks.                                                     |
 | `tests/dockerfiles/`                 | Every image those suites build: sshd targets, shell floors, installed-target variants, frameworks.                                              |
 | `tests/coverage_v2.sh`, `profile.sh` | bashcov coverage, and timep profiles.                                                                                                           |
-| `tests/scratch/`                     | Untested one-off tools: a BSD VM, case runners, trace and cost rankings, each saying in its header how to run it.                               |
+| `tests/bsd_vm.sh`, `run_cases.sh`    | A FreeBSD VM for a case that fails only on the BSD jobs, and a suite's named cases run alone.                                                   |
+| `tests/shard_costs.sh`, `trace_*.sh` | The shard cost tables off a CI run, and a suite's trace lines ranked by function.                                                               |
+| `tests/scratch/`                     | Untested one-off scripts, each saying in its header how to run it.                                                                              |
 
 ### .github/
 

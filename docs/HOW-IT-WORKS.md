@@ -67,7 +67,9 @@ session tree, then sources hi's:
 | ------------- | ---------------------------------------------------------------------------------------------- |
 | `bashrc`      | `bash --rcfile`: `~/.bashrc`, then `common/bash.sh`                                            |
 | `.zshenv`     | `ZDOTDIR` points here: sources `~/.zshenv` with `ZDOTDIR` unset, then points it back           |
+| `.zprofile`   | the `.zprofile` in that `ZDOTDIR`: the session's zsh is a login shell, as an ssh login's is    |
 | `.zshrc`      | the `.zshrc` in that `ZDOTDIR` (`~/.zshrc` by default), then `common/zsh.zsh`                  |
+| `.zlogin`     | the `.zlogin` in that `ZDOTDIR`, after `common/zsh.zsh`                                        |
 | `fish.config` | `fish -C`: blanks `fish_greeting`, then `common/config.fish` (after fish's own config)         |
 | `shrc`        | `$ENV` for sh, dash, and ash: `config/settings.sh`, `common/paths.sh`, and `common/aliases.sh` |
 
@@ -76,9 +78,16 @@ session tree, then sources hi's:
 | Path                                                                                      | Why                                                     |
 | ----------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | `/etc/profile`, then `~/.bash_profile`, `~/.bash_login`, or `~/.profile`                  | the login chain `bash --rcfile` skips, restored         |
+| `~/.zprofile`, `~/.zlogin`                                                                | zsh's login files, read as an ssh login reads them      |
 | `~/.bashrc`, `~/.zshenv`, `~/.zshrc`, `~/.config/fish/config.fish`                        | the target's own shell setup, under hi's                |
 | `/etc/passwd` (through `getent`)                                                          | the login shell, when `$SHELL` is unset                 |
 | everything in [Paths hi recognizes](FILES.md#paths-hi-recognizes) that applies to a shell | the header, prompt, and completion, the same as locally |
+
+The startup files are run, not only read: a session sources them as the ssh
+login it stands in for would, bash's login file in the bootloader, and zsh's
+`.zprofile` and `.zlogin` in the session's zsh, which is a login shell. A
+line there that starts a program, or `exec`s another shell, does so in a
+session too.
 
 An editor whose config rode never reads the target's own; `$VIMINIT` names
 the session's vimrc. One whose config did not ride keeps the target's. They

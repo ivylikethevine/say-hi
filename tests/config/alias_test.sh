@@ -202,6 +202,32 @@ function _hi_test_vim_stays_in_tree() {
     _hi_because "[$shell] no undo file under the tree"
 }
 
+# _hi_test_nano_alias <shell> <dir> <fake> - nano's wiring.sh lines (GLOSSARY:
+# HI.62) alias a nano found on $PATH, <fake>'s here, and never the one that
+# is pico: macOS's /usr/bin/nano, a link to it, which takes --rcfile's path as
+# the file to edit. That half runs where this machine has the pair.
+# shellcheck disable=SC2016 # the scripts we write out, not code to run here
+function _hi_test_nano_alias() {
+  local shell="$1" cfg="$2/nanocfg" t="$2/nanoalias.$1" bin got
+  bin="$(command -v "$shell")"
+  if [ ! -s "$cfg/wiring.sh" ]; then
+    mkdir -p "$cfg"
+    _hi_wiring_for nano/nanorc >"$cfg/wiring.sh" || _hi_because "[$shell] no wiring.sh for nano/nanorc" || return 1
+  fi
+  if [ "$shell" = fish ]; then
+    printf '%s\n' 'source "$_HI_CONFIG_DIR/wiring.sh"; or exit 2' \
+      'functions -q nano; and printf "aliased\n"; or printf "bare\n"' >"$t"
+  else
+    printf '%s\n' '. "$_HI_CONFIG_DIR/wiring.sh" || exit 2' \
+      'alias nano >/dev/null 2>&1 && printf "aliased\n" || printf "bare\n"' >"$t"
+  fi
+  got="$(PATH="$3:$PATH" _HI_CONFIG_DIR="$cfg" "$bin" "$t" 2>&1)"
+  [ "$got" = aliased ] || _hi_because "[$shell] a nano first on \$PATH: $got" || return 1
+  [ -L /usr/bin/nano ] && [ -e /usr/bin/pico ] || return 0
+  got="$(PATH=/usr/bin:/bin _HI_CONFIG_DIR="$cfg" "$bin" "$t" 2>&1)"
+  [ "$got" = bare ] || _hi_because "[$shell] pico as /usr/bin/nano: $got"
+}
+
 function run_alias_test() {
   _hi_h1 "Testing aliases.sh across shells"
   _hi_h2 "Sampled $(wc -w <<<"$_HI_SAMPLE_ALIASES") aliases, $(wc -w <<<"$_HI_SAMPLE_VARS") variables and $(wc -l <<<"$_HI_PRESENCE_ALIASES") presence-gated aliases"
@@ -211,7 +237,8 @@ function run_alias_test() {
   export _HI_CONFIG_DIR="$_HI_WORKDIR/overlay" _HI_TOOL_ALIASES=1 _HI_SUDO_ALIAS=1 _HI_REMOTE_SESSION=1
 
   _hi_suite_begin
-  local nvim=no vim=no
+  local nvim=no vim=no nano_fake
+  nano_fake="$(_hi_fake_path nanofake nano)"
   command -v nvim >/dev/null 2>&1 && nvim=yes
   vim --version 2>/dev/null | grep -q '+persistent_undo' && vim=yes
   for _hi_shell in dash bash zsh fish; do
@@ -229,6 +256,7 @@ function run_alias_test() {
       # shellcheck disable=SC2086 # the bins are a word list on purpose
       _hi_case _hi_test_presence "$_hi_shell" "$_HI_WORKDIR" "$_hi_alias" $_hi_bins
     done <<<"$_HI_PRESENCE_ALIASES"
+    _hi_case _hi_test_nano_alias "$_hi_shell" "$_HI_WORKDIR" "$nano_fake"
     if [ "$nvim" = yes ]; then
       _hi_case _hi_test_nvim_stays_in_tree "$_hi_shell" "$_HI_WORKDIR"
     else
