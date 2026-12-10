@@ -34,7 +34,11 @@
 #                denylist  names and path prefixes to block
 #                roots     directories whose folder names are blocked: each
 #                          folder up to two levels down, and each git repo
-#                          three levels down; nothing inside a git repo
+#                          three levels down; nothing inside a git repo. A
+#                          folder two levels down groups one owner's repos:
+#                          in a file of one, the names of the git repos
+#                          beside it are blocked neither as a folder name
+#                          nor as a denylisted name
 #                allow     words and values never blocked, a pattern's
 #                          whole match included
 #   repo allow .claude/plan-scan.allow of the repo a file is in, one entry per
@@ -188,7 +192,8 @@ trap 'case $tmp in */plan-scan.??????) rm -r -- "$tmp" ;; esac' EXIT
 } | awk 'length($0) >= 3' | sort -u >"$tmp/identity"
 
 # Folder names under each root, read once.
-entries "$data/roots" | while IFS= read -r root; do
+entries "$data/roots" >"$tmp/roots"
+while IFS= read -r root; do
   [ -d "$root" ] || continue
   for a in "$root"/*/; do
     [ -d "$a" ] || continue
@@ -205,7 +210,7 @@ entries "$data/roots" | while IFS= read -r root; do
       done
     done
   done
-done | sort -u >"$tmp/folders"
+done <"$tmp/roots" | sort -u >"$tmp/folders"
 
 entries "$data/denylist" | awk 'length($0) >= 3' | sort -u >"$tmp/denylist"
 entries "$data/allow" >"$tmp/allow"
@@ -290,15 +295,32 @@ names() {
   rgt -i -w -F -f "$tmp/names" -- "$@" | report "$category"
 }
 
+# siblings: the names of the git repos beside $own, when the folder holding
+# them lies two levels under a root. A repo nearer a root gets none: the repos
+# beside it are other owners'.
+siblings() {
+  local parent=${own%/*} root s
+  while IFS= read -r root; do
+    [ "${parent%/*/*}" = "${root%/}" ] || continue
+    for s in "$parent"/*/; do
+      [ -e "$s.git" ] || continue
+      s=${s%/}
+      printf '%s\n' "${s##*/}"
+    done
+  done <"$tmp/roots"
+}
+
 # repo_names FILE...: the name lists over FILEs of one repo, $own, whose name
-# and folder's never match; the repo's own allow list excuses a folder name
-# and a denylisted name, never the scanning developer's identity
+# and folder's never match; the repo's own allow list and the names of its
+# siblings excuse a folder name and a denylisted name, never the scanning
+# developer's identity
 repo_names() {
   local parent=${own%/*}
   cp "$tmp/allow" "$tmp/skip"
   [ -z "$own" ] || printf '%s\n%s\n' "${own##*/}" "${parent##*/}" >>"$tmp/skip"
   names "$tmp/identity" identity "$@"
   [ -z "$own" ] || entries "$own/.claude/plan-scan.allow" >>"$tmp/skip"
+  [ -z "$own" ] || siblings >>"$tmp/skip"
   names "$tmp/folders" "folder name" "$@"
   names "$tmp/denylist" "denylisted name" "$@"
 }
