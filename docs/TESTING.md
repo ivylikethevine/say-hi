@@ -44,11 +44,56 @@ tests/test_runner.sh --host-report      # ...prefixed with what this machine is
 tests/test_runner.sh --verbose          # every transcript, nothing collapsed
 ```
 
-- `ci` is the checks a second platform could only repeat - the workflows and
-  manifests read as text, and the release tooling only Ubuntu runs
+Six groups (`--group <name>`, or a comma list; `--list` prints the
+membership):
+
+- **`fast`** — dependency-free unit suites, the first thing every CI platform
+  job runs; `test_lib`, `test_lib_report`, `test_lib_par`, and `test_runner`
+  are the harness testing itself. Suites run **side by side** (one per CPU),
+  each with its own workdir and tally files, transcripts replayed in table
+  order, so the run reads like a serial one and takes about as long as its
+  slowest suite. `_HI_RUNNER_WIDTH=1` runs one at a time, as `--verbose`
+  does. `--shard <i>/<n>` keeps every n-th suite of the selection from the
+  i-th on, to split a group across runners: `windows-client.yml` runs `fast`
+  as four slices (1/4 to 4/4) on each of x64 and arm64, eight checks of
+  their own (backgrounded suites barely overlap under MSYS, so only more
+  machines shorten it), and `ci.yml` shards `e2e` and `backends`.
+- **`ci`** — the checks a second platform could only repeat: the workflows
+  and manifests read as text, and the release tooling only Ubuntu runs
   (`packaging_ci` and its four parts, files of their own beside `packaging`'s
-  portable half, and `test_runner_ci`, `runner_test.sh`'s ci part). Ubuntu's fast job runs it;
-  `release.yml` runs it against the bumped manifests.
+  portable half, and `test_runner_ci`, `runner_test.sh`'s ci part). Ubuntu's
+  fast job runs it; `release.yml` runs it against the bumped manifests.
+- **`lint`** — [the lint gate](#the-lint-gate): its own ubuntu CI job, beside
+  `fast`'s; the macOS, Windows, and BSD jobs run `fast` alone, since linting
+  text does not depend on the userland. Run `npm ci --prefix .github` first, or
+  its two Markdown checks skip.
+- **`bench`** — hot-path timings against ceilings, plus the payload's two size
+  budgets.
+- **`e2e`** — `ssh`, `ssh_disconnect`, `ssh_relay`, `ssh_wire`,
+  `install_methods`, `repo`, `docker`, `framework`, `home_prompt`, `ssh_keep`:
+  throwaway containers driving `hi.sh`'s real connection path (`_say_hi`). `ssh_wire` counts one session's bytes through a
+  `ProxyCommand` and checks them against the figure hi prints on its connect
+  line. `ssh_keep` holds a [kept session](GLOSSARY.md#hi65-kept-session) in
+  tmux, in screen, and in zellij (alpine's package) through a dropped link and
+  a reattach, `hi --end`, its timeout, a `hi --keep` typed inside a session,
+  the multiplexer's own name typed bare there,
+  a second pane, a session killed outright, and a link cut at a terminal
+  with the session left or lost, and on a target with none of the three
+  holds a dropped session's tree for the retry and removes it at its
+  window's end, and removes the tree of an ordinary session killed with no
+  exit hook run, by its watcher and by the next connect, reading each answer
+  off the
+  target rather than the multiplexer's redrawn transcript. Two are not about sessions: `repo` builds
+  the package repository with throwaway keys and installs from it as apt, dnf,
+  and apk clients, signatures verified, and `home_prompt` installs hi over
+  each distro's stock `/etc/skel` rc to check which prompt wins at home.
+- **`backends`** — `podman`, `nerdctl`, `nomad`, `kube`: split from `e2e`
+  because they need extra runner setup.
+
+`bench` always runs one suite at a time, since it measures; `e2e` and
+`backends` do too unless `_HI_E2E_WIDTH` is set, since they contend on one
+container daemon.
+
 - A passing suite's transcript collapses to one status line; failures replay
   in full and are recapped under the summary table. `--verbose`
   (`_HI_VERBOSE=1`) streams every transcript live, for a case that fails only
@@ -160,51 +205,6 @@ tests/test_runner.sh --verbose          # every transcript, nothing collapsed
   `command -v` misses make one `full_check` take 30–37s instead of 30ms - half a
   minute a check, when the pty cases' deadline was 30s. `windows-e2e.yml`'s
   `wsl-suites` job does this and has the measurements.
-
-Six groups (`--group <name>`, or a comma list; `--list` prints the
-membership) - `ci` above, and:
-
-- **`fast`** — dependency-free unit suites, the first thing every CI platform
-  job runs; `test_lib`, `test_lib_report`, `test_lib_par`, and `test_runner`
-  are the harness testing itself. Suites run **side by side** (one per CPU),
-  each with its own workdir and tally files, transcripts replayed in table
-  order, so the run reads like a serial one and takes about as long as its
-  slowest suite. `_HI_RUNNER_WIDTH=1` runs one at a time, as `--verbose`
-  does. `--shard <i>/<n>` keeps every n-th suite of the selection from the
-  i-th on, to split a group across runners: `windows-client.yml` runs `fast`
-  as four slices (1/4 to 4/4) on each of x64 and arm64, eight checks of
-  their own (backgrounded suites barely overlap under MSYS, so only more
-  machines shorten it), and `ci.yml` shards `e2e` and `backends`.
-- **`lint`** — [the lint gate](#the-lint-gate): its own ubuntu CI job, beside
-  `fast`'s; the macOS, Windows, and BSD jobs run `fast` alone, since linting
-  text does not depend on the userland. Run `npm ci --prefix .github` first, or
-  its two Markdown checks skip.
-- **`bench`** — hot-path timings against ceilings, plus the payload's two size
-  budgets.
-- **`e2e`** — `ssh`, `ssh_disconnect`, `ssh_relay`, `ssh_wire`,
-  `install_methods`, `repo`, `docker`, `framework`, `home_prompt`, `ssh_keep`:
-  throwaway containers driving `hi.sh`'s real connection path (`_say_hi`). `ssh_wire` counts one session's bytes through a
-  `ProxyCommand` and checks them against the figure hi prints on its connect
-  line. `ssh_keep` holds a [kept session](GLOSSARY.md#hi65-kept-session) in
-  tmux, in screen, and in zellij (alpine's package) through a dropped link and
-  a reattach, `hi --end`, its timeout, a `hi --keep` typed inside a session,
-  the multiplexer's own name typed bare there,
-  a second pane, a session killed outright, and a link cut at a terminal
-  with the session left or lost, and on a target with none of the three
-  holds a dropped session's tree for the retry and removes it at its
-  window's end, and removes the tree of an ordinary session killed with no
-  exit hook run, by its watcher and by the next connect, reading each answer
-  off the
-  target rather than the multiplexer's redrawn transcript. Two are not about sessions: `repo` builds
-  the package repository with throwaway keys and installs from it as apt, dnf,
-  and apk clients, signatures verified, and `home_prompt` installs hi over
-  each distro's stock `/etc/skel` rc to check which prompt wins at home.
-- **`backends`** — `podman`, `nerdctl`, `nomad`, `kube`: split from `e2e`
-  because they need extra runner setup.
-
-`bench` always runs one suite at a time, since it measures; `e2e` and
-`backends` do too unless `_HI_E2E_WIDTH` is set, since they contend on one
-container daemon.
 
 A case stands down through two guards: `_hi_check_requires <bin>` when a
 _command_ is missing, `_hi_check_capable <capability>` when a _facility_ is —

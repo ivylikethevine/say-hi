@@ -1,7 +1,7 @@
 # Security Policy
 
-The threat model for a tool you run against every host you touch, and how to
-report what slipped through it.
+The threat model for a tool you run against every host you touch, and
+[how to report](#reporting-a-vulnerability) what slipped through it.
 
 ## Contents
 

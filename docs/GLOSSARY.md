@@ -248,7 +248,7 @@ latency budget.
 
 ## HI.17 base64 armor
 
-The payload is armored with `base64` first: pure ASCII transport encoding
+The bootloader is armored with `base64`: pure ASCII transport encoding
 (no crypto), shipped on strictly more hosts than `openssl` — coreutils,
 busybox, macOS/BSD, and Git Bash. `openssl base64` stands in where `base64`
 is missing, on either end: stock OpenBSD ships LibreSSL and no `base64(1)`.

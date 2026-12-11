@@ -22,12 +22,14 @@ test runbook is [docs/TESTING.md](TESTING.md); the named idioms are
 
 ## Before you start
 
-**Check it isn't already decided.** [docs/COMPATIBILITY.md](COMPATIBILITY.md)
-holds a verdict and a reason for every runtime, shell, and feature answered
-no, [docs/RELEASING.md](RELEASING.md#channels-weighed-and-not-shipped) for
-every packaging channel, and [docs/ALTERNATIVES.md](ALTERNATIVES.md) for the
-tools say-hi is not trying to be. A "no" there is settled, not an oversight —
-though a reason that has stopped being true is worth an issue.
+**Check it isn't already decided.** A verdict and a reason stand for every
+[target](COMPATIBILITY.md#targets-weighed-and-not-shipped) and
+[shell](COMPATIBILITY.md#shells-hi-does-not-style) answered no, every
+[feature](SUPPORT.md#already-turned-down), every
+[packaging channel](RELEASING.md#channels-weighed-and-not-shipped), and
+[the tools say-hi is not trying to be](ALTERNATIVES.md). A "no" there is
+settled, not an oversight — though a reason that has stopped being true is
+worth an issue.
 
 **Develop on Linux.** Working on say-hi itself - packaging and publishing
 above all, and the test suites around them - has only been tested thoroughly
@@ -45,14 +47,13 @@ public issue or pull request.
 
 ```sh
 npm ci --prefix .github   # once, or the lint group skips its Markdown checks
-tests/test_runner.sh --group fast
-tests/test_runner.sh --group lint
+mise install              # once: the lint group's tools on PATH, at CI's pins
+mise run gate             # the fast and lint groups, inherited _HI_* cleared
 ```
 
-`mise install` puts the lint group's tools on `PATH` at CI's pins
-(`mise.toml`, and `.config/mise/conf.d/ci-tools.toml` for `tools.txt`'s, whose
-header names the two it leaves to apt), and
-`mise run gate` runs both groups with any inherited `_HI_*` cleared.
+`mise install` reads `mise.toml`, and `.config/mise/conf.d/ci-tools.toml` for
+`tools.txt`'s, whose header names the two it leaves to apt. Without mise, the
+gate is `tests/test_runner.sh --group fast`, then `--group lint`.
 
 CI runs both on every pull request and every push to `main`; both should be green before you open the pull
 request. If your change touches an ssh or container path, run the `e2e` or
@@ -73,6 +74,14 @@ workflows.
 
 Every check on your pull request, and whether a red one fails the run or only
 reports. All but the last five rows are `ci.yml`'s.
+
+"Gate" means the job fails loudly rather than reporting and continuing — not,
+on its own, that it blocks the merge button. `main`'s ruleset requires seven
+checks, on a branch up to date with `main`: `fast suites (ubuntu-26.04)`,
+`fast suites (macos-latest)`, `lint suites (ubuntu-26.04)`,
+`package build (deb, rpm, apk, nix)`, `quick lint`, `dependency review`, and
+`release note (pr body)` (which only warns, so it never holds a merge), plus
+CodeQL reporting no high-or-higher alert. The e2e aggregates are not on it.
 
 | Job                                                                                                           | Runs on your PR                                                                            | Gate or advisory?                                                |
 | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
@@ -109,14 +118,6 @@ PR's green run already tested finds that run's `ci-tree-<tree>` marker and skips
 every job, and `detect changes` puts the run's badge artifacts and platform
 checks on the merged commit. `coverage.yml` reuses the PR's figures the same
 way.
-
-"Gate" means the job fails loudly rather than reporting and continuing — not,
-on its own, that it blocks the merge button. `main`'s ruleset requires seven
-checks, on a branch up to date with `main`: `fast suites (ubuntu-26.04)`,
-`fast suites (macos-latest)`, `lint suites (ubuntu-26.04)`,
-`package build (deb, rpm, apk, nix)`, `quick lint`, `dependency review`, and
-`release note (pr body)` (which only warns, so it never holds a merge), plus
-CodeQL reporting no high-or-higher alert. The e2e aggregates are not on it.
 
 `e2e (Windows)`, `e2e (FreeBSD)`, `e2e (OpenBSD)`, and
 `fast suites (Windows client)` run on a pull request only when its head branch
@@ -250,18 +251,11 @@ interfaces a 1.x release keeps, and a change to any of them is a 2.0.
   `drift` fails a `toggle` named any other way and a `_HI_DISABLE_*` flag
   unless it is one of the four default-on settings `_HI_DISABLE_LOCAL` has to
   leave alone (`_HI_DISABLE_KEEP`'s kind), which it excuses by name.
-- **The overlay** — `$_HI_OVERLAY_FILES` (`settings.sh` and its
-  `# say-hi settings <n>` shape line, `colors`, `packages`,
-  `extensions/` and its hook names, `header/` and its `_hi_cell_<word>`
-  functions, `bin/`, `plugins` and its keys, `vim/vimrc`,
-  `nvim/init.lua`/`init.vim`, `helix/config.toml`/`languages.toml`, `kak/kakrc`/`colors/`,
-  `nano/nanorc`, `emacs/init.el`, `tmux/tmux.conf`, `screenrc`, `micro/`'s
-  `settings.json`/`bindings.json`/`init.lua`, `zellij/`'s
-  `config.kdl`/`layouts/`/`themes/`, `aliases.sh`, `bashrc`, `zshrc`,
-  `config.fish`, `oh-my-posh.json`/`.yaml`/`.toml`, `starship.toml`, `p10k.zsh`,
-  `oh-my-zsh.zsh-theme`, `oh-my-bash.theme.sh`, `bash-it.theme.bash`,
-  `tide.vars`, `eza/theme.yml`, `bat/config`, `ripgreprc`, `fzfrc`,
-  `lazygit/config.yml`, `git/config`, `inputrc`, and `ssh_tags`), `settings.<tag>.sh` beside
+- **The overlay** — every member
+  [FILES.md's _Your files_](FILES.md#your-files) lists (`$_HI_OVERLAY_FILES`
+  and the files a `plugins` row names), with `settings.sh`'s
+  `# say-hi settings <n>` shape line, `extensions/`'s hook names, `header/`'s
+  `_hi_cell_<word>` functions and `plugins`' keys; `settings.<tag>.sh` beside
   them, their formats, the XDG path, and the `_HI_CONFIG_DIR` override; and
   the order a member resolves in - the overlay's copy, the site tier
   (`$_HI_SITE_DIR`, for `settings.sh`, `colors`, `packages`, and `plugins`),
@@ -324,15 +318,8 @@ Pages; the lint group checks that too.
 [Release Stages](ROADMAP.md#release-stages) are to-do lists, not a
 changelog: finishing an entry means **moving** it, as one sentence, into the
 `From the roadmap:` list at the top of [CHANGELOG.md](CHANGELOG.md), and the
-next release's body takes it in. A change with a
-sentence of its own and no pull request note writes it there too, as a
-bullet above that list. What a _user_ reads
-is the pull request's `## Release note` section (the template has it), which
-[`release.yml` collects into the release body](RELEASING.md#cutting-a-release)
-through `.github/scripts/changelog.sh`: write the sentence you
-would want on the release page, or `none` when nothing a user sees changes.
-`release note (pr body)` warns on a body with no such section, or an empty
-one.
+next release's body takes it in. A change with a sentence of its own and no
+pull request note writes it there too, as a bullet above that list.
 
 ## Opening the pull request
 
@@ -340,6 +327,11 @@ one.
   takes pull requests from `dev`, and releases are built off it.
 - **Simple, concise commits** — enough to see what is going on; the pull
   request body is where the detail lives.
+- **Write the `## Release note`** the template has, which is what a _user_
+  reads: the sentence you would want on the release page, or `none` when
+  nothing a user sees changes
+  ([RELEASING.md](RELEASING.md#cutting-a-release) has how the release
+  collects it).
 - **New code meets the 90% coverage target**; the coverage comment flags a
   miss without blocking ([TESTING.md](TESTING.md#coverage-and-profiling)).
 - **Every call to `sh` is tested with dash as `/bin/sh`**: CI's Ubuntu

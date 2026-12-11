@@ -16,15 +16,15 @@ you say `hi` to; the tree's `config/` holds the shipped defaults.
   - [Not settings](#not-settings)
 - [Settings by host tag](#settings-by-host-tag)
 - [Header details](#header-details)
-  - [Others](#others)
-  - [Shells you drop into inside a session](#shells-you-drop-into-inside-a-session)
-  - [Extensions](#extensions)
-  - [Scripts of your own](#scripts-of-your-own)
-  - [Switching a plugin off](#switching-a-plugin-off)
-  - [Shell hooks](#shell-hooks)
-  - [Variables that ride](#variables-that-ride)
-  - [A tool hi does not know](#a-tool-hi-does-not-know)
-  - [The TOML hi reads](#the-toml-hi-reads)
+- [Others](#others)
+- [Shells you drop into inside a session](#shells-you-drop-into-inside-a-session)
+- [Extensions](#extensions)
+- [Scripts of your own](#scripts-of-your-own)
+- [Switching a plugin off](#switching-a-plugin-off)
+- [Shell hooks](#shell-hooks)
+- [Variables that ride](#variables-that-ride)
+- [A tool hi does not know](#a-tool-hi-does-not-know)
+- [The TOML hi reads](#the-toml-hi-reads)
 - [The editor rcs come from where you keep them](#the-editor-rcs-come-from-where-you-keep-them)
 - [Keeping the overlay in a dotfile manager](#keeping-the-overlay-in-a-dotfile-manager)
 
@@ -269,7 +269,7 @@ order for when you turn it back on.
   hide a container's own address. When every address is hidden, the cell is
   dropped.
 
-### Others
+## Others
 
 `_HI_DISABLE_LOCAL=1` means "leave my own machine alone, but give me hi
 everywhere I connect". What hi writes on your machine is
@@ -285,7 +285,7 @@ except powerlevel10k and oh-my-posh, which send their own. When a session
 ends badly, the client resets the terminal modes a remote program left on
 ([HI.53](GLOSSARY.md#hi53-terminal-reset-after-a-failed-session)).
 
-### Shells you drop into inside a session
+## Shells you drop into inside a session
 
 A `bash`, `zsh`, `fish`, or `dash` started inside a session keeps hi's
 aliases, prompt, and paths, with nothing written to the target
@@ -297,7 +297,8 @@ reach:
   [kept session](INTEGRATIONS.md#terminal-multiplexers) for panes that are
   hi's.
 - **A change of user** (`sudo -i`, `su -`, `doas -s`) starts that user's own
-  shell. `sudo <command>` keeps hi's aliases through the `sudo` alias.
+  shell. `sudo <command>` keeps hi's aliases once the `sudo` alias is on
+  (`_HI_SUDO_ALIAS=1`).
 
 hi ships no history sizing, keybindings, or shell palette. Your shell code
 goes in one of three overlay files:
@@ -339,7 +340,7 @@ alias cat=cat                                    # this one alias back to plain
 - With no `aliases.sh`, your `~/.aliases` or `~/.bash_aliases` rides instead.
   fish skips a file written for bash, with a line saying so.
 
-### Extensions
+## Extensions
 
 Anything hi does not do, such as another tool's init or a prompt segment of
 your own, goes in a file under `~/.config/say-hi/extensions/`. Extensions use
@@ -364,7 +365,7 @@ An extension talks to hi through hook variables:
 
 The whole contract is [HI.59](GLOSSARY.md#hi59-extensions).
 
-### Scripts of your own
+## Scripts of your own
 
 An executable script in `~/.config/say-hi/bin/` rides to every target and
 runs there by name; the directory is last on `$PATH`, so it never shadows a
@@ -373,7 +374,7 @@ NUL, or is over 16384 characters stays home, and `hi --doctor` says why. It
 is the `bin` plugin, so `hi --disable-plugin bin` keeps it home
 ([HI.58](GLOSSARY.md#hi58-overlay-directory-members)).
 
-### Switching a plugin off
+## Switching a plugin off
 
 A plugin is one tool's configs that hi carries: the files, the tool that
 reads them, and how the tool finds them on a target. `hi --plugins` lists
@@ -403,7 +404,7 @@ them, with where each file was found and whether it rides:
   `packages` and the header cells stay home while `_HI_DISABLE_HEADER=1`.
 - An editor that is off is not used for `$EDITOR` on a target.
 
-### Shell hooks
+## Shell hooks
 
 A plugin with an `init` runs its tool's shell hook on a target that has the
 tool, after the aliases and extensions. zoxide, atuin, direnv, and mise ship
@@ -421,7 +422,7 @@ default = "off"
 what it prints as it starts. The mechanism is
 [HI.67](GLOSSARY.md#hi67-shell-hooks).
 
-### Variables that ride
+## Variables that ride
 
 A plugin's `env` names variables whose values on your machine a session
 exports: `$LESS`, `$LS_COLORS`, and the like. The shipped `env` plugin names
@@ -441,7 +442,7 @@ break stays home, and so does a name that looks secret (`*TOKEN*`,
 env = "PAGER MANROFFOPT TZ"
 ```
 
-### A tool hi does not know
+## A tool hi does not know
 
 Every config hi carries belongs to a plugin in the tree's `config/plugins`.
 For a tool hi does not know, add a plugin to `~/.config/say-hi/plugins`
@@ -514,7 +515,7 @@ of `-` gives it none. `hi --plugins` and `hi --doctor` name each file a
 plugin carries and each line they could not read. The whole contract is
 [HI.63](GLOSSARY.md#hi63-plugins-rows).
 
-### The TOML hi reads
+## The TOML hi reads
 
 `colors`, `packages`, and `plugins` use this much of TOML:
 

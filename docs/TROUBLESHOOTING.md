@@ -137,14 +137,14 @@ the overlay that needs none of them is what targets get instead.
 
 ### My aliases are missing after `sudo -i` or `su -`
 
-A change of user starts that user's own shell from their own rc files.
-`sudo <command>` keeps hi's aliases once the `sudo` alias is on
-(`_HI_SUDO_ALIAS=1`).
+A change of user starts that user's own shell; `_HI_SUDO_ALIAS=1` keeps hi's
+aliases under `sudo <command>`
+([SETTINGS.md](SETTINGS.md#shells-you-drop-into-inside-a-session)).
 
 ### A new tmux pane on the target is not hi's
 
-hi writes to no login file, so a shell that nothing typed is the host's own.
-A kept session, `hi --keep`, opens every pane in hi's shell.
+A shell that nothing typed is the host's own; `hi --keep` opens every pane in
+hi's shell ([SETTINGS.md](SETTINGS.md#shells-you-drop-into-inside-a-session)).
 
 ## Still stuck
 
