@@ -14,17 +14,15 @@ As of 2026-12-10, branch `dev`.
   waits on a restore only the maintainer's own keys can make. Every other
   entry waits on something outside this checkout: the shared CI files' batch
   (1), the 1.0.0 tag (2), or an upstream account or review (4 to 6).
-- CI passed on `main` on 2026-12-09, its container suites on the repinned test
-  images, and the coverage sweep the same day on the moved actions and bashcov
-  4.0.3.
-- The fast, ci, lint and bench groups passed here on 2026-12-10 over the
-  uncommitted tree (16CPU/60GB): 64 suites and 2612 cases, 385 lint checks,
-  and the bench group's 10, the cases for the five dev tools, `common/nano.sh`
-  and zsh's login files among them.
-- The pull request's run of that day, one commit earlier, failed two checks,
-  both since fixed here and not yet run there: the macOS fast suites, on a
-  `grep` in nano's wiring line that `common/nano.sh` replaced, and a coverage
-  shard, on `_hi_wait_quiet` judging silence before it re-read the size.
+- CI passed on `main` on 2026-12-10, on the merge that brought
+  `common/nano.sh`, and on its pull request before it: the container suites on
+  the repinned test images, the coverage sweep on the moved actions and
+  bashcov 4.0.3, and the two checks that pull request's earlier run of the day
+  had failed, the macOS fast suites and a coverage shard.
+- The fast, ci, lint and bench groups passed here the same day, before that
+  merge (16CPU/60GB): 64 suites and 2612 cases, 385 lint checks, and the bench
+  group's 10, the cases for the five dev tools, `common/nano.sh` and zsh's
+  login files among them.
 - RELEASING.md's two GPG blocks ran here the same day with a probe identity,
   under an everyday agent set to `no-allow-loopback-pinentry`: the restore
   verified against the exported public half, no keyring was left in `/tmp`,
