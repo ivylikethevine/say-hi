@@ -154,10 +154,8 @@ are all machine-read by a suite, and `README.md`'s payload badge by
   [CONTRIBUTING.md's _Which docs change with what_](docs/CONTRIBUTING.md#which-docs-change-with-what);
   every fact has one home, mapped by [docs/README.md](docs/README.md). Link
   to that home, don't copy it — this file included.
-- `docs/ROADMAP.md`'s entries and Release Stages are to-do lists, not a changelog
-  (same section): a finished entry moves, as one sentence, to the
-  `From the roadmap:` list at the top of `docs/CHANGELOG.md`, and a change
-  with no pull request note adds its sentence as a bullet above that list.
+- How a finished `docs/ROADMAP.md` entry, and a change with no pull request
+  note, reach `docs/CHANGELOG.md` is the same section's last paragraph.
   Nothing else is ever done to that file, and no release step reads it before
   publish.
   Beyond that: entries whose code half shipped but which wait on a human step

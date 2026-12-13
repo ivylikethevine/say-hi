@@ -19,18 +19,23 @@ is in [SETTINGS.md](SETTINGS.md#every-setting).
    directory, so a target without bash still gets a session.
 4. **Start.** `load.sh` prints the header, writes per-shell rc files into its
    own directory ([HI.46](GLOSSARY.md#hi46-session-rc-directory)), never the
-   target's login files, and starts your shell: your login shell where hi
-   styles it, else the first of fish, zsh, and bash the target has
-   ([HI.25](GLOSSARY.md#hi25-session-shell-ranking)). With no bash, it is the
-   first of fish, zsh, dash, ash, and sh.
+   target's login files, and starts
+   [the shell you end up in](COMPATIBILITY.md#the-shell-you-end-up-in)
+   ([HI.25](GLOSSARY.md#hi25-session-shell-ranking)).
 5. **Clean up.** On exit, or when the connection drops, the session's exit
    hook removes both directories. To survive a drop, use
    [`hi --keep`](INTEGRATIONS.md#terminal-multiplexers).
 
 `hi <target> 'some command'` runs the command inside the same session, with
-hi's aliases and environment, and prints only its output. A target with its
-own say-hi installed still gets the tree shipped to it; a session ignores the
-installed one. `hi --doctor` prints the size sent and unpacked.
+hi's aliases and environment, and prints only its output. A say-hi installed
+on the target is neither read nor written
+([SECURITY.md](SECURITY.md#footprint-and-cleanup-on-the-target)): the session
+runs out of the tree it was sent. `hi --doctor` prints the size sent and
+unpacked.
+
+`hi` chains: from a session on one target, `hi <another>` is a full session
+there, sent from the tree the first one unpacked. A session on a target
+without bash cannot: `hi` itself is a bash script.
 
 ## What a session does on a target
 

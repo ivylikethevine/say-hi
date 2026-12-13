@@ -55,18 +55,17 @@ up:
 - `hi <TAB>` lists the hosts in `~/.ssh/config` and every running container.
 - `hi --add-tag <host> prod`, then `prod = "red"` under `[hosttag]` in
   `hi --edit colors`, colors the hosts you should be careful on
-  ([COLORS.md](COLORS.md)).
+  ([COLORS.md](COLORS.md#tags)).
 - `hi --uninstall` takes it all back out.
 
 ### Several machines and your own dotfiles
 
 Keep two things in step between machines:
 
-- **The rc lines.** `hi --install --print-rc` prints each shell's block
-  without writing it. Put it in the rc your dotfile manager deploys; it works
-  on a machine with say-hi cloned, packaged, or absent.
+- **The rc lines.** `hi --install --print-rc` prints each shell's block for
+  the rc your dotfile manager deploys.
 - **The overlay.** Point the manager at `~/.config/say-hi/`
-  ([who owns `settings.sh`](SETTINGS.md#keeping-the-overlay-in-a-dotfile-manager)).
+  ([both, and who owns `settings.sh`](SETTINGS.md#keeping-the-overlay-in-a-dotfile-manager)).
 
 Configs you already keep ride from where their tools read them: `~/.vimrc`,
 `~/.tmux.conf`, a starship or powerlevel10k config

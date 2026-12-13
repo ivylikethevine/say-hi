@@ -60,7 +60,7 @@ reads; `hi --doctor`'s `login-bash` row says which, with the line to add.
 
 ### A shell errors at start after I deleted the checkout
 
-The rc still holds a block from before hi's lines tested for the tree. Remove
+The rc holds a block of hi's that does not test for the tree. Remove
 the lines ending `# added by hi during install` from that rc file.
 
 ## On your own machine

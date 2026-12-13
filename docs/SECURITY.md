@@ -165,9 +165,8 @@ started inside a session, which re-reads `paths.sh`
 
 ## Assurance case
 
-How secure design principles were applied against the threat model and
-[trust boundaries](#trust-boundaries) above. It is not a claim that hi is
-free of bugs.
+How secure design principles are applied against the
+[trust boundaries](#trust-boundaries); not a claim that hi is free of bugs.
 
 | principle                                                    | how it holds                                                                                                                                                                                                                                                          |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -181,7 +180,7 @@ free of bugs.
 signed by an unlisted key, naming it in yellow. On `dev`, `hi --update`
 fast-forwards commits with no signature check. The allowed-signers file is
 trusted on first use. A package updates through its package manager instead
-([PACKAGING.md](PACKAGING.md)).
+([PACKAGING.md](PACKAGING.md#after-installing-from-a-package)).
 
 ## Scanning policy
 

@@ -94,14 +94,13 @@ prompt: [HI.32](GLOSSARY.md#hi32-starship-deference).
 
 zoxide's and atuin's `init`, `direnv hook`, and `mise activate` are plugins of
 the `hooks` group, off by default. `hi --enable-plugin zoxide` runs zoxide's
-init on targets that have it, after the aliases and extensions
-([SETTINGS.md](SETTINGS.md#shell-hooks)). They are off because each keeps
+init on targets that have it. They are off because each keeps
 state under the target's `$HOME` (zoxide's database, atuin's history), which
 hi neither writes nor cleans up.
 
-A tool of your own is one `[hooks.<name>]` table with an `init` in your
-plugins file (`hi --edit plugins`); `shells = "zsh fish"` limits where it
-runs. Anything else goes in the overlay's per-shell files:
+A tool of your own is one table of your plugins file
+([SETTINGS.md](SETTINGS.md#shell-hooks) has its keys). Anything else goes in
+the overlay's per-shell files:
 
 ```sh
 # ~/.config/say-hi/bashrc
@@ -248,8 +247,8 @@ arguments (`tmux attach`) it runs as typed.
 **Your configs.** A tmux on a target reads your `~/.tmux.conf` (or the
 overlay's `tmux/tmux.conf`); screen reads your `~/.screenrc`, and zellij your
 config directory's `config.kdl`, `layouts/`, and `themes/`. A line that names
-a file the target does not have (`source-file`, TPM's plugins, zellij's
-`file:` plugins) goes out disabled, and `hi --doctor` names it.
+a file the target does not have follows
+[the include rule](SETTINGS.md#the-editor-rcs-come-from-where-you-keep-them).
 
 `_HI_DISABLE_KEEP=1` turns all of this off: `--keep` and `--end` are refused,
 and the multiplexers in a session are the plain tools. For `--plain`, use a
@@ -282,9 +281,8 @@ No key and no path to one rides. These stay home:
   `proxy`, and `password`.
 
 A `# hi-allow` comment on the line above one sends it anyway, and
-`hi --plugins` lists each. An `[include]` of a file under `~/.config/git/`
-rides; one elsewhere is dropped and `hi --doctor` names it
-([HI.57](GLOSSARY.md#hi57-carried-configs-and-the-include-scan)).
+`hi --plugins` lists each. An `[include]` follows
+[the include rule](SETTINGS.md#the-editor-rcs-come-from-where-you-keep-them).
 
 ## readline
 
@@ -297,10 +295,9 @@ which rides as written. Any other `$include` is dropped.
 ## Shell frameworks
 
 A framework on a target loads normally, and hi's setup runs after the
-shell's own rc. `tests/targets/framework_test.sh` installs twelve the way
-their READMEs say (oh-my-zsh, powerlevel10k, starship, bash-it, oh-my-bash,
-tide, powerline-go, fzf, zoxide, direnv, atuin, mise) plus a tmux with the
-target's own config. It connects for real and checks for shell errors and
+shell's own rc. `tests/targets/framework_test.sh` installs
+[twelve](COMPATIBILITY.md#the-shell-you-end-up-in) the way their READMEs say,
+plus a tmux with the target's own config. It connects for real and checks for shell errors and
 that each one's hook, key binding, or prompt still works.
 
 ### On your own machine

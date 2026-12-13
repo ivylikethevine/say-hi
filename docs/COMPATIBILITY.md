@@ -63,9 +63,8 @@ A name that is both an ssh host and a container resolves as the ssh host.
 
 ## The target's OS
 
-Every workflow named here runs on each push to main and each same-repository
-pull request that changes code; a docs-only or workflow-only diff skips them,
-and so does a push whose tree a pull request's run already passed.
+When each workflow named here runs is
+[CONTRIBUTING.md's _What CI runs_](CONTRIBUTING.md#what-ci-runs).
 
 | target OS                                                        | result                                                                              | proven by                                                                                     |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -105,7 +104,8 @@ the NAS as the user you ssh in as (a release tarball where there is no
 
 Your login shell on the target, when hi styles it; else the first of fish,
 zsh, and bash the target has. `_HI_SHELL_PREFERENCE` reorders that
-([SETTINGS.md](SETTINGS.md#every-setting)).
+([SETTINGS.md](SETTINGS.md#every-setting)). With no bash, it is the first of
+fish, zsh, dash, ash, and sh.
 
 | session shell                                           | result                                                       | note                                                                                          |
 | ------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
@@ -118,7 +118,7 @@ zsh, and bash the target has. `_HI_SHELL_PREFERENCE` reorders that
 **Shell frameworks load normally on a target** ✅: oh-my-zsh, powerlevel10k,
 starship, bash-it, oh-my-bash, tide, powerline-go, fzf, zoxide, direnv,
 atuin, and mise, each in `tests/targets/framework_test.sh`. What hi does
-alongside each is [INTEGRATIONS.md](INTEGRATIONS.md).
+alongside each is [INTEGRATIONS.md](INTEGRATIONS.md#shell-frameworks).
 
 ## Targets weighed and not shipped
 
@@ -165,24 +165,11 @@ people sitting in it**: who, how often, and what they use today, enough to be
 worth [what a yes costs](#what-a-yes-costs) everyone else. A new CLI or an
 easier integration does not, because nothing here is a "no" for being hard.
 
-One proposal about hi itself was declined: **a bash 4 floor for the client**.
-The 3.2 code is tested on both ends, and a split floor means two dialects in
-one tree.
-
 ## What a "yes" costs
 
-A new docker-compatible CLI is one word in `_HI_CONTAINER_CLIS` (GLOSSARY:
-HI.51). Any other backend touches seven places:
-
-- a row in `_HI_BACKENDS` (`hi.sh`), walked by the dispatch and
-  `scripts/doctor.sh`;
-- a predicate beside `_hi_is_nomad_alloc`, one `_hi_probe_is` line;
-- an arm in `_hi_transport_cmds` (`probe`, `cp`, `attach`);
-- a lister, a `run_lister` case, and the usage line in `common/targets.sh`;
-- a probe in `common/header.sh`'s `_hi_probe_launch`
-  (`tests/hi/parse_test.sh` checks it against the roster);
-- an e2e suite in `tests/targets/`, registered in `_HI_TESTS`;
-- a fixture that stands the target up, so far always a container image.
+A new docker-compatible CLI is one word in a list. Any other backend touches
+[seven places](CONTRIBUTING.md#a-new-backend), an e2e suite and a fixture
+that stands the target up among them.
 
 Everyone pays for it too: every `hi <target>` that is not an ssh host runs
 every backend's predicate, and every uncached TAB checks every backend

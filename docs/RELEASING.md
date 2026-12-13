@@ -37,11 +37,8 @@ directory's **parent**, because a _new_ process with no tree to derive from (a
 login shell, tmux's `update-environment`, another machine's `hi` probing this
 one) has nothing else to read.
 
-| channel            | tree                   | how `_HI_HOME` gets set                                    |
-| ------------------ | ---------------------- | ---------------------------------------------------------- |
-| AUR, deb, rpm, apk | `/usr/share/say-hi`    | `/etc/profile.d/say-hi.sh`, written by `install_tree`      |
-| Homebrew           | `<keg>/libexec/say-hi` | the `bin/hi` wrapper, plus the rc line `install.sh` writes |
-| nix                | `<out>/share/say-hi`   | the `bin/hi` wrapper, plus the home-manager module's block |
+Where each channel puts the tree, and what exports `_HI_HOME` there, is
+[PACKAGING.md's _Packaged installs_](PACKAGING.md#packaged-installs).
 
 `scripts/install.sh --prefix /usr/share` (with `$DESTDIR`) does all of this; its
 `_HI_PACKAGE_CONTENTS` and `install_tree()` decide what a packaged install
@@ -84,7 +81,7 @@ flake passes its commit's date; `stamp.sh` refuses to guess one.
    `bump.sh --tarball <that file> 1.0.0` (writes `pkgver`, `b2sums`, the
    formula `url`/`sha256`, and the derivable `.SRCINFO` lines) in its own
    disposable checkout, never committed, then `bump.sh --check`. The ci
-   group (the packaging drift guards, now against the bumped manifests) and
+   group (the packaging drift guards, against the bumped manifests) and
    the lint group run next; then it builds the deb/rpm/apk with
    one `SHA256SUMS` over them and the tarball, and attests their provenance
    and an SBOM. Nothing has published.
@@ -98,11 +95,14 @@ flake passes its commit's date; `stamp.sh` refuses to guess one.
    dispatches `demos.yml`, which renders the demos and redeploys the site once -
    new package repository and new GIFs together (`pages.yml`'s own `workflow_run`
    trigger cannot fire off a tag push, and a merge's Coverage deploy stands down
-   for a commit a `v*` tag already carries). This workflow never writes to
+   for a commit a `v*` tag already carries).
+
+   This workflow never writes to
    `main`, so the manifests committed in `packaging/aur/` and
    `packaging/homebrew/` stay permanent `v0.0.0` templates — for a channel,
    always use the ones the release attached
    (`gh release download v1.0.0 --pattern …`).
+
 5. `brew` installs, tests, and audits the formula on a hosted mac, and when it
    passes, `tap` opens a PR against the tap ([Homebrew tap](#homebrew-tap)),
    which auto-merges once the tap's CI passes.
@@ -205,8 +205,7 @@ name them.
   **`AUR_SSH_KEY`**, **`HOMEBREW_TAP_TOKEN`** — repository secrets, all in
   one place; the environments hold none, since an environment secret shadows
   a repository one of the same name. Only the steps that sign or push name
-  them, and a rehearsal's `build` signs with the real keys. Each is optional
-  and its step skips loudly without it. The package keys are
+  them. Each is optional and its step skips loudly without it. The package keys are
   [Package repository](#package-repository)'s _What signs what_;
   `HOMEBREW_TAP_TOKEN` is a fine-grained PAT scoped to the tap repo with
   contents and pull-requests write.
@@ -215,12 +214,11 @@ name them.
   attaches every asset to a draft and publishes last for that reason; the body
   stays editable, which `tap` relies on.
 
-**Storing, reaching, and rotating them.** A secret lives only as a GitHub
-repository secret and in the maintainer's offline copy of the key files,
-never in the tree: push protection and `quick lint`'s gitleaks are the
-backstop. Only the maintainer can read or set one
-([GOVERNANCE.md](GOVERNANCE.md#sensitive-access)), and a workflow names it
-only in the step that signs or pushes, under harden-runner's `block`.
+**Storing, reaching, and rotating them.** Outside GitHub a secret lives only
+in the maintainer's offline copy of the key files, never in the tree: push
+protection and `quick lint`'s gitleaks are the backstop. Only the maintainer
+can read or set one ([GOVERNANCE.md](GOVERNANCE.md#sensitive-access)), and
+the steps that name one run under harden-runner's `block`.
 `HOMEBREW_TAP_TOKEN` carries an expiry of 90 days at most and is replaced
 before it lapses. A signing key is replaced when it is lost or may have
 leaked: generate the pair as [Package repository](#package-repository) does
@@ -242,7 +240,11 @@ minisign -R -s minisign.key -p /tmp/check.pub &&
 ```
 
 A different pair means a new key on that line in the same commit, since
-`publish` reads the key out of it.
+`publish` reads the key out of it into every release body's checklist, so the
+key has one copy in the tree. The line stays a single one starting
+`minisign -Vm SHA256SUMS -P '`, the key in single quotes; where the pattern
+stops matching, the job warns and the checklist points at PACKAGING.md
+instead.
 
 ### Hardening the release jobs
 

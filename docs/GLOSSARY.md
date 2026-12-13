@@ -283,8 +283,8 @@ second's stdin (the `attach`) belongs to the session; over ssh both share one
 connection and one authentication. The script goes as text, the two archives
 after it as they are (`_hi_boot_stream`), behind a line of the three byte
 counts; the probe checks the total and splits it with `dd` and `tail -c`.
-Armoring the archives cost a third of every session's bytes, so only the
-bootloader and a few rc lines are base64 now.
+Only the bootloader and a few rc lines are base64: armoring the archives
+costs a third of every session's bytes.
 
 **The write is the probe** (`_hi_boot_probe`), read by `_hi_boot_why`: the
 directory comes back and the session runs; or `sh` ran and exited 64 (no
@@ -479,7 +479,7 @@ Never asked on a target, where hi's prompt draws.
 tree is always `$_HI_HOME/say-hi`. Every file takes the tree by one rule: a
 set `$_HI_ROOT` that sits in `$_HI_HOME` (or with `$_HI_HOME` unset), else
 `$_HI_HOME/say-hi` where `$_HI_HOME` is set, else its own path. Never
-`$HOME`: that default silently read another tree wherever the install was
+`$HOME`: that default silently reads another tree wherever the install is
 elsewhere. An inherited `_HI_ROOT` of another tree never beats an exported
 `_HI_HOME`. `install.sh` and `packaging/lib.sh` always use their own path,
 since an install acts on the tree it sits in. The rc line names a tree called
@@ -661,10 +661,9 @@ replace the one `_hi` installed for its error log.
 
 **One `find -exec awk +`, and no rename.** The stripper buffers each file and
 writes it back over itself in `END`, once every file in the batch has been
-read. The shape before it put each stripped copy in `<file>.strip` and renamed
-it back, which cost one `mv` a file — 40 in a `hi --doctor`, which stages
-twice, and the largest external cost that command had — and renaming over a
-file a runner still held open broke the Windows jobs. Writing in place leaves
+read. A stripped copy renamed back over each file costs one `mv` a file (40
+in a `hi --doctor`, which stages twice), and renaming over a file a runner
+still holds open breaks the Windows jobs. Writing in place leaves
 every mode alone too, so the exec bit `hi.sh` needs for the relay survives
 with nothing to note and restore; either way nothing links to a stage just
 unpacked, so HI.09's four-process `cat` buys nothing here.
@@ -938,7 +937,7 @@ is absent costs a builtin `command -v` on TAB and one background subshell per
 `hi <target>` in `_hi_resolve_backend`; a present one is one parallel lane,
 capped like every other (HI.26). That is the whole cost of a member nobody
 has installed, which is why the family is the same four words everywhere and
-not a setting: there was nothing for a shorter list to buy.
+not a setting: a shorter list buys nothing.
 
 The words are spelled twice: `common/core.sh`'s `$_HI_CONTAINER_CLIS`, read
 by `hi.sh` and `common/header.sh`, and `common/targets.sh`'s `clis`, since
@@ -1173,24 +1172,19 @@ any that do not parse here, and any stray directory entry
 
 An interactive shell is long-lived and the tree under it is not: `hi --update`
 and a package upgrade both rewrite `say-hi/` in place, and every shell already
-running keeps what it loaded. A tmux pane is the extreme case - panes last
-weeks, and the usual reflex after an upgrade is
-
-```sh
-tmux list-panes -a -F '#{session_name}:#{window_index}.#{pane_index}' |
-  xargs -I {} tmux send-keys -t {} 'source ~/.bashrc' Enter
-```
-
-which re-sources the new tree's rc in all of them at once.
+running keeps what it loaded. A tmux pane is the extreme case: panes last
+weeks, and the usual reflex after an upgrade is a `tmux send-keys` of
+`source ~/.bashrc` to every pane, which re-sources the new tree's rc in all
+of them at once.
 
 `common/core.sh`'s preamble is guarded by `$_hi_core_loaded` so a second
 source in one process is a no-op, and scripts rely on that: `configure.sh`
 stages values the re-run of `common/paths.sh` would write back over. The
 guard is wrong in exactly one place, the rc, where the second source is not a
 second source at all but a _different version's_. Functions below the
-preamble are redefined either way, so the guard left the new tree's code
-running against the old tree's paths, and every `_HI_*` path added between
-the two versions stayed empty. The damage is quiet and cumulative: `source ""`
+preamble are redefined either way, so a guard kept there leaves the new
+tree's code running against the old tree's paths, and every `_HI_*` path
+added between the two versions empty. The damage is quiet and cumulative: `source ""`
 for a name that did not exist yet (`bash: : No such file or directory`),
 `_hi_env_prompt: command not found` on every prompt draw, the header's package
 row gone, and `"$_HI_EXTENSIONS"/*` globbing `/` - which
@@ -1496,8 +1490,6 @@ that tars `$_HI_PAYLOAD` as it stands. A relay sends what it was sent.
   own; a path a script cannot hold bare is no token, and nothing is rewritten.
 - **Not a broken install.** Outside a session a tree without the packer is
   incomplete, and `_hi` refuses before anything is sent.
-
----
 
 ## HI.67 shell hooks
 

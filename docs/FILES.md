@@ -10,7 +10,8 @@ package puts its files
 [SECURITY.md](SECURITY.md).
 
 Throughout, `$_HI_HOME` is the directory holding the tree, `$_HI_ROOT` is
-the tree itself (`$_HI_HOME/say-hi` for a checkout of that name), and
+the tree itself (`$_HI_HOME/say-hi` for a checkout of that name;
+[HI.33](GLOSSARY.md#hi33-derived-tree-location)), and
 `$_HI_CONFIG_DIR` is
 `${XDG_CONFIG_HOME:-$HOME/.config}/say-hi` unless set.
 

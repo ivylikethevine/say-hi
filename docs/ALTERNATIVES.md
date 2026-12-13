@@ -87,8 +87,9 @@ that runs on every host you touch. If you just want your `.bashrc` and
 zsh on a host that has neither.
 
 **Where xxh wins outright:** that capability. say-hi cannot give you a shell
-the target lacks — its no-bash ladder (`fish > zsh > dash > ash > sh`) picks
-the best of what is installed and says so. xxh's plugins can also ship whole
+the target lacks — without bash it picks
+[the best of what is installed](COMPATIBILITY.md#the-shell-you-end-up-in)
+and says so. xxh's plugins can also ship whole
 frameworks, where hi's `extensions/` ([HI.59](GLOSSARY.md#hi59-extensions))
 is shell lines.
 

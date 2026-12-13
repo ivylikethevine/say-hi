@@ -275,8 +275,10 @@ so and stops.
 also needs
 .BR .git ,
 which a package has not.
-.BR \-n " is " \-\-dry\-run 's
-short form wherever it appears.
+.B \-\-dry\-run
+says what would be written and writes nothing, unless its command says more;
+.B \-n
+is its short form wherever it appears.
 .TP
 .B \-\-preview \fR{\fBcolors\fR|\fBpackages\fR|\fBheader\fR} [\fB\-\-text\fR]
 print one of these and exit:
@@ -488,8 +490,6 @@ is matched as written in the config, so a pattern such as
 .B *.prod
 tags its whole block; a name only a wildcard block covers is refused, naming
 that block.
-.B \-\-dry\-run
-says what would be written and writes nothing.
 .TP
 .B \-\-remove\-tag \fIhost\fR [\fB\-\-dry\-run\fR]
 take the
@@ -503,8 +503,6 @@ directory still carries that file's name as its tag, and one whose block holds
 a
 .B Tag
 line that one.
-.B \-\-dry\-run
-says what would be written and writes nothing.
 .TP
 .B \-\-plugins \fR[\fB\-\-text\fR]
 list every plugin, the configs of a tool's hi carries to a target and points
@@ -529,15 +527,11 @@ The list is
 .B _HI_PLUGINS_OFF
 in
 .BR ~/.config/say-hi/settings.sh .
-.B \-\-dry\-run
-says what would be written and writes nothing.
 .TP
 .B \-\-enable\-plugin \fIname\fR... [\fB\-\-dry\-run\fR]
 take
 .I name
 back out of that list.
-.B \-\-dry\-run
-says what would be written and writes nothing.
 .TP
 .B \-\-edit \fR[\fIfile\fR]
 open your overlay,

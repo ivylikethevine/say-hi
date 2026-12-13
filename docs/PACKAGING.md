@@ -23,12 +23,9 @@ signed, and published is the maintainer's runbook,
 ## Install channels
 
 **Live today: releases, the package repository, the Homebrew tap, and the nix
-flake; not the AUR.** Tagged releases exist from `v0.1.0` on, the apt/rpm/apk
-repository is live and signed at
-`https://ivylikethevine.github.io/say-hi/{apt,rpm,apk}`,
-`brew install ivylikethevine/tap/say-hi` installs from
-[ivylikethevine/homebrew-tap](https://github.com/ivylikethevine/homebrew-tap),
-and `nix run github:ivylikethevine/say-hi` runs the repository's own flake.
+flake; not the AUR.** Tagged releases exist from `v0.1.0` on, and the
+apt/rpm/apk repository is signed at
+`https://ivylikethevine.github.io/say-hi/{apt,rpm,apk}`.
 A clone plus `scripts/install.sh` needs none of these
 ([README.md's Installation](../README.md#installation)). Channels weighed and
 not shipped, with the reason, are
@@ -62,10 +59,7 @@ sha256sum say-hi.rsa.pub
 writes lives outside the package's paths - the overlay under
 `$XDG_CONFIG_HOME` - and the package owns only
 [files no user edits](#packaged-installs). So an upgrade is a plain
-file replacement with nothing to preserve, merge, or prompt about;
-`tests/packaging/repo_test.sh`'s upgrade cases, which write a
-`~/.config/say-hi/colors` between two versions and check it after, keep that
-claim true.
+file replacement with nothing to preserve, merge, or prompt about.
 
 ### deb / rpm / apk
 
@@ -167,9 +161,8 @@ ubi --project ivylikethevine/say-hi --exe hi.sh
 mise use "ubi:ivylikethevine/say-hi[exe=hi.sh]"
 ```
 
-`tests/packaging/packaging_ci_release_test.sh`'s
-`test_src_tarball_ships_an_executable_hi_sh` holds the tree's half: `hi.sh` at
-the tarball root, executable bit intact.
+A suite holds the tree's half: `hi.sh` at the tarball root, executable bit
+intact.
 
 ## Verifying a release download
 
@@ -177,17 +170,13 @@ Releases ship a `SHA256SUMS`, signed build provenance, an SPDX SBOM, and a
 detached [minisign](https://jedisct1.github.io/minisign/) signature over the
 sums (the offline half — no `gh`, no network, one static public key):
 
+<!-- release.yml reads the minisign line: RELEASING.md, The release environment -->
+
 ```sh
 sha256sum -c --ignore-missing SHA256SUMS                        # the bytes match the release
 minisign -Vm SHA256SUMS -P 'RWR016ARV233WIhkYGyz2ckhgS2NpsKVdepW//xAIKe1ib/M5nLCbOIN'
 gh attestation verify say-hi_*_all.deb --repo ivylikethevine/say-hi # which CI run built them
 ```
-
-**That `minisign` line is load-bearing.** `release.yml`'s publish job `sed`s
-the public key out of it into every release body's checklist, so the key has
-one copy in the tree; if the pattern stops matching, the job warns and the
-checklist points here instead. Keep it a single line starting `minisign -Vm SHA256SUMS -P '`, with the key in
-single quotes.
 
 The sums and the attestation cover the deb, rpm, apk, and
 `say-hi-<version>.tar.gz`:
@@ -213,14 +202,12 @@ the [module](#nix-flake) has done the wiring, and `hi --configure` is the
 whole of this step.
 
 **Saying `hi` _to_ a packaged machine works whether or not anyone ran that.**
-A session ships its own tree to every ssh target and runs out of that, so the
-package on the far end is neither needed nor read — it is there for that
-machine's own shells, once a user there has run `hi --install`; its
-`/etc/profile.d/say-hi.sh` only tells a login shell where the tree is.
-`tests/targets/install_methods_test.sh` installs a real `.deb`, `.rpm`, and
-`.apk` on real targets and asserts exactly that: the session works, out of its
-own tree, and the installed one is untouched afterwards. Where every packaged
-file lands is [below](#packaged-installs).
+A session ships its own tree to every target and runs out of that, so the
+package on the far end is neither read nor written
+([SECURITY.md](SECURITY.md#footprint-and-cleanup-on-the-target)) — it is
+there for that machine's own shells, once a user there has run
+`hi --install`; its `/etc/profile.d/say-hi.sh` only tells a login shell where
+the tree is.
 
 ## Packaged installs
 

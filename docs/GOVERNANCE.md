@@ -2,7 +2,7 @@
 
 Who decides what in say-hi, how a change gets in, and what happens to the
 project if its one maintainer stops. Sending a change is
-[CONTRIBUTING.md](CONTRIBUTING.md)'s job; this page is the part it leaves out.
+[CONTRIBUTING.md](CONTRIBUTING.md)'s job.
 
 ## Contents
 
