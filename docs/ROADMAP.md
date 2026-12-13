@@ -60,7 +60,11 @@ As of 2026-12-13, branch `dev`.
   on 2026-12-13: the fast group (58 suites, 2407 cases) and the lint group
   (385 checks) passed, and the e2e group nine suites of ten, `repo` failing
   under the rootless docker as above.
-- Open work that is no entry here: `repo` under a rootless docker.
+- `packaging/mkrepo.sh` now hands a container's files back to the ids that
+  own the mount as the container sees them, which is the caller under a
+  rootful daemon and a rootless one alike. Over it, under the rootless
+  docker that day, `repo` passed all eight cases, after a first run whose dnf
+  client failed on `mirrors.kernel.org`'s `updates` metadata.
 - Open questions: when the 1.0.0 tag is cut, and whether 2 lands before it.
 
 ## Order of work
