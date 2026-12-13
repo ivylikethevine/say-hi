@@ -110,13 +110,12 @@ function test_kube_split_grammar() {
     _hi_kube_case pod "--namespace ns" ns:pod/ctr; } || _hi_why
 }
 
+# _hi_human_bytes in du's shapes, each unit's edges included
 function test_human_bytes_units() {
-  local got got2 got3 got4
-  got="$(_hi_human_bytes 512)"
-  got2="$(_hi_human_bytes 1024)"
-  got3="$(_hi_human_bytes 10240)"
-  got4="$(_hi_human_bytes 1048576)"
-  [ "$got" = "512B" ] && [ "$got2" = "1.0K" ] && [ "$got3" = "10K" ] && [ "$got4" = "1.0M" ] || _hi_why got got2 got3 got4
+  local pair
+  for pair in 0:0B 512:512B 1023:1023B 1024:1.0K 10240:10K 34559:34K 1048576:1.0M 5000000:4.8M; do
+    _hi_prints "${pair#*:}" _hi_human_bytes "${pair%%:*}" || return 1
+  done
 }
 
 function test_file_bytes_counts() {
@@ -238,14 +237,6 @@ function test_safe_path_rejects_chars_outside_the_class() {
   got="$(_hi_safe_path '/tmp/x;rm -rf ~' A-Za-z0-9/._-)"
   got2="$(_hi_safe_path '/tmp/`whoami`' A-Za-z0-9/._-)"
   [ -z "$got" ] && [ -z "$got2" ] || _hi_why got got2
-}
-
-# _hi_require is the missing-tool refusal every transport leans on
-function test_require_refuses_and_names_a_missing_tool() {
-  local out rc=0
-  out="$(_hi_require definitely-not-a-real-hi-helpers-tool-xyz "to do the thing" 2>&1 >/dev/null)" || rc=$?
-  [ "$rc" -eq 1 ] || _hi_why rc || return 1
-  case "$out" in *"requires definitely-not-a-real-hi-helpers-tool-xyz"*"to do the thing"*"not installed"*) ;; *) _hi_why out || return 1 ;; esac
 }
 
 # _hi_compose_shim - docker and podman shims into $_HI_COMPOSE_BIN, printed.
@@ -371,9 +362,6 @@ function run_hi_helpers_test() {
   _hi_check "A compose service resolves to its one container" test_container_target_resolves_a_compose_service
   _hi_check "Two replicas or none decline" test_container_target_declines_an_ambiguous_or_empty_service
   _hi_check "Only docker and podman ask about compose" test_container_target_asks_only_docker_and_podman_about_compose
-
-  _hi_h2 "Testing: _hi_require"
-  _hi_check "Refuses and names a missing tool" test_require_refuses_and_names_a_missing_tool
 
   _hi_suite_end "hi.sh helpers"
 }

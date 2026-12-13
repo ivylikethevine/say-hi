@@ -719,7 +719,7 @@ function _hi_shell_agrees() {
   local script="$1" a b
   a="$(_hi_in_shell bash "$script")"
   b="$(_hi_in_shell zsh "$script")"
-  [ -n "$a" ] && [ "$a" = "$b" ]
+  [ -n "$a" ] && [ "$a" = "$b" ] || _hi_because "bash said [$a], zsh said [$b], to: $script"
 }
 
 # _hi_elapsed's shell arithmetic gives awk's %.3f: integers, six and nine

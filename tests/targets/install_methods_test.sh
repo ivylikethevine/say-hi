@@ -31,7 +31,6 @@ source "${_HI_TEST_LIB:-${BASH_SOURCE[0]%/*}/../test_lib.sh}"
 # containers and images this suite owns, so a concurrent ssh_test.sh run cannot
 # collide with one of ours (tests/lib/ssh.sh's _hi_ssh_run_case reads this)
 _HI_SSH_CASE_PREFIX=hi-instmethods
-_HI_IMAGES=()
 
 # _hi_pkg_context <label> <artifact-glob> <dest-name> - a build context holding
 # exactly one freshly built package, renamed to the fixed name its Dockerfile
@@ -224,17 +223,6 @@ function run_install_methods_tests() {
   _hi_h2 "Building test images"
   local debian_ok pkgs_ok
 
-  # All eight possible image names, registered upfront rather than as each
-  # build is attempted: a chain that never ran (its prerequisite failed, or
-  # a later step in it never got a base to build on) needs no image removed,
-  # and `docker image rm -f` on a name that was never built is already a
-  # no-op - the same rule the half-built-tag case always relied on.
-  _HI_IMAGES=(
-    "$_HI_SSH_CASE_PREFIX-deb-img-$$" "$_HI_SSH_CASE_PREFIX-fedora-$$" "$_HI_SSH_CASE_PREFIX-rpm-img-$$"
-    "$_HI_SSH_CASE_PREFIX-alpine-$$" "$_HI_SSH_CASE_PREFIX-apk-img-$$" "$_HI_SSH_CASE_PREFIX-brew-img-$$"
-    "$_HI_SSH_CASE_PREFIX-prefix-img-$$" "$_HI_SSH_CASE_PREFIX-unann-img-$$"
-  )
-
   # Two independent prerequisites every chain below needs at least one of,
   # backgrounded together. $_HI_PKG_DIST and $_HI_SSHD_IMAGE are both fixed
   # paths a chain's own subshell can already see (set here and by
@@ -305,8 +293,6 @@ function run_install_methods_tests() {
   fi
 
   _hi_par_wait
-
-  docker image rm -f "${_HI_IMAGES[@]}" >/dev/null 2>&1 || true
 
   _hi_suite_end "" \
     "hi ran its own tree beside every install method tested ($_HI_TOTAL cases)" \

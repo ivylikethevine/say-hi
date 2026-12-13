@@ -525,7 +525,7 @@ function test_write_checksums_lists_the_artifacts() {
   # already sources bump.sh at the top - two of them would collide
   _hi_in_mkpkg "$d" write_checksums >/dev/null 2>&1 || _hi_why d _HI_PKG_DIR || return 1
   [ -f "$d/ARTIFACTS" ] || _hi_because "write_checksums wrote no ARTIFACTS" || return 1
-  _hi_artifacts_are "$d" say-hi-1.0.0.apk say-hi-1.0.0.x86_64.rpm say-hi_1.0.0_amd64.deb
+  _hi_artifacts_are "$d" say-hi-1.0.0.apk say-hi-1.0.0.x86_64.rpm say-hi_1.0.0_amd64.deb || _hi_why d
 }
 
 # Every existing fixture pre-creates all three artifact types; a wrong glob
@@ -574,7 +574,7 @@ function test_write_checksums_ships_the_source_tarball() {
   _hi_in_mkpkg "$d" _hi_wc_tarball "$d/elsewhere/say-hi-1.0.0.tar.gz" >/dev/null 2>&1 || _hi_why d _HI_PKG_DIR || return 1
   # copied in beside the packages, listed, and summed
   [ -f "$d/say-hi-1.0.0.tar.gz" ] || _hi_because "the source tarball was not copied into the outdir" || return 1
-  _hi_artifacts_are "$d" say-hi-1.0.0.apk say-hi-1.0.0.tar.gz say-hi-1.0.0.x86_64.rpm say-hi_1.0.0_amd64.deb
+  _hi_artifacts_are "$d" say-hi-1.0.0.apk say-hi-1.0.0.tar.gz say-hi-1.0.0.x86_64.rpm say-hi_1.0.0_amd64.deb || _hi_why d
 }
 
 # A tarball already sitting in the outdir is the shape a caller reaches by

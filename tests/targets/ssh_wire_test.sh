@@ -104,10 +104,10 @@ function _hi_wire_proxy_file() {
   printf '%s\n' "$_HI_WIRE_PROXY_PY" >"$_HI_WORKDIR/wire_proxy.py"
 }
 
-# _hi_wire_claim[_human] <probe> - the figure hi claims for the session the
-# case is about to run, exact bytes and the human form the connect line prints:
-# hi.sh's own functions, in a fresh bash so nothing of this suite's shell leaks
-# into the assembled script.
+# _hi_wire_claim <probe> <_hi_wire_bytes|_hi_wire_estimate> - the figure hi
+# claims for the session the case is about to run, exact bytes or the human
+# form the connect line prints: hi.sh's own functions, in a fresh bash so
+# nothing of this suite's shell leaks into the assembled script.
 #
 # $DOMAIN and the remote command are the two details that change the script's
 # length - the command rides it three times over, armored, once per fallback
@@ -118,12 +118,8 @@ function _hi_wire_proxy_file() {
 # ask for) while the case ran a command-shaped one, and the two round to
 # different figures.
 function _hi_wire_claim() {
-  bash -c 'source "$1" && _hi_parse "$2" "$3" && _hi_wire_bytes' \
-    bash "$_HI_LAUNCHER" hitest@127.0.0.1 "$1"
-}
-function _hi_wire_claim_human() {
-  bash -c 'source "$1" && _hi_parse "$2" "$3" && _hi_wire_estimate' \
-    bash "$_HI_LAUNCHER" hitest@127.0.0.1 "$1"
+  bash -c 'source "$1" && _hi_parse "$2" "$3" && "$4"' \
+    bash "$_HI_LAUNCHER" hitest@127.0.0.1 "$1" "$2"
 }
 
 # The margin every figure in this suite is checked to, as a percentage. Nothing
@@ -190,8 +186,8 @@ function _hi_wire_case() {
 
   probe="$(_hi_probe_cmd "$_HI_TEST_MARKER" bash)"
 
-  claim="$(_hi_wire_claim "$probe")"
-  human="$(_hi_wire_claim_human "$probe")"
+  claim="$(_hi_wire_claim "$probe" _hi_wire_bytes)"
+  human="$(_hi_wire_claim "$probe" _hi_wire_estimate)"
   rx0="$(_hi_wire_rx_bytes "$name")"
 
   # the ProxyCommand rides in ahead of the target, where hi's parser hands

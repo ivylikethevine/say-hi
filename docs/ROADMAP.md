@@ -56,8 +56,11 @@ As of 2026-12-13, branch `dev`.
 - Not measured on a Mac: that a login zsh there puts Homebrew's nano first,
   and `nano` and `$EDITOR` through `common/nano.sh` in a real session. CI's
   macOS runner did show `/usr/bin/nano` as a link beside `/usr/bin/pico`.
-- Open work that is no entry here: the 9 unticked items of
-  [the simplify pass](plans/simplify-pass.md), which is paused.
+- The whole-tree simplify pass is done, its plan deleted. Its closing run here
+  on 2026-12-13: the fast group (58 suites, 2407 cases) and the lint group
+  (385 checks) passed, and the e2e group nine suites of ten, `repo` failing
+  under the rootless docker as above.
+- Open work that is no entry here: `repo` under a rootless docker.
 - Open questions: when the 1.0.0 tag is cut, and whether 2 lands before it.
 
 ## Order of work

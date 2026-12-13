@@ -836,8 +836,6 @@ function run_ssh_keep_tests() {
   done
   _hi_par_wait
 
-  docker image rm -f "hi-keeptest-tmux-$$" "hi-keeptest-screen-$$" "hi-keeptest-zellij-$$" >/dev/null 2>&1 || true
-
   _hi_suite_end "" \
     "a kept session held, reattached, and closed in every multiplexer ($_HI_TOTAL cases)" \
     "a kept session FAILED: $_HI_FAILED/$_HI_TOTAL cases"

@@ -239,15 +239,15 @@ function test_require_is_quiet_for_a_tool_that_is_there() {
   [ -z "$err" ] && [ "$_HI_SAID" = 0 ] || _hi_why err _HI_SAID
 }
 
-# the message names the tool, the host, and what it was wanted for - a bare
-# "not installed" is what this exists to avoid
+# the message, on stderr alone, names the tool, the host, and what it was
+# wanted for - a bare "not installed" is what this exists to avoid
 function test_require_names_the_tool_and_the_reason() {
   local _HI_SAID=0 err rc=0
-  _hi_require hi-no-such-tool "to pack the payload" 2>"$_HI_WORKDIR/req.err" || rc=$?
-  [ "$rc" = 1 ] || _hi_why rc || return 1
+  _hi_require hi-no-such-tool "to pack the payload" >"$_HI_WORKDIR/req.out" 2>"$_HI_WORKDIR/req.err" || rc=$?
+  [ "$rc" = 1 ] && [ ! -s "$_HI_WORKDIR/req.out" ] || _hi_why rc || return 1
   err="$(cat "$_HI_WORKDIR/req.err")"
   case "$err" in
-  *"hi-no-such-tool"*"to pack the payload"*) ;;
+  *"requires hi-no-such-tool"*"to pack the payload"*"not installed"*) ;;
   *) _hi_why -3 err || return 1 ;;
   esac
   [ "$_HI_SAID" = 1 ] || _hi_why _HI_SAID

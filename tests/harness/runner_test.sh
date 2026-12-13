@@ -35,9 +35,9 @@ function _hi_skipping_fixture() {
 }
 
 # Nested runs are the expensive part of this suite: each one sources the whole
-# test_runner.sh in a subshell and forks its fixture suites, and 22 of the 51
-# calls ask for a run that has already happened - several cases assert
-# different things about the same output. Those 22 cost two `cat`s.
+# test_runner.sh in a subshell and forks its fixture suites, and many calls ask
+# for a run that has already happened - several cases assert different things
+# about the same output. Those cost two file reads.
 #
 # Memoized to files rather than through _hi_kv_set: that store is
 # newline-separated and $_HI_RUN_OUT is a whole run's transcript. The key is
@@ -52,8 +52,8 @@ function _hi_run_runner() {
   [ -d "$dir" ] || mkdir -p "$dir"
   memo="$dir/$(printf '%s' "$key" | cksum | tr -cd '0-9')"
   if [ -f "$memo.exit" ]; then
-    _HI_RUN_EXIT="$(cat "$memo.exit")"
-    _HI_RUN_OUT="$(cat "$memo.out")"
+    _HI_RUN_EXIT="$(<"$memo.exit")"
+    _HI_RUN_OUT="$(<"$memo.out")"
     return 0
   fi
   shift
@@ -399,22 +399,13 @@ function test_summary_lists_the_slowest_cases() {
   [[ "$_HI_RUN_OUT" != *"Slowest cases"* ]] || _hi_why _HI_RUN_OUT
 }
 
+# a suite that stood down is reported as SKIPPED, fails nothing, and is not
+# counted as passed
 function test_a_skipping_suite_is_reported_as_skipped() {
   _hi_skipping_fixture stood_down "no docker"
-  _hi_run_runner $'stood_down:stood_down.sh'
-  printf '%s\n' "$_HI_RUN_OUT" | grep -qE 'stood_down +SKIPPED' || _hi_why _HI_RUN_OUT
-}
-
-function test_a_skipping_suite_is_not_a_failure() {
-  _hi_skipping_fixture stood_down2
-  _hi_run_runner $'stood_down2:stood_down2.sh'
-  [ "$_HI_RUN_EXIT" -eq 0 ] || _hi_why _HI_RUN_EXIT
-}
-
-function test_a_skipping_suite_is_not_counted_as_passed() {
-  _hi_skipping_fixture stood_down3
-  _hi_run_runner $'stood_down3:stood_down3.sh\nok:green.sh'
-  [[ "$_HI_RUN_OUT" == *"1/2 test suites passed"* ]] && [[ "$_HI_RUN_OUT" == *"1 skipped"* ]] || _hi_why _HI_RUN_OUT
+  _hi_run_runner $'stood_down:stood_down.sh\nok:green.sh'
+  [ "$_HI_RUN_EXIT" -eq 0 ] && printf '%s\n' "$_HI_RUN_OUT" | grep -qE 'stood_down +SKIPPED' &&
+    [[ "$_HI_RUN_OUT" == *"1/2 test suites passed"* && "$_HI_RUN_OUT" == *"1 skipped"* ]] || _hi_why _HI_RUN_EXIT _HI_RUN_OUT
 }
 
 # --require-run is what CI's e2e jobs pass: the fixture that passes above
@@ -631,17 +622,11 @@ function test_e2e_width_runs_e2e_side_by_side() {
   for n in a b; do
     other=b
     [ "$n" = a ] || other=a
-    {
-      printf '#!/usr/bin/env bash\n'
-      # shellcheck disable=SC2016 # the fixture's to expand
-      printf 'd="${_HI_PROGRESS_FILE%%/*}"\n: >"$d/pair.%s"\n' "$n"
-      # shellcheck disable=SC2016
-      printf 'i=0\nuntil [ -e "$d/pair.%s" ] || [ "$i" -ge 30 ]; do sleep 0.1; i=$((i + 1)); done\n' "$other"
-      # shellcheck disable=SC2016
-      printf '[ -e "$d/pair.%s" ] || { echo "pair_%s:alone"; exit 1; }\n' "$other" "$n"
-    } >"$_HI_FIXTURES/pair_$n.sh"
+    # shellcheck disable=SC2016 # the fixture's to expand
+    _hi_script "$_HI_FIXTURES/pair_$n.sh" '#!/usr/bin/env bash' 'd="${_HI_PROGRESS_FILE%/*}"' ": >\"\$d/pair.$n\"" 'i=0' \
+      "until [ -e \"\$d/pair.$other\" ] || [ \"\$i\" -ge 30 ]; do sleep 0.1; i=\$((i + 1)); done" \
+      "[ -e \"\$d/pair.$other\" ] || { echo \"pair_$n:alone\"; exit 1; }"
   done
-  chmod +x "$_HI_FIXTURES"/pair_[ab].sh
   _HI_RUN_WITH="_HI_E2E_WIDTH=2" _hi_run_runner $'e2e:pair_a:pair_a.sh\ne2e:pair_b:pair_b.sh'
   [ "$_HI_RUN_EXIT" = 0 ] || _hi_because "side by side, a pair waited alone: $_HI_RUN_OUT" || return 1
   _hi_run_runner $'e2e:pair_a:pair_a.sh\ne2e:pair_b:pair_b.sh'
@@ -792,9 +777,7 @@ function run_runner_tests() {
   _hi_check "The ten slowest cases are listed under it" test_summary_lists_the_slowest_cases
 
   _hi_h2 "Testing: skipped suites"
-  _hi_check "Reported as SKIPPED, not PASS" test_a_skipping_suite_is_reported_as_skipped
-  _hi_check "Not a failure" test_a_skipping_suite_is_not_a_failure
-  _hi_check "Not counted as passed" test_a_skipping_suite_is_not_counted_as_passed
+  _hi_check "Reported as SKIPPED: not a failure, not a pass" test_a_skipping_suite_is_reported_as_skipped
   _hi_check "Contributes no cases" test_a_skipping_suite_contributes_no_cases
   _hi_check "--require-run turns a skip into a failure" test_require_run_fails_when_a_suite_skips
   _hi_check "--require-run passes when nothing skips" test_require_run_passes_when_nothing_skips

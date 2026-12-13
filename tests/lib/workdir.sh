@@ -6,7 +6,7 @@
 # shellcheck disable=SC2329
 
 # Each suite's scratch dir, and the ledger of what its exit trap removes
-# (containers, networks, SIGSTOPped pids). The ledger is a file, since a
+# (containers, images, networks, SIGSTOPped pids). The ledger is a file, since a
 # parallel case's array append dies with its subshell, and every writer
 # registers before starting, so a ^C cannot leak a container.
 _HI_WORKDIR=""
@@ -64,10 +64,10 @@ function _hi_track_dir() { _hi_ledger dir "$1"; }
 # Every step guarded, ending `return 0`: under `set -e` one failure would
 # skip the rest. In order: background cases (which would recreate what is
 # removed), the suite hook, frozen pids (thawed before their sshd goes),
-# containers, then networks (refused while a container is on one).
+# containers, then the images and networks they held.
 function _hi_test_cleanup() {
   local c
-  local -a containers
+  local -a containers images
   _hi_par_kill
   if [ -n "$_HI_EXTRA_CLEANUP" ]; then
     "$_HI_EXTRA_CLEANUP" || true
@@ -80,6 +80,9 @@ function _hi_test_cleanup() {
   _hi_read_lines containers < <(_hi_ledger_rows container)
   [ "${#containers[@]}" -eq 0 ] ||
     "${_HI_BACKEND:-docker}" rm -f "${containers[@]}" >/dev/null 2>&1 || true
+  _hi_read_lines images < <(_hi_ledger_rows image)
+  [ "${#images[@]}" -eq 0 ] ||
+    "${_HI_BACKEND:-docker}" image rm -f "${images[@]}" >/dev/null 2>&1 || true
   for c in $(_hi_ledger_rows network); do
     "${_HI_BACKEND:-docker}" network rm "$c" >/dev/null 2>&1 || true
   done

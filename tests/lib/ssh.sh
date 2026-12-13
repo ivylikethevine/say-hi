@@ -20,9 +20,12 @@ function _hi_dockerfile() {
 # _hi_build_image <label> <tag> <what> [build args...] - build an image, quiet
 # on success, loud on failure. Plain progress to a log, since `build -q`
 # drops the failing step's output; set by environment, which podman ignores.
+# A tag ending in this run's $$ is the run's own, so teardown removes it,
+# half-built or not; a shared one ($_HI_SSHD_IMAGE) stays for the next suite.
 function _hi_build_image() {
   local label="$1" tag="$2" what="$3"
   shift 3
+  case "$tag" in *-"$$") _hi_ledger image "$tag" ;; esac
   _hi_h3 "Building $tag" "$BLUE"
   BUILDKIT_PROGRESS=plain "${_HI_BACKEND:-docker}" build -t "$tag" "$@" >"$_HI_WORKDIR/$label.log" 2>&1 && return 0
   _hi_dump_log "$tag failed to build, skipping $what:" "$_HI_WORKDIR/$label.log" "$YELLOW"
@@ -57,7 +60,6 @@ function _hi_sshd_entrypoint() {
 
 function _hi_sshd_image() {
   local ctx="$_HI_WORKDIR/sshd"
-  mkdir -p "$ctx"
 
   # shellcheck disable=SC2016 # entrypoint.sh content, resolved on the container
   _hi_sshd_entrypoint "$ctx" /bin/bash 'usermod -s "${LOGIN_SHELL:-/bin/bash}" hitest'
@@ -139,6 +141,9 @@ function _hi_bg_ok() {
   cat "$_HI_WORKDIR/$1.par.log"
   printf -v "$2" '%s' "$(cat "$_HI_WORKDIR/$1.built" 2>/dev/null || printf 0)"
 }
+
+# _hi_built <key> - after the `wait`: did <key>'s command succeed
+function _hi_built() { [ -s "$_HI_WORKDIR/$1.built" ] && [ "$(<"$_HI_WORKDIR/$1.built")" = 1 ]; }
 
 # <label> <image> <login_shell> <cmd> [post] [extra-marker...] - anything past
 # $5 is handed to _hi_case_result as a further must-appear transcript marker.

@@ -588,39 +588,35 @@ function test_header_default_order_needs_no_alternate() {
   done
 }
 
-function test_header_hues_never_repeat_in_the_default_order() {
-  local words w cell hue prev=""
+# _hi_hues_differ <word...> - those words' cells, collected as hi_header does,
+# put no two cells side by side in one hue; a cell with no hue is passed over
+function _hi_hues_differ() {
+  local w cell hue prev=""
   local -a _HI_PENDING_CELLS=()
   local _HI_PREV_HUE=""
-  # the cells alone: banner and greeting are lines, and check a block
-  words="${_HI_HEADER_ORDER_DEFAULT#banner }"
-  words="${words% check greeting}"
-  for w in $words; do _hi_collect_header_word "$w"; done
+  for w; do _hi_collect_header_word "$w"; done
   for cell in "${_HI_PENDING_CELLS[@]}"; do
     hue=""
     _hi_cell_hue hue "$cell"
     [ -n "$hue" ] || continue
-    ! [ "$hue" = "$prev" ] || _hi_why hue prev || return 1
+    [ "$hue" != "$prev" ] || _hi_because "two cells side by side in hue $hue, from: $*" || return 1
     prev="$hue"
-  done || _hi_why -6 words w cell hue
+  done
+}
+
+function test_header_hues_never_repeat_in_the_default_order() {
+  local words
+  # the cells alone: banner and greeting are lines, and check a block
+  words="${_HI_HEADER_ORDER_DEFAULT#banner }"
+  words="${words% check greeting}"
+  # shellcheck disable=SC2086 # a word list
+  _hi_hues_differ $words || _hi_why words
 }
 
 # A worst case no real order would ship: every word the same hue (utc, cpu,
 # and uptime are all $BRBLUE), forcing the resolver to actually work rather
 # than coasting on Part C's already-clean default.
-function test_header_hues_never_repeat_in_a_pathological_order() {
-  local words="utc utc cpu uptime" w cell hue prev=""
-  local -a _HI_PENDING_CELLS=()
-  local _HI_PREV_HUE=""
-  for w in $words; do _hi_collect_header_word "$w"; done
-  for cell in "${_HI_PENDING_CELLS[@]}"; do
-    hue=""
-    _hi_cell_hue hue "$cell"
-    [ -n "$hue" ] || continue
-    ! [ "$hue" = "$prev" ] || _hi_why hue prev || return 1
-    prev="$hue"
-  done || _hi_why -6 words w cell hue
-}
+function test_header_hues_never_repeat_in_a_pathological_order() { _hi_hues_differ utc utc cpu uptime; }
 
 # _hi_header_cells_fixture - a header/ directory: `sky` and `sea` draw cyan
 # cells, `quiet.sh` defines no cell of its own name, `stale.bak` is no member
@@ -670,7 +666,7 @@ function test_a_header_cell_that_does_not_parse_is_skipped() {
 # a cell with no $_HI_HEADER_ALTS row takes the next bright hue round the
 # ring from its own, so two of them side by side never share one
 function test_a_header_cell_of_your_own_gets_an_alternate() {
-  local dir h alt alt_hue cell hue prev=""
+  local dir h alt alt_hue
   for h in 1 2 3 4 5 6; do
     alt="" alt_hue=""
     _hi_header_word_alt nosuchword alt "$h"
@@ -681,16 +677,8 @@ function test_a_header_cell_of_your_own_gets_an_alternate() {
   (
     unset _HI_HEADER_WORDS
     _HI_HEADER_CELLS="$dir"
-    _HI_PENDING_CELLS=() _HI_PREV_HUE=""
-    _hi_collect_header_word sky
-    _hi_collect_header_word sea
-    for cell in "${_HI_PENDING_CELLS[@]}"; do
-      hue=""
-      _hi_cell_hue hue "$cell"
-      { [ -n "$hue" ] && [ "$hue" != "$prev" ]; } || _hi_why hue prev || exit 1
-      prev="$hue"
-    done
-  ) || _hi_why dir cell hue prev
+    _hi_hues_differ sky sea
+  ) || _hi_why dir
 }
 
 # containers/jobs/pods render only when their own backend answered, so any

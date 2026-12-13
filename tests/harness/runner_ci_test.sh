@@ -171,13 +171,13 @@ function test_coverage_pr_runs_are_same_repo_only() {
   local workflow="$_HI_ROOT/.github/workflows/coverage.yml" gate job block bad=""
   local seen=0 jobs
   jobs="$(sed -n '/^jobs:$/,$p' "$workflow")"
-  gate="$(printf '%s\n' "$jobs" | sed -n "/^  reuse:\$/,/^  [a-zA-Z][a-zA-Z0-9_-]*:\$/p")"
+  gate="$(printf '%s\n' "$jobs" | _hi_job_block reuse)"
   # shellcheck disable=SC2016 # coverage.yml's literal source text
   [[ "$gate" == *"head.repo.full_name == github.repository"* && "$gate" == *'"$WR_EVENT" = push'* ]] ||
     _hi_because "reuse's gate step is missing the same-repo or green-push clause" || return 1
   while read -r job; do
     [ "$job" = reuse ] && continue
-    block="$(printf '%s\n' "$jobs" | sed -n "/^  $job:\$/,/^  [a-zA-Z][a-zA-Z0-9_-]*:\$/p")"
+    block="$(printf '%s\n' "$jobs" | _hi_job_block "$job")"
     seen=$((seen + 1))
     printf '%s\n' "$block" | grep -q 'needs\.reuse\.outputs\.sweep' && continue
     printf '%s\n' "$block" | grep -qE "head\.repo\.full_name == github\.repository|event_name != 'pull_request'" ||
@@ -192,30 +192,32 @@ function test_coverage_pr_runs_are_same_repo_only() {
 # --group is what ci.yml invokes, so every group the table uses has to select
 # at least one suite - and only suites of that group
 #
-# One check for every sharded workflow job: the runner's --shard slices its
-# matrix names have to partition the group, or a suite never runs (or runs
-# twice), dealt as the job deals them (its _HI_SHARD_BY). Each entry is a
-# whole i/n slice. <job> scopes the sed extraction to
-# that job's own block (through to the next top-level key) when several
-# sharded jobs share a file (ci.yml); "-" reads the whole file
-# (windows-client.yml holds just the one).
+# _hi_job_block <job> - stdin's workflow cut to that job's block, through to
+# the next top-level key
+function _hi_job_block() { sed -n "/^  $1:\$/,/^  [a-zA-Z][a-zA-Z0-9_-]*:\$/p"; }
+
+# _hi_shards_cover_group <workflow> <job|-> <group|-> [cost table] - one check
+# for every sharded workflow job: the runner's --shard slices its matrix names
+# have to partition the group ("-": the whole table), or a suite never runs (or
+# runs twice), dealt as the job deals them - its _HI_SHARD_BY, or the table
+# given. Each entry is a whole i/n slice. <job> scopes the read to that job's
+# own block when several sharded jobs share a file (ci.yml); "-" reads the
+# whole file (windows-client.yml holds just the one).
 function _hi_shards_cover_group() {
-  local workflow="$_HI_ROOT/.github/workflows/$1" job="$2" group="$3"
-  local where="$1" block entry slices="" by got want
+  local workflow="$_HI_ROOT/.github/workflows/$1" job="$2" group="$3" by="${4:-}"
+  local where="$1" block entry slices="" got want
+  local -a sel=()
+  [ "$group" = - ] || sel=(--group "$group")
   [ "$job" = - ] || where="$1's $job"
-  if [ "$job" = - ]; then
-    block="$(<"$workflow")"
-  else
-    block="$(sed -n "/^  $job:\$/,/^  [a-zA-Z][a-zA-Z0-9_-]*:\$/p" "$workflow")"
-  fi
-  # dealt as the workflow deals them: by the cost table its _HI_SHARD_BY names
-  by="$(printf '%s\n' "$block" | sed -n 's/^ *_HI_SHARD_BY: *//p' | head -1)"
+  if [ "$job" = - ]; then block="$(<"$workflow")"; else block="$(_hi_job_block "$job" <"$workflow")"; fi
+  [ -n "$by" ] || by="$(printf '%s\n' "$block" | sed -n 's/^ *_HI_SHARD_BY: *//p' | head -1)"
   for entry in $(printf '%s\n' "$block" | sed -n 's/^ *shard: *\[\(.*\)\]/\1/p' | tr ',"' '  '); do
-    slices="$slices$(_HI_SHARD_BY="$by" "$_HI_TEST_RUN" --group "$group" --shard "$entry" --list 2>/dev/null)"$'\n'
+    slices="$slices$(_HI_SHARD_BY="$by" "$_HI_TEST_RUN" ${sel[@]+"${sel[@]}"} --shard "$entry" --list 2>/dev/null)"$'\n'
   done
   got="$(printf '%s' "$slices" | sort)"
-  want="$("$_HI_TEST_RUN" --group "$group" --list 2>/dev/null | sort)"
-  [ "$got" = "$want" ] || _hi_because "$where's shard matrix does not partition the $group group"
+  want="$("$_HI_TEST_RUN" ${sel[@]+"${sel[@]}"} --list 2>/dev/null | sort)"
+  [ "$got" = "$want" ] ||
+    _hi_because "$where's shard matrix does not partition the $group group: $(comm -3 <(printf '%s\n' "$got") <(printf '%s\n' "$want") | tr '\n' ' ')"
 }
 
 # The cost tables deal shards by suite name, so a suite renamed, removed, or
@@ -249,19 +251,6 @@ function test_cost_tables_name_the_suites_they_deal() {
   [ -z "$bad" ] || _hi_because "cost tables out of step with the suite table:$bad - refresh them (tests/shard_costs.sh)"
 }
 
-# coverage.yml's sweep takes its slices dealt by bashcov's costs
-# (tests/lib/coverage.sh), and its matrix still partitions the table
-function test_coverage_shards_partition_by_cost() {
-  local workflow="$_HI_ROOT/.github/workflows/coverage.yml" entry slices="" got want
-  want="$(_hi_runner_list | sort)"
-  for entry in $(sed -n "/^  shard-bashcov:\$/,/^  [a-zA-Z][a-zA-Z0-9_-]*:\$/p" "$workflow" | sed -n 's/^ *shard: *\[\(.*\)\]/\1/p' | tr ',"' '  '); do
-    slices="$slices$(_HI_SHARD_BY=bashcov "$_HI_TEST_RUN" --shard "$entry" --list 2>/dev/null)"$'\n'
-  done
-  got="$(printf '%s' "$slices" | sed '/^$/d' | sort)"
-  [ "$got" = "$want" ] ||
-    _hi_because "shard-bashcov's slices miss or repeat: $(comm -3 <(printf '%s\n' "$got") <(printf '%s\n' "$want") | tr '\n' ' ')"
-}
-
 function test_every_group_selects_only_its_own_suites() {
   local group rows other
   while read -r group; do
@@ -272,10 +261,14 @@ function test_every_group_selects_only_its_own_suites() {
   done < <(_hi_runner_list | awk '!seen[$1]++ {print $1}')
 }
 
+# _hi_table_entries - test_runner.sh's suite table, read off its text as
+# <group>:<name>:<path> rows
+function _hi_table_entries() { grep -oE '^[[:space:]]*"[^":]+:[^":]+:[^"]+\.sh"$' "$_HI_TEST_RUN" | tr -d '" '; }
+
 function test_every_shipped_suite_script_exists_and_is_executable() {
   local entry path count=0
   local -a entries=()
-  _hi_read_lines entries < <(grep -oE '^[[:space:]]*"[^":]+:[^":]+:[^"]+\.sh"$' "$_HI_TEST_RUN" | tr -d '" ')
+  _hi_read_lines entries < <(_hi_table_entries)
   while read -r _ _; do count=$((count + 1)); done < <(_hi_runner_list)
 
   [ "${#entries[@]}" -gt 0 ] && [ "${#entries[@]}" -eq "$count" ] ||
@@ -294,7 +287,7 @@ function test_every_shipped_suite_script_exists_and_is_executable() {
 function test_every_suite_script_on_disk_is_in_the_table() {
   local path rel missing=""
   local -a entries=()
-  _hi_read_lines entries < <(grep -oE '^[[:space:]]*"[^":]+:[^":]+:[^"]+\.sh"$' "$_HI_TEST_RUN" | tr -d '" ')
+  _hi_read_lines entries < <(_hi_table_entries)
   [ "${#entries[@]}" -gt 0 ] || _hi_because "parsed no table entries out of $_HI_TEST_RUN" || return 1
   for path in "$_HI_ROOT"/tests/*/*_test.sh; do
     rel="${path#"$_HI_ROOT/tests/"}"
@@ -447,7 +440,8 @@ function run_runner_ci_tests() {
   _hi_check "Each cost table names the suites it deals" test_cost_tables_name_the_suites_they_deal
   _hi_check "ci.yml's e2e shards cover the e2e group" _hi_shards_cover_group ci.yml e2e e2e
   _hi_check "ci.yml's e2e-backends shards cover the backends group" _hi_shards_cover_group ci.yml e2e-backends backends
-  _hi_check "coverage.yml's shards partition the table, dealt by bashcov's costs" test_coverage_shards_partition_by_cost
+  # dealt by the coverage tool's costs (tests/lib/coverage.sh), not a workflow line
+  _hi_check "coverage.yml's shards partition the table, dealt by bashcov's costs" _hi_shards_cover_group coverage.yml shard-bashcov - bashcov
   _hi_check "Every shipped path exists and is executable" test_every_shipped_suite_script_exists_and_is_executable
   _hi_check "Every suite on disk is in the table" test_every_suite_script_on_disk_is_in_the_table
   _hi_check "CI runs every group in the table" test_ci_runs_every_group_in_the_table

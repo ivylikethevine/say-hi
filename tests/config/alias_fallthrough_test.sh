@@ -88,9 +88,7 @@ if [ -n "${_HI_BODY_OF:-}" ]; then
 fi
 
 if [ -n "${_HI_CHECK_FLAGS:-}" ]; then
-  check_alias nano "$_HI_EXPECT_NANO"
-  check_alias emacs "$_HI_EXPECT_NANO"
-  check_alias micro "$_HI_EXPECT_NANO"
+  for a in nano emacs micro; do check_alias "$a" "$_HI_EXPECT_NANO"; done
   check_alias sudo "$_HI_EXPECT_SUDO"
   check_alias cat "$_HI_EXPECT_CAT_ALIAS"
   if [ -n "${_HI_EXPECT_LS_ALIAS:-}" ]; then
@@ -171,9 +169,7 @@ if set -q _HI_BODY_OF
 end
 
 if set -q _HI_CHECK_FLAGS
-  check_alias nano "$_HI_EXPECT_NANO"
-  check_alias emacs "$_HI_EXPECT_NANO"
-  check_alias micro "$_HI_EXPECT_NANO"
+  for a in nano emacs micro; check_alias $a "$_HI_EXPECT_NANO"; end
   check_alias sudo "$_HI_EXPECT_SUDO"
   check_alias cat "$_HI_EXPECT_CAT_ALIAS"
   # `ls` is left out here on purpose: fish ships an `ls` function of its own,
