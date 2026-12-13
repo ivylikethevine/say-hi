@@ -19,6 +19,7 @@ in the list below, and nothing else is ever done to this file.
 
 From the roadmap:
 
+- CI no longer reruns a run whose job hit a time limit: `rerun-timeouts.yml` is gone, and a slow job is fixed in code.
 - A fact the docs stated in several places has one home the others link: the session shell's order in [COMPATIBILITY.md](COMPATIBILITY.md#the-shell-you-end-up-in), the shell hooks that ship in [INTEGRATIONS.md](INTEGRATIONS.md#shell-hooks-of-your-own), the include rule and the `--print-rc` advice in [SETTINGS.md](SETTINGS.md#the-editor-rcs-come-from-where-you-keep-them), each channel's tree path in [PACKAGING.md](PACKAGING.md#packaged-installs), and that an install on a target is never read in [SECURITY.md](SECURITY.md#footprint-and-cleanup-on-the-target).
 - TESTING.md, SUPPORT.md, CONTRIBUTING.md, RELEASING.md, SYNTAX.md, PACKAGING.md and five GLOSSARY.md entries say each thing once, and `man hi` says what `--dry-run` does once, above the local commands.
 - The kept-session rows of [SETTINGS.md](SETTINGS.md#every-setting)'s table sit together, so the `settings.sh` that `hi --configure` writes lists `_HI_KEEP` after `_HI_PLAIN`; six links in the docs land on their section.

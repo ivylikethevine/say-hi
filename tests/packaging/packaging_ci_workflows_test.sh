@@ -810,13 +810,11 @@ function test_every_third_party_action_is_sha_pinned() {
 # every workflow_run workflow reads the triggering run's conclusion: the
 # trigger fires on `completed`, red runs included, so a missing gate is a job
 # running off a failed battery (test_ci_chained_workflows_carry_the_green_push_gate
-# adds the push half for those chained off CI). rerun-timeouts.yml is the
-# exception: a run that did not succeed is what it exists for.
+# adds the push half for those chained off CI).
 function test_workflow_run_workflows_gate_on_success() {
   local wf bad=0
   for wf in "$_HI_ROOT"/.github/workflows/*.yml; do
     grep -qE '^  workflow_run:' "$wf" || continue
-    [ "${wf##*/}" != rerun-timeouts.yml ] || continue
     grep -qF "workflow_run.conclusion == 'success'" "$wf" || {
       _hi_cecho " | ${wf##*/} triggers on workflow_run without a conclusion == 'success' gate" "$RED"
       bad=1

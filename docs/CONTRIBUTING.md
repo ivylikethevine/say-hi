@@ -202,16 +202,14 @@ These are constraints the tree enforces, not requests:
   `_HI_DISABLE_*`, and a `_HI_DISABLE_*` flag unless it is one of the four
   default-on settings `_HI_DISABLE_LOCAL` has to leave alone
   (`_HI_DISABLE_KEEP`'s kind), which it excuses by name.
-- **Every workflow job starts with `step-security/harden-runner`**, after
-  only a `dns-experiment` step where there is one (`lint_workflows.sh` rule
-  6), and sets `timeout-minutes`. Its `egress-policy` is `block`, with an
-  allowlist taken from a real run's audit log, on every Ubuntu x64 job and on
-  CI's macOS and Windows jobs. It is `audit` on arm64 Linux and
-  `release.yml`'s `brew` until each has its own allowlist; on
-  `link-check.yml`, whose job is reaching any URL; on `release-note.yml`,
-  which holds no write token and which `block` leaves hanging on a runner in
-  the DNS experiment; and on the Windows WSL job, where `block` hangs the
-  distribution's own connections. Windows arm64 has no agent. Beside it:
+- **Every workflow job starts with `step-security/harden-runner`**
+  (`lint_workflows.sh` rule 6) and sets `timeout-minutes`. Its
+  `egress-policy` is `block`, with an allowlist taken from a real run's audit
+  log, on every Ubuntu x64 job and on CI's macOS and Windows jobs. It is
+  `audit` on arm64 Linux and `release.yml`'s `brew` until each has its own
+  allowlist; on `link-check.yml`, whose job is reaching any URL; and on the
+  Windows WSL job, where `block` hangs the distribution's own connections.
+  Windows arm64 has no agent. Beside it:
   third-party actions pinned to a full SHA with a
   `# vX.Y.Z` comment, every checkout with `persist-credentials: false`,
   least-privilege `permissions:`, and untrusted input passed through `env:`

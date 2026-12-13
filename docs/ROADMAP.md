@@ -14,9 +14,16 @@ As of 2026-12-13, branch `dev`.
   from the maintainer's own run on 2026-12-13, which no session can read: a
   restore from the offline copy verified against `packaging/gpg/say-hi.asc`,
   and the everyday keyring lists no secret key.
-- 13 is open and nothing blocks it. 1, 2 and 4 to 6 wait on something
-  outside this checkout: the shared CI files' batch (1), the 1.0.0 tag (2),
-  or an upstream account or review (4 to 6).
+- 13 is open and nothing blocks it. 2 and 4 to 6 wait on something outside
+  this checkout: the 1.0.0 tag (2), or an upstream account or review (4 to
+  6).
+- `rerun-timeouts.yml` is deleted on `dev`, uncommitted, with the exception
+  `packaging_ci_workflows` made for it; no suite has run over that. Until the
+  shared CI files' next sync lands, `codeql.yml` and `tool-versions.yml` keep
+  their `dns-experiment` step and `release-note.yml` its `audit`, which
+  [CONTRIBUTING.md](CONTRIBUTING.md#what-a-review-will-bounce-on) already
+  leaves out; `test_every_job_starts_with_harden_runner` drops its pass for
+  that step once it has.
 - The review of `docs/` of 2026-12-10 (22 docs; `docs/tapes/` and
   `docs/plans/` left out) is closed: every finding is applied, or declined
   under Decisions. The fast, ci, lint and bench groups passed over the first
@@ -56,7 +63,6 @@ As of 2026-12-13, branch `dev`.
 ## Order of work
 
 - 13, which nothing blocks.
-- 1, once the shared CI files' batch drops `rerun-timeouts.yml`.
 - 2, with the 1.0.0 tag.
 - 4, 5 and 6 after it, each when its upstream allows.
 
@@ -79,23 +85,6 @@ names, a rootless one included, in place of the system's.
   holds it.
 
 ## On hold
-
-### 1. Fewer workflows (S)
-
-`rerun-timeouts.yml` retries hung jobs, where the rule is to fix a slow job in
-code. It is a shared CI file, so it is cut in that batch, once the stuck runners
-it retries are fixed upstream and the workaround for them is gone. The six
-scanners stay as they are: dependency review blocks a new dependency with a high
-advisory at the PR, and the image scan, the link check and the tool-versions
-report each opened issues that were acted on.
-
-- **Shipped:** its line is out of CONTRIBUTING.md's _What CI runs_, ahead of
-  the file.
-- **Do:** the batch's sync deletes the workflow. With it goes the exception
-  `test_workflow_run_workflows_gate_on_success` makes for it in
-  `tests/packaging/packaging_ci_workflows_test.sh`, which that case needs for
-  as long as the file is here.
-- **Ticks when:** `rerun-timeouts.yml` is gone from this repository.
 
 ### 2. The pre-1.0 conversions go at the tag (S)
 
@@ -155,6 +144,9 @@ What was weighed and not shipped lives with its subject:
 [RELEASING.md](RELEASING.md#channels-weighed-and-not-shipped) for channels.
 Decided against, with no subject doc of their own:
 
+- **Fewer scanners.** The six stay as they are: dependency review blocks a
+  new dependency with a high advisory at the PR, and the image scan, the link
+  check and the tool-versions report each opened issues that were acted on.
 - **A CI suite for finch.** `setup-backends` does not install finch, so its
   suite would be a row that always reads SKIPPED. Its apt package comes from
   AWS's own repository; the distributions' package named finch is another
