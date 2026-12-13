@@ -39,9 +39,7 @@ function _hi_plugins_off_line() {
 # _hi_plugins_fresh - the lines a settings.sh the script creates opens on:
 # the shebang and the block's shape line, as the wizard writes them
 function _hi_plugins_fresh() {
-  local n
-  n="$(sed -n 's/^_HI_SETTINGS_SHAPE=//p' "$_HI_ROOT/scripts/lib.sh")"
-  printf '#!/bin/sh\\n%-45s %s\\n' "# say-hi settings $n" "$_HI_MARKER"
+  printf '#!/bin/sh\\n%-45s %s\\n' "# say-hi settings $_HI_SETTINGS_SHAPE" "$_HI_MARKER"
 }
 
 # _hi_plugins_refused <config> <message> <flag> <args...> - the command

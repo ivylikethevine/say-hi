@@ -10,8 +10,6 @@ set -euo pipefail
 source "${_HI_TEST_LIB:-${BASH_SOURCE[0]%/*}/../test_lib.sh}"
 # shellcheck source=../../scripts/table.sh
 source "$_HI_ROOT/scripts/table.sh"
-# shellcheck source=../../scripts/lib.sh
-source "$_HI_ROOT/scripts/lib.sh"
 
 function test_visible_len_counts_plain_text() {
   _hi_var_is 5 _hi_visible_len "hello"

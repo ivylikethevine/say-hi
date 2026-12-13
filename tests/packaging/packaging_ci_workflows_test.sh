@@ -158,8 +158,7 @@ case "$*" in
 *) exit 1 ;;
 esac
 EOF
-  printf '#!/usr/bin/env bash\nexit 0\n' >"$dir/bin/sleep"
-  chmod +x "$dir/bin/sleep"
+  _hi_script "$dir/bin/sleep" '#!/usr/bin/env bash' 'exit 0'
   : >"$dir/pkg.rpm"
   out="$(
     # shellcheck source=../../.github/scripts/gh_asset.sh
@@ -193,8 +192,7 @@ case "$*" in
 *) printf '{"state":"uploaded"}\n' ;;
 esac
 EOF
-  printf '#!/usr/bin/env bash\nexit 0\n' >"$dir/bin/sleep"
-  chmod +x "$dir/bin/sleep"
+  _hi_script "$dir/bin/sleep" '#!/usr/bin/env bash' 'exit 0'
   : >"$dir/a.deb"
   : >"$dir/bad.rpm"
   : >"$dir/c.apk"
@@ -514,8 +512,7 @@ printf '%s\n' "$1 $2 ${dir%%/lists/*}" >>"$HI_APT_LOG"
 [ "$1 $2" != "apt-get update" ] || [ "$(grep -c '^apt-get update' "$HI_APT_LOG")" -gt "$HI_APT_FAILS" ]
 EOF
   # shellcheck disable=SC2016 # the stub expands these, not this shell
-  printf '#!/bin/sh\nprintf "sleep %%s\\n" "$1" >>"$HI_APT_LOG"\n' >"$dir/bin/sleep"
-  chmod +x "$dir/bin/sleep"
+  _hi_script "$dir/bin/sleep" '#!/bin/sh' 'printf "sleep %s\n" "$1" >>"$HI_APT_LOG"'
   out="$(HI_APT_LOG="$dir/once" HI_APT_FAILS=1 PATH="$dir/bin:$PATH" bash -c '
     source "$1/.github/actions/apt/lib.sh"
     _ci_apt_drop_vendor_lists && _ci_apt_update' _ "$_HI_ROOT" 2>&1)" || _hi_because "one failure was fatal: $out" || return 1
@@ -661,8 +658,7 @@ function test_setup_tools_batches_resolve_and_install() {
   out="$(sed -n 1p "$dir/output")"
   [ "$out" = "key= one=1.0@$got two=2.5@${sum:0:12}" ] ||
     _hi_because "the outputs: $out" || return 1
-  printf '#!/bin/sh\necho unverified\n' >"$dir/out/one"
-  chmod +x "$dir/out/one"
+  _hi_script "$dir/out/one" '#!/bin/sh' 'echo unverified'
   out="$(env CI_TOOLS="one two" CI_TOOLS_TXT="$dir/tools.txt" CI_TOOL_BIN_DIR="$dir/out" \
     HI_TOOL_SRC="$dir/src" PATH="$dir/bin:$PATH" bash "$_HI_ROOT/.github/actions/setup-tools/install-missing.sh" 2>&1)" ||
     _hi_because "the batch install failed: $out" || return 1

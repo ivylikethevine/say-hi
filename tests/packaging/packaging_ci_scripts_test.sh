@@ -124,8 +124,7 @@ function test_no_hi_session_left_waits_then_fails() {
   local dir="$_HI_WORKDIR/leftsession" out rc=0
   mkdir -p "$dir/bin" "$dir/tmp/ab.hi.cd"
   # shellcheck disable=SC2016 # the stub expands these, not this shell
-  printf '#!/bin/sh\nprintf x >>"$HI_LEFT_LOG"\n[ "$(cat "$HI_LEFT_LOG")" != "$HI_LEFT_GONE" ] || rmdir "$TMPDIR"/*.hi.*\n' >"$dir/bin/sleep"
-  chmod +x "$dir/bin/sleep"
+  _hi_script "$dir/bin/sleep" '#!/bin/sh' 'printf x >>"$HI_LEFT_LOG"' '[ "$(cat "$HI_LEFT_LOG")" != "$HI_LEFT_GONE" ] || rmdir "$TMPDIR"/*.hi.*'
   out="$(HI_LEFT_LOG="$dir/slow" HI_LEFT_GONE=xxx TMPDIR="$dir/tmp" PATH="$dir/bin:$PATH" \
     bash "$_HI_ROOT/.github/scripts/no_hi_session_left.sh" 2>&1)" || _hi_because "a slow cleanup failed: $out" || return 1
   got="$(cat "$dir/slow")"
@@ -245,8 +244,7 @@ printf '%s\n' "$*" >>"$HI_DISPATCH_LOG"
 [ "$(grep -c . "$HI_DISPATCH_LOG")" -gt "$HI_DISPATCH_FAILS" ]
 EOF
   # shellcheck disable=SC2016 # the stub expands these, not this shell
-  printf '#!/bin/sh\nprintf "sleep %%s\\n" "$1" >>"$HI_DISPATCH_LOG.sleeps"\n' >"$dir/bin/sleep"
-  chmod +x "$dir/bin/sleep"
+  _hi_script "$dir/bin/sleep" '#!/bin/sh' 'printf "sleep %s\n" "$1" >>"$HI_DISPATCH_LOG.sleeps"'
   out="$(HI_DISPATCH_LOG="$dir/once" HI_DISPATCH_FAILS=1 PATH="$dir/bin:$PATH" \
     bash "$_HI_ROOT/.github/scripts/gh_dispatch.sh" demos.yml v1.2.3 2>&1)" || _hi_why dir || return 1
   got="$(cat "$dir/once")"

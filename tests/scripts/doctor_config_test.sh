@@ -583,7 +583,6 @@ function test_config_flags_an_old_format_packages_file() {
     _HI_PACKAGES="$dir/new"
     _hi_doc_values_json
   )"
-  [[ "$out" != *'has name:priority rows'* ]] || _hi_why out || return 1
   [[ "$out" != *'has name:priority rows'* && "$out" != *"that are not TOML"* ]] || _hi_why out || return 1
   out="$(
     _HI_PACKAGES="$dir/sectioned"
@@ -735,9 +734,7 @@ function test_config_lists_the_tag_settings() {
 # a settings.sh whose shape line names a shape this hi does not read is a
 # bad row; one at this hi's shape, or with no line, gets none
 function test_config_flags_a_settings_shape_this_hi_does_not_read() {
-  local dir="$_HI_WORKDIR/shape" out n
-  n="$(sed -n 's/^_HI_SETTINGS_SHAPE=//p' "$_HI_ROOT/scripts/lib.sh")"
-  [ -n "$n" ] || _hi_why n || return 1
+  local dir="$_HI_WORKDIR/shape" out n="$_HI_SETTINGS_SHAPE"
   mkdir "$dir"
   printf '#!/bin/sh\n# say-hi settings %s\nexport _HI_MAX_WIDTH=100\n' "$((n + 1))" >"$dir/settings.sh"
   out="$(_HI_CONFIG_DIR="$dir" _HI_SETTINGS="$dir/settings.sh" doctor_config)"

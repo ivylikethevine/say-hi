@@ -633,7 +633,6 @@ function test_config_validate_shells_asks_at_a_terminal() {
   mkdir -p "$home"
   printf 'if [ 1 = 1 ]; then\n' >"$home/.bashrc"
   for reply in y n; do
-    : >"$_HI_WORKDIR/gate-tty.$reply.out"
     printf '%s\n' "$reply" |
       env HOME="$home" "${_HI_PTY_FORCED[@]}" bash -c "$_HI_RC_SOURCES"'
         config_validate_shells && echo GATE_WENT_ON' >"$_HI_WORKDIR/gate-tty.$reply.out" 2>&1 &

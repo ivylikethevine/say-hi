@@ -89,9 +89,7 @@ function test_configure_leaves_a_hand_line_it_does_not_write() {
 # converter and doctor read in place of guessing from the rows; a second
 # run writes it once, and the diff report never counts it as a setting
 function test_configure_opens_the_block_on_its_shape_line() {
-  local out got first n shape
-  n="$(sed -n 's/^_HI_SETTINGS_SHAPE=//p' "$_HI_ROOT/scripts/lib.sh")"
-  [ -n "$n" ] || _hi_why n || return 1
+  local out got first shape n="$_HI_SETTINGS_SHAPE"
   out="$(_hi_run_in shape "export _HI_MAX_WIDTH=100")" || _hi_why || return 1
   first="$(printf '%s\n' "$out" | grep -F "$_HI_MARKER" | sed -n 1p)"
   [[ "$first" == "# say-hi settings $n "*"$_HI_MARKER" ]] || _hi_why first out || return 1

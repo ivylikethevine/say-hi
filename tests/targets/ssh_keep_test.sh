@@ -610,6 +610,9 @@ function _hi_keep_cut_link() {
     [ "$n" = 1 ]'
 }
 
+# _hi_keep_retry_said <label> <out> - the dropped connect said it was retrying
+function _hi_keep_retry_said() { grep -q 'lost \[.*retrying for' "$2" || _hi_keep_fail "$1" "the dropped connect did not say it was retrying" "$2"; }
+
 function _hi_keep_retry() {
   local label="$1" out="$_HI_WORKDIR/$1.out"
   _hi_keep_typed "$out" _hi_keep_feed_retry --keep
@@ -617,8 +620,7 @@ function _hi_keep_retry() {
 
   _hi_keep_cut_link || _hi_keep_fail "$label" "no connection to cut" "$out" || return 1
   _hi_keep_ended "$label" "$out" 240 "the retried session never closed" || return 1
-  grep -q 'lost \[.*retrying for' "$out" ||
-    _hi_keep_fail "$label" "the dropped connect did not say it was retrying" "$out" || return 1
+  _hi_keep_retry_said "$label" "$out" || return 1
   _hi_keep_back "$label" "$out" owner "the retry was not back in the kept shell" "the retry unpacked a tree of its own"
 }
 
@@ -630,8 +632,7 @@ function _hi_keep_lost() {
   # sshd's process for the connection is the account's too
   docker exec -u hitest "$_HI_KEEPTEST_C" sh -c 'kill -9 -1' || true
   _hi_keep_ended "$label" "$out" 240 "the session kept in its place never closed" || return 1
-  grep -q 'lost \[.*retrying for' "$out" ||
-    _hi_keep_fail "$label" "the dropped connect did not say it was retrying" "$out" || return 1
+  _hi_keep_retry_said "$label" "$out" || return 1
   grep -q 'the kept session on .* is gone' "$out" ||
     _hi_keep_fail "$label" "the retry did not say the kept session was gone" "$out" || return 1
   [ "$(docker exec "$_HI_KEEPTEST_C" cat /tmp/keep.back 2>/dev/null)" = fresh ] ||
@@ -651,8 +652,7 @@ function _hi_keep_held() {
 
   _hi_keep_cut_link || _hi_keep_fail "$label" "no connection to cut" "$out" || return 1
   _hi_keep_ended "$label" "$out" 240 "the retried session never closed" || return 1
-  grep -q 'lost \[.*retrying for' "$out" ||
-    _hi_keep_fail "$label" "the dropped connect did not say it was retrying" "$out" || return 1
+  _hi_keep_retry_said "$label" "$out" || return 1
   grep -q 'Resumed' "$out" ||
     _hi_keep_fail "$label" "the retry's header does not say it resumed" "$out" || return 1
   _hi_keep_back "$label" "$out" "$_HI_KEEPTEST_DIR" "the retry's shell is not where the first one stood" \

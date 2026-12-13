@@ -83,9 +83,8 @@ function test_bare_help_lists_the_subjects() {
 # the header subject is hi_header itself, under the settings.sh in force
 function test_header_subject_renders_the_header() {
   local out
-  out="$(HOME="$_HI_SUITE_WORKDIR/tree" _HI_HOME="$_HI_SUITE_WORKDIR/tree" _HI_CONFIG_DIR="$_HI_WORKDIR/nocfg" \
-    _HI_HEADER_ORDER="version" _HI_TARGETS_TTL=0 \
-    "$_HI_SUITE_WORKDIR/tree/say-hi/scripts/preview.sh" header 2>&1)" || _hi_why || return 1
+  out="$(_HI_CONFIG_DIR="$_HI_WORKDIR/nocfg" _HI_HEADER_ORDER="version" _HI_TARGETS_TTL=0 _hi_preview_tree header 2>&1)" ||
+    _hi_why || return 1
   [[ "$out" == *"| "* ]] || _hi_why out
 }
 
@@ -169,27 +168,14 @@ function test_source_never_reports_a_tag_for_a_username() {
   [[ "$got" != tag:* ]] || _hi_why got
 }
 
-# the preview exists to show what the prompt will do; if these two ever
-# disagree the table is confidently wrong, which is worse than no table
-function test_source_agrees_with_resolve_color_on_overrides() {
+# _hi_source_agrees <host> <color> <source> - the prompt's color for <host> and
+# the source the preview names for it. The preview exists to show what the
+# prompt will do; if these two ever disagree the table is confidently wrong
+function _hi_source_agrees() {
   local got got2
-  got="$(_hi_resolve_color hostname pinned)"
-  got2="$(_hi_color_source hostname pinned)"
-  [ "$got" = brcyan ] && [ "$got2" = "override:hostname" ] || _hi_why got got2
-}
-
-function test_source_agrees_with_resolve_color_on_tags() {
-  local got got2
-  got="$(_hi_resolve_color hostname tagged)"
-  got2="$(_hi_color_source hostname tagged)"
-  [ "$got" = bryellow ] && [ "$got2" = "tag:work" ] || _hi_why got got2
-}
-
-function test_source_agrees_with_resolve_color_on_patterns() {
-  local got got2
-  got="$(_hi_resolve_color hostname pat-1)"
-  got2="$(_hi_color_source hostname pat-1)"
-  [ "$got" = brblue ] && [ "$got2" = "pattern:pat-*" ] || _hi_why got got2
+  got="$(_hi_resolve_color hostname "$1")"
+  got2="$(_hi_color_source hostname "$1")"
+  [ "$got" = "$2" ] && [ "$got2" = "$3" ] || _hi_why got got2
 }
 
 function test_default_source_still_resolves_to_a_palette_color() {
@@ -483,9 +469,7 @@ function _hi_render_colors() {
   # _HI_TARGETS_TTL=0: targets.sh's sweep cache is keyed by kind alone
   # (hi.targets.ssh under $XDG_RUNTIME_DIR), so within the TTL a render here
   # would happily reuse the host list a *previous* run's fixtures produced
-  HOME="$_HI_SUITE_WORKDIR/tree" _HI_HOME="$_HI_SUITE_WORKDIR/tree" \
-    _HI_LOCAL_USER=localdev _HI_LOCAL_HOSTNAME=localbox _HI_TARGETS_TTL=0 \
-    "$_HI_SUITE_WORKDIR/tree/say-hi/scripts/preview.sh" colors "$@" 2>&1
+  _HI_LOCAL_USER=localdev _HI_LOCAL_HOSTNAME=localbox _HI_TARGETS_TTL=0 _hi_preview_tree colors "$@" 2>&1
 }
 
 # The tables are wide, colored, and layout-heavy; asserting their exact shape
@@ -609,8 +593,7 @@ function test_colors_text_is_a_row_a_line() {
 # header, which has no text form
 function test_packages_text_is_a_row_a_line() {
   local out rules
-  out="$(HOME="$_HI_SUITE_WORKDIR/tree" _HI_HOME="$_HI_SUITE_WORKDIR/tree" _HI_TARGETS_TTL=0 \
-    "$_HI_SUITE_WORKDIR/tree/say-hi/scripts/preview.sh" packages --text 2>&1)" || _hi_why out || return 1
+  out="$(_HI_TARGETS_TTL=0 _hi_preview_tree packages --text 2>&1)" || _hi_why out || return 1
   rules="$(_hi_text_rules "$out")"
   [[ "$out" == *"groups / core: state "*", installed "*", missing "*", example "* && "$out" == *"marks / "* &&
     "$out" == *"check: as the header prints it"* ]] && [ "$rules" = 0 ] || _hi_why rules out
@@ -619,9 +602,8 @@ function test_packages_text_is_a_row_a_line() {
 # ...and the header, a cell a line in the header's order
 function test_header_text_is_a_cell_a_line() {
   local out rules
-  out="$(HOME="$_HI_SUITE_WORKDIR/tree" _HI_HOME="$_HI_SUITE_WORKDIR/tree" _HI_CONFIG_DIR="$_HI_WORKDIR/nocfg" \
-    _HI_HEADER_ORDER="version check" _HI_TARGETS_TTL=0 \
-    "$_HI_SUITE_WORKDIR/tree/say-hi/scripts/preview.sh" header --text 2>&1)" || _hi_why out || return 1
+  out="$(_HI_CONFIG_DIR="$_HI_WORKDIR/nocfg" _HI_HEADER_ORDER="version check" _HI_TARGETS_TTL=0 \
+    _hi_preview_tree header --text 2>&1)" || _hi_why out || return 1
   rules="$(_hi_text_rules "$out")"
   [[ "$out" == *"header / version: "*"header / check: as the header prints it"* ]] && [ "$rules" = 0 ] || _hi_why rules out
 }
@@ -737,9 +719,9 @@ EOF
   _hi_check "Never reports a tag for a username" test_source_never_reports_a_tag_for_a_username
 
   _hi_h2 "Testing: colors - agreement with _hi_resolve_color"
-  _hi_check "Agrees on overrides" test_source_agrees_with_resolve_color_on_overrides
-  _hi_check "Agrees on tags" test_source_agrees_with_resolve_color_on_tags
-  _hi_check "Agrees on patterns" test_source_agrees_with_resolve_color_on_patterns
+  _hi_check "Agrees on overrides" _hi_source_agrees pinned brcyan override:hostname
+  _hi_check "Agrees on tags" _hi_source_agrees tagged bryellow tag:work
+  _hi_check "Agrees on patterns" _hi_source_agrees pat-1 brblue 'pattern:pat-*'
   _hi_check "Default still resolves to a palette color" test_default_source_still_resolves_to_a_palette_color
 
   _hi_h2 "Testing: colors - table inputs"

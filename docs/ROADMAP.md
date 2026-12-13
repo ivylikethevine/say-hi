@@ -56,7 +56,7 @@ As of 2026-12-13, branch `dev`.
 - Not measured on a Mac: that a login zsh there puts Homebrew's nano first,
   and `nano` and `$EDITOR` through `common/nano.sh` in a real session. CI's
   macOS runner did show `/usr/bin/nano` as a link beside `/usr/bin/pico`.
-- Open work that is no entry here: the 22 unticked items of
+- Open work that is no entry here: the 9 unticked items of
   [the simplify pass](plans/simplify-pass.md), which is paused.
 - Open questions: when the 1.0.0 tag is cut, and whether 2 lands before it.
 

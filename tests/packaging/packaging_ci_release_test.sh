@@ -504,6 +504,16 @@ function test_release_workflow_reads_the_artifact_list() {
   grep -qF 'dist/ARTIFACTS' "$_HI_RELEASE_WF" || _hi_why _HI_RELEASE_WF
 }
 
+# _hi_artifacts_are <dir> <file...> - <dir>/ARTIFACTS lists those basenames and
+# SHA256SUMS, nothing else, and agrees with what SHA256SUMS covers
+function _hi_artifacts_are() {
+  local d="$1"
+  shift
+  diff <(sort "$d/ARTIFACTS") <(printf '%s\n' "$@" SHA256SUMS | sort) || _hi_why d || return 1
+  diff <(awk "$_HI_SUMS_NAMES" "$d/SHA256SUMS" | sort) \
+    <(grep -v '^SHA256SUMS$' "$d/ARTIFACTS" | sort) || _hi_why d _HI_SUMS_NAMES
+}
+
 # write_checksums also writes dist/ARTIFACTS, which is what release.yml reads
 # instead of respelling *.deb *.rpm *.apk in YAML three times. Sourced rather
 # than run, so this needs no nfpm - the reason that function is separate.
@@ -515,13 +525,7 @@ function test_write_checksums_lists_the_artifacts() {
   # already sources bump.sh at the top - two of them would collide
   _hi_in_mkpkg "$d" write_checksums >/dev/null 2>&1 || _hi_why d _HI_PKG_DIR || return 1
   [ -f "$d/ARTIFACTS" ] || _hi_because "write_checksums wrote no ARTIFACTS" || return 1
-  # every built file, plus SHA256SUMS, basenames only - and nothing else
-  diff <(sort "$d/ARTIFACTS") \
-    <(printf '%s\n' say-hi-1.0.0.apk say-hi-1.0.0.x86_64.rpm say-hi_1.0.0_amd64.deb SHA256SUMS | sort) ||
-    _hi_why d || return 1
-  # ...and it agrees with what SHA256SUMS covers
-  diff <(awk "$_HI_SUMS_NAMES" "$d/SHA256SUMS" | sort) \
-    <(grep -v '^SHA256SUMS$' "$d/ARTIFACTS" | sort) || _hi_why d _HI_SUMS_NAMES
+  _hi_artifacts_are "$d" say-hi-1.0.0.apk say-hi-1.0.0.x86_64.rpm say-hi_1.0.0_amd64.deb
 }
 
 # Every existing fixture pre-creates all three artifact types; a wrong glob
@@ -570,11 +574,7 @@ function test_write_checksums_ships_the_source_tarball() {
   _hi_in_mkpkg "$d" _hi_wc_tarball "$d/elsewhere/say-hi-1.0.0.tar.gz" >/dev/null 2>&1 || _hi_why d _HI_PKG_DIR || return 1
   # copied in beside the packages, listed, and summed
   [ -f "$d/say-hi-1.0.0.tar.gz" ] || _hi_because "the source tarball was not copied into the outdir" || return 1
-  diff <(sort "$d/ARTIFACTS") \
-    <(printf '%s\n' say-hi-1.0.0.apk say-hi-1.0.0.tar.gz say-hi-1.0.0.x86_64.rpm say-hi_1.0.0_amd64.deb SHA256SUMS | sort) ||
-    _hi_why d || return 1
-  diff <(awk "$_HI_SUMS_NAMES" "$d/SHA256SUMS" | sort) \
-    <(grep -v '^SHA256SUMS$' "$d/ARTIFACTS" | sort) || _hi_why d _HI_SUMS_NAMES
+  _hi_artifacts_are "$d" say-hi-1.0.0.apk say-hi-1.0.0.tar.gz say-hi-1.0.0.x86_64.rpm say-hi_1.0.0_amd64.deb
 }
 
 # A tarball already sitting in the outdir is the shape a caller reaches by
