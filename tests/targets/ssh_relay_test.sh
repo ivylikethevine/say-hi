@@ -7,9 +7,9 @@
 #     payload tar (it is in $_HI_PAYLOAD), so it is unpacked to
 #     "$_HI_ROOT/hi.sh" with its executable mode on both transports, and every
 #     bash-capable session has a launcher - the `hi` alias paths.sh defines
-#     points at a real file. The one tier that does not is the container
-#     transport's bash-less fallback, which ships aliases.sh alone and never
-#     sources paths.sh - there `hi` is simply undefined, not broken.
+#     points at a real file. A session on a target without bash has the alias
+#     too, on either transport (its rc sources paths.sh), but hi.sh is a bash
+#     script and cannot start there.
 #   - the config lands intact on the *final* hop, not just the first.
 #   - the second hop keeps its tag colors: only A's ~/.ssh/config carries the
 #     `# Tags:` line over C's alias, and B's has the alias with no tag.

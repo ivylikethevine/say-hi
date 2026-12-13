@@ -3,8 +3,7 @@
 The way to write a command so every target runs it: bash 3.2 on macOS, GNU
 and BSD userlands, busybox, dash as `/bin/sh`, Git Bash on Windows, and fish
 and zsh where a file is shared with them. Each row is a spelling that has
-been gotten wrong here at least once. **Write** is what to use, **Not** what
-it replaces, **Breaks on** the target that fails and how, and **Caught by**
+been gotten wrong here at least once. **Caught by** is
 what stops it coming back: a lint row (`drift`'s tables, `dialects`,
 shellcheck, shfmt), a suite, or - where no pattern can tell the right use from
 the wrong one - review, with the failure it was learned from.
@@ -71,8 +70,7 @@ first time a spelling costs a CI round trip.
 
 ## bash 3.2
 
-macOS's `/bin/bash`, and the floor: `drift`'s bash-4 table fails the build on
-each row caught by `drift`.
+macOS's `/bin/bash`, and the floor.
 
 | Write                                                       | Not                                                   | Breaks on                                                                                      | Caught by                                                   |
 | ----------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
@@ -125,8 +123,6 @@ each row caught by `drift`.
 
 | Write                                                                          | Not                                                                     | Breaks on                                                                                                                                                                                                                                                                                                       | Caught by                                                                                      |
 | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `printf` in fixtures                                                           | `echo` with escapes                                                     | CI's `/bin/sh` is dash                                                                                                                                                                                                                                                                                          | a dash sweep before pushing                                                                    |
-| `sed -E` when a test extracts with alternation                                 | a basic `sed` with backslash-bar alternation                            | the macOS job's BSD sed                                                                                                                                                                                                                                                                                         | `drift`                                                                                        |
 | one suite per file, sections split by an env var when a suite grows slow       | one serial suite past a few minutes on Git Bash                         | the Windows shard it lands on becomes the run's tail                                                                                                                                                                                                                                                            | `test_runner`'s shard checks                                                                   |
 | `bash -i … >"$file" 2>&1`, then read the file, or `2>/dev/null`                | `out="$(bash -i … 2>&1)"`, or any pipe on an interactive shell's stderr | FreeBSD and OpenBSD: their pipe ioctl answers `TIOCGPGRP`, so `tcgetpgrp` on a pipe returns 0 instead of failing, and bash takes the pipe for a terminal another group owns and stops itself with SIGTTIN before its first line - no output, state `T`, no terminal; Linux and macOS fail the call and carry on | the load suite's process table on a failure; learned from the hooks-once case on both BSD jobs |
 | `got="$(cmd)"` on its own line, then `[ "$got" = … ] \|\| _hi_because "…$got"` | `[ "$(cmd)" = … ]` inside a test's assertion                            | every runner: `drift`'s case-reasons scan finds a compared substitution the failure cannot show, and the lint gate fails                                                                                                                                                                                        | `drift`, in the lint job and under coverage                                                    |

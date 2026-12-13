@@ -48,8 +48,8 @@ when the target has `tic`, else swaps `TERM` to `xterm-256color`
 |                                     | **say-hi**                                                | **[sshrc]**                                              | **[xxh]**                                                | **[kyrat]**                     | **[sshdot]**             |
 | ----------------------------------- | --------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------- | ------------------------------- | ------------------------ |
 | Written in                          | POSIX/bash shell                                          | shell                                                    | Python                                                   | bash                            | shell                    |
-| Client needs                        | `bash` 3.2+, `base64` (or `openssl`)                      | bash, ssh                                                | a Python install (pip/pipx/conda) or the portable binary | `bash` **≥ 4.0**, GNU coreutils | shell, ssh               |
-| Target needs                        | `base64` (or `openssl`); `bash` for the full session      | `openssl` (its base64), `tar`, `bash`                    | Linux **x86_64 only**                                    | shell                           | shell                    |
+| [Client needs]                      | `bash` 3.2+, `tar`, `gzip`, `base64`/`openssl`, `ssh`     | bash, ssh                                                | a Python install (pip/pipx/conda) or the portable binary | `bash` **≥ 4.0**, GNU coreutils | shell, ssh               |
+| [Target needs]                      | `base64`/`openssl`, `mktemp`, `tar`; `bash`: full session | `openssl` (its base64), `tar`, `bash`                    | Linux **x86_64 only**                                    | shell                           | shell                    |
 | Target OS                           | Linux (glibc + musl), macOS/BSD, Windows via WSL/Git Bash | broad                                                    | Linux x86_64                                             | Linux, macOS                    | broad                    |
 | Installs on target                  | nothing                                                   | nothing                                                  | a portable shell + plugins under `~/.xxh`                | nothing                         | nothing                  |
 | Cleans up on exit                   | yes, automatically                                        | yes, on exit (a hard kill leaves it, as with hi)         | not by default (`+hhr` removes it on disconnect)         | yes, automatically              | yes, on exit             |
@@ -87,8 +87,9 @@ that runs on every host you touch. If you just want your `.bashrc` and
 zsh on a host that has neither.
 
 **Where xxh wins outright:** that capability. say-hi cannot give you a shell
-the target lacks — its no-bash ladder (`fish > zsh > dash > ash > sh`) picks
-the best of what is installed and says so. xxh's plugins can also ship whole
+the target lacks — without bash it picks
+[the best of what is installed](COMPATIBILITY.md#the-shell-you-end-up-in)
+and says so. xxh's plugins can also ship whole
 frameworks, where hi's `extensions/` ([HI.59](GLOSSARY.md#hi59-extensions))
 is shell lines.
 
@@ -164,6 +165,8 @@ exercised by a suite, expected, reduced, or decided against. A target with no
 bash gets aliases, a colored prompt, and a warning; a Windows OpenSSH host with
 no POSIX shell gets a plain PowerShell session rather than an error.
 
+[Client needs]: COMPATIBILITY.md#what-hi-needs
+[Target needs]: COMPATIBILITY.md#what-hi-needs
 [sshrc]: https://github.com/cdown/sshrc
 [cdown's]: https://github.com/cdown/sshrc
 [danrabinowitz's]: https://github.com/danrabinowitz/sshrc

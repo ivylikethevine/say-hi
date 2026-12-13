@@ -1,12 +1,12 @@
 # Testing
 
-Every script resolves against `$_HI_ROOT`, this checkout under any name, and
-the runner derives it from its own path, with `_HI_HOME` its parent, so a
-fresh clone needs no setup. With a
-second say-hi tree on the machine (an install beside a dev checkout), set it
-on every invocation: a shell that sourced an install exports the whole `_HI_*`
-set at paths that exist, and a suite run against the wrong tree reports fewer
-cases rather than failing.
+Every script resolves against `$_HI_ROOT`, this checkout under any name, with
+`_HI_HOME` its parent ([HI.33](GLOSSARY.md#hi33-derived-tree-location)); the
+runner derives both from its own path, so a fresh clone needs no setup. Where
+a second say-hi tree is on the machine (an install beside a dev checkout), set
+`_HI_HOME` on every invocation: a shell that sourced the install exports its
+`_HI_*`, and a suite run against the wrong tree reports fewer cases rather
+than failing.
 
 ```sh
 export _HI_HOME=/path/to/parent-of-say-hi
@@ -44,11 +44,54 @@ tests/test_runner.sh --host-report      # ...prefixed with what this machine is
 tests/test_runner.sh --verbose          # every transcript, nothing collapsed
 ```
 
-- `ci` is the checks a second platform could only repeat - the workflows and
-  manifests read as text, and the release tooling only Ubuntu runs
+Six groups (`--group <name>`, or a comma list; `--list` prints the
+membership):
+
+- **`fast`** — dependency-free unit suites, the first thing every CI platform
+  job runs; `test_lib`, `test_lib_report`, `test_lib_par`, and `test_runner`
+  are the harness testing itself. Suites run **side by side** (one per CPU),
+  each with its own workdir and tally files, transcripts replayed in table
+  order, so the run reads like a serial one and takes about as long as its
+  slowest suite. `_HI_RUNNER_WIDTH=1` runs one at a time, as `--verbose`
+  does. `--shard <i>/<n>` keeps every n-th suite of the selection from the
+  i-th on, to split a group across runners: `windows-client.yml` runs `fast`
+  as four slices (1/4 to 4/4) on each of x64 and arm64, eight checks of
+  their own (backgrounded suites barely overlap under MSYS, so only more
+  machines shorten it), and `ci.yml` shards `e2e` and `backends`.
+- **`ci`** — the checks a second platform could only repeat: the workflows
+  and manifests read as text, and the release tooling only Ubuntu runs
   (`packaging_ci` and its four parts, files of their own beside `packaging`'s
-  portable half, and `test_runner_ci`, `runner_test.sh`'s ci part). Ubuntu's fast job runs it;
-  `release.yml` runs it against the bumped manifests.
+  portable half, and `test_runner_ci`, `runner_test.sh`'s ci part). Ubuntu's
+  fast job runs it; `release.yml` runs it against the bumped manifests.
+- **`lint`** — [the lint gate](#the-lint-gate): its own ubuntu CI job, beside
+  `fast`'s; the macOS, Windows, and BSD jobs run `fast` alone, since linting
+  text does not depend on the userland. Run `npm ci --prefix .github` first, or
+  its two Markdown checks skip.
+- **`bench`** — hot-path timings against ceilings, plus the payload's two size
+  budgets.
+- **`e2e`** — `ssh`, `ssh_disconnect`, `ssh_relay`, `ssh_wire`,
+  `install_methods`, `repo`, `docker`, `framework`, `home_prompt`, `ssh_keep`:
+  throwaway containers driving `hi.sh`'s real connection path (`_say_hi`). `ssh_wire` counts one session's bytes through a
+  `ProxyCommand` and checks them against the figure hi prints on its connect
+  line. `ssh_keep` holds a [kept session](GLOSSARY.md#hi65-kept-session) in
+  tmux, in screen, and in zellij (alpine's package) through a dropped link and
+  a reattach, `hi --end`, its timeout, a `hi --keep` typed inside a session,
+  the multiplexer's own name typed bare there,
+  a second pane, a session killed outright, and a link cut at a terminal
+  with the session left or lost, and on a target with none of the three
+  holds a dropped session's tree for the retry and removes it at its
+  window's end, and removes the tree of an ordinary session killed with no
+  exit hook run, by its watcher and by the next connect, reading each answer
+  off the
+  target rather than the multiplexer's redrawn transcript. Two are not about sessions: `repo` builds
+  the package repository with throwaway keys and installs from it as apt, dnf,
+  and apk clients, signatures verified, and `home_prompt` installs hi over
+  each distro's stock `/etc/skel` rc to check which prompt wins at home.
+- **`backends`** — `podman`, `nerdctl`, `nomad`, `kube`: split from `e2e`
+  because they need extra runner setup.
+
+`bench` always runs one suite at a time, since it measures.
+
 - A passing suite's transcript collapses to one status line; failures replay
   in full and are recapped under the summary table. `--verbose`
   (`_HI_VERBOSE=1`) streams every transcript live, for a case that fails only
@@ -142,8 +185,9 @@ tests/test_runner.sh --verbose          # every transcript, nothing collapsed
 - `--host-report` (`_HI_HOST_REPORT=1`) prints one block before the first suite:
   bash, OS, CPU and memory, userland (GNU/BSD/busybox), the locale's glyph
   verdict, which tree `$_HI_HOME` resolves to, which backends answer, and tool
-  versions. Every `ci.yml` job but the lint runs passes it. The tree half prints on **every** run when the tree under test is not the
-  one the runner was invoked from — the quietest way to get a wrong result here.
+  versions. Every `ci.yml` job but the lint runs passes it. Its tree line
+  prints on every run where the tree under test is not the one the runner was
+  invoked from.
 - Every test script also runs directly, e.g. `tests/lint/shellcheck_test.sh`.
 - Under a wrapper that leaves a controlling terminal but a background process
   group (`timeout` from a prompt, a `wsl.exe` session), run
@@ -157,54 +201,9 @@ tests/test_runner.sh --verbose          # every transcript, nothing collapsed
   it as state `T` with no terminal.
 - Under WSL 2, drop the `/mnt/` entries from `$PATH` first: interop's ~50
   `/mnt/c/...` directories are served over 9p, and the package check's uncached
-  `command -v` misses make one `full_check` take 30–37s instead of 30ms - half a
-  minute a check, when the pty cases' deadline was 30s. `windows-e2e.yml`'s
+  `command -v` misses make one `full_check` take 30–37s instead of 30ms, half
+  the pty cases' 60s cap. `windows-e2e.yml`'s
   `wsl-suites` job does this and has the measurements.
-
-Six groups (`--group <name>`, or a comma list; `--list` prints the
-membership) - `ci` above, and:
-
-- **`fast`** — dependency-free unit suites, the first thing every CI platform
-  job runs; `test_lib`, `test_lib_report`, `test_lib_par`, and `test_runner`
-  are the harness testing itself. Suites run **side by side** (one per CPU),
-  each with its own workdir and tally files, transcripts replayed in table
-  order, so the run reads like a serial one and takes about as long as its
-  slowest suite. `_HI_RUNNER_WIDTH=1` runs one at a time, as `--verbose`
-  does. `--shard <i>/<n>` keeps every n-th suite of the selection from the
-  i-th on, to split a group across runners: `windows-client.yml` runs `fast`
-  as four slices (1/4 to 4/4) on each of x64 and arm64, eight checks of
-  their own (backgrounded suites barely overlap under MSYS, so only more
-  machines shorten it), and `ci.yml` shards `e2e` and `backends`.
-- **`lint`** — [the lint gate](#the-lint-gate): its own ubuntu CI job, beside
-  `fast`'s; the macOS, Windows, and BSD jobs run `fast` alone, since linting
-  text does not depend on the userland. Run `npm ci --prefix .github` first, or
-  its two Markdown checks skip.
-- **`bench`** — hot-path timings against ceilings, plus the payload's two size
-  budgets.
-- **`e2e`** — `ssh`, `ssh_disconnect`, `ssh_relay`, `ssh_wire`,
-  `install_methods`, `repo`, `docker`, `framework`, `home_prompt`, `ssh_keep`:
-  throwaway containers driving `hi.sh`'s real connection path (`_say_hi`). `ssh_wire` counts one session's bytes through a
-  `ProxyCommand` and checks them against the figure hi prints on its connect
-  line. `ssh_keep` holds a [kept session](GLOSSARY.md#hi65-kept-session) in
-  tmux, in screen, and in zellij (alpine's package) through a dropped link and
-  a reattach, `hi --end`, its timeout, a `hi --keep` typed inside a session,
-  the multiplexer's own name typed bare there,
-  a second pane, a session killed outright, and a link cut at a terminal
-  with the session left or lost, and on a target with none of the three
-  holds a dropped session's tree for the retry and removes it at its
-  window's end, and removes the tree of an ordinary session killed with no
-  exit hook run, by its watcher and by the next connect, reading each answer
-  off the
-  target rather than the multiplexer's redrawn transcript. Two are not about sessions: `repo` builds
-  the package repository with throwaway keys and installs from it as apt, dnf,
-  and apk clients, signatures verified, and `home_prompt` installs hi over
-  each distro's stock `/etc/skel` rc to check which prompt wins at home.
-- **`backends`** — `podman`, `nerdctl`, `nomad`, `kube`: split from `e2e`
-  because they need extra runner setup.
-
-`bench` always runs one suite at a time, since it measures; `e2e` and
-`backends` do too unless `_HI_E2E_WIDTH` is set, since they contend on one
-container daemon.
 
 A case stands down through two guards: `_hi_check_requires <bin>` when a
 _command_ is missing, `_hi_check_capable <capability>` when a _facility_ is —
@@ -224,11 +223,9 @@ inline). The roster is `_hi_capable` in `tests/lib/fixtures.sh`:
 | `netem`            | `/proc/modules` or `/sys/module`       | `modprobe sch_netem` has not run on the host; a container can't     |
 | `applet_shims`     | probe: `sh` runs a shim on `PATH`      | a busybox `sh` runs its own applet over a `PATH` entry of that name |
 
-The `starved` case in the ssh e2e suite is the one that asks for `netem`: it
-shapes a container's own link with `tc qdisc … netem`, which needs the
-module loaded on the host kernel, not just present in it. `ci.yml`'s e2e job
-loads it in its setup step, so the capability gate mainly matters on a local
-or dev machine that hasn't `modprobe`'d it.
+The `starved` case in the ssh e2e suite is the one that asks for `netem`, to
+shape a container's own link with `tc qdisc … netem`; `ci.yml`'s e2e job
+loads the module in its setup step.
 
 ### Where a suite lives
 
@@ -411,8 +408,8 @@ harness makes these choices on purpose:
   through it. Cleanup removes that root by its recorded path - never
   whatever a variable points at by then.
 - **Pinned caps.** `_HI_PROBE_TIMEOUT` is 10 in the suites (a user's 2s is
-  for real CLIs; the suites probe shell shims); the pty cases' cap is 60s,
-  `_hi_login_env`'s 180s. A cap bounds a wedge, never a pace.
+  for real CLIs; the suites probe shell shims), beside the pty and
+  login-shell caps. A cap bounds a wedge, never a pace.
 - **Meetings over sleeps.** A case proving concurrency has its shims wait
   for each other (bounded) rather than sleep a fixed time and hope.
 - **The pty rig's verdict is a file.** Each child writes its verdict line to
@@ -450,11 +447,11 @@ handed a capture nothing from a `hi` run that exited 0, and a process
 substitution nothing from a list that was there a call earlier. The output probe above
 says whether the host is dropping output at that moment and from which
 writer. `_hi_run_said` (`tests/lib/report.sh`) runs a program into a file and
-names a run that wrote nothing, which tells a silent run from a capture that
-lost its words, for `plugins_test.sh`'s `hi` and the whole runs of
-`doctor.sh` and `install.sh`, the slowest cases there are: where a
-flake may pass, a run that wrote nothing is made once more and listed under
-_Flaky cases_. A run that said anything is never made twice.
+names a run that wrote nothing, so a silent run is told from a lost capture;
+`plugins_test.sh`'s `hi` and the whole runs of `doctor.sh` and `install.sh`
+go through it. Where a flake may pass, a run that wrote nothing is made once
+more and listed under _Flaky cases_; one that said anything is never made
+twice.
 
 A case that fails only on one BSD runner can be reproduced locally:
 `tests/bsd_vm.sh up` boots FreeBSD's cloud image under qemu with KVM, and
@@ -478,9 +475,7 @@ and for the pre-installed cases the repo itself. Suites reach a file through
 `_hi_dockerfile <stem>`; variants differing only by a package list or base
 image are one file plus a `--build-arg` (`PKGS`, `BASE`).
 `docs/tapes/fixtures.sh` builds its `demo-*` images from the same folder,
-spelling the path out, since a tape render does not source `test_lib.sh`. The
-lint gate checks both directions: no Dockerfile without a caller, no caller
-naming a missing Dockerfile.
+spelling the path out, since a tape render does not source `test_lib.sh`.
 
 ### What is pinned, and what deliberately is not
 
@@ -503,9 +498,8 @@ actions are SHA-pinned separately.
 **The same tags named in shell and YAML are guarded, not watched.** `alpine:`
 and `debian:` also appear as plain tags in `tests/lib/backend.sh`,
 `docs/tapes/fixtures.sh`, and `ci.yml`'s packaging smoke, where the digest
-check cannot see them. `lint_image_tags` fails when a tag named anywhere in the tree
-disagrees with the digest-pinned ones; `lint_image_digests` when two
-Dockerfiles pin one tag to different digests.
+check cannot see them; [lint checks](#the-lint-gate) 29 and 30 hold them to
+the digest-pinned ones.
 
 **Every framework fetch is pinned.** Six to a release and a hash, each
 downloaded to a file and `sha256sum -c`d before use: `frameworks/plgo.sh`'s
@@ -659,9 +653,7 @@ checking that something written down elsewhere still agrees with the tree:
 - **22. The `<check>` column**: every row's `<check>` is a kind
   `scripts/lib.sh`'s `_hi_setting_check` knows, the rows whose check is
   `toggle` are `common/core.sh`'s `$_HI_TOGGLES`, and names follow polarity
-  ([CONTRIBUTING.md](CONTRIBUTING.md#what-1x-will-not-break)): every `toggle`
-  is `_HI_DISABLE_*`, and no `flag` is but the four default-on settings
-  `_HI_DISABLE_LOCAL` leaves alone, excused by name.
+  ([CONTRIBUTING.md](CONTRIBUTING.md#what-a-review-will-bounce-on)).
 - **23. The docker-compatible family**: `common/core.sh`'s `$_HI_CONTAINER_CLIS`
   and `common/targets.sh`'s copy name the same CLIs
   ([HI.51](GLOSSARY.md#hi51-docker-compatible-cli-family)), since neither file
@@ -719,23 +711,19 @@ running the profile chain, for `scripts/install.sh` to source.
 
 ## Relaying
 
-`hi` chains: from a session on B you can `hi C`, and the second hop is a full
-hi session — from a _disposable_ session too, because `hi.sh` is a member of
-`$_HI_PAYLOAD` and arrives with its exec bit (hence the `cat` write-back,
-[HI.09](GLOSSARY.md#hi09-cat-over-mv)). `ssh_relay` is the proof: A → B → C,
-config intact on the final hop, cleanup traps firing on **both** B and C, on a
-clean exit and on the link being killed mid-relay. The one tier that cannot
-relay is the container transport's bash-less fallback, which ships
-`aliases.sh` alone and never loads `paths.sh` — there `hi` is not defined.
+That `hi` chains from a session, and the session that cannot, is
+[HOW-IT-WORKS.md](HOW-IT-WORKS.md). It works from a _disposable_ session too,
+because `hi.sh` is a member of `$_HI_PAYLOAD` and arrives with its exec bit
+(hence the `cat` write-back, [HI.09](GLOSSARY.md#hi09-cat-over-mv)).
+`ssh_relay` is the proof: A → B → C, config intact on the final hop, cleanup
+traps firing on **both** B and C, on a clean exit and on the link being killed
+mid-relay.
 
 ## Local-only
 
-The payload carries no `scripts/`, `tests/`, or `.git`, so on a target
-every local command (`hi --doctor`, `--preview`, `--install`, …) says it needs
-the full checkout rather than running, and `--update` says so in a package
-install too, which ships `scripts/` but no `.git`. Which flag needs what is
-`common/flags`' `<needs>` column; `docs/hi.1` is the long form, drift-checked
-against the flags by `tests/hi/parse_test.sh`.
+Which flag needs the full checkout is `common/flags`' `<needs>` column;
+`docs/hi.1` is the long form, drift-checked against the flags by
+`tests/hi/parse_test.sh`.
 
 ## Why the harness is hand-rolled
 

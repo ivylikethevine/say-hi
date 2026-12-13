@@ -11,7 +11,6 @@ PR you merge, or a dispatch by hand.
 
 - [The one idea](#the-one-idea)
 - [Layout](#layout)
-- [Channels weighed and not shipped](#channels-weighed-and-not-shipped)
 - [Cutting a release](#cutting-a-release)
   - [Signing the tag](#signing-the-tag)
   - [The release environment](#the-release-environment)
@@ -25,6 +24,7 @@ PR you merge, or a dispatch by hand.
 - [Verifying a packaged build locally](#verifying-a-packaged-build-locally)
   - [Reproducibility](#reproducibility)
 - [Regenerating the demo GIFs](#regenerating-the-demo-gifs)
+- [Channels weighed and not shipped](#channels-weighed-and-not-shipped)
 
 ## The one idea
 
@@ -37,11 +37,8 @@ directory's **parent**, because a _new_ process with no tree to derive from (a
 login shell, tmux's `update-environment`, another machine's `hi` probing this
 one) has nothing else to read.
 
-| channel            | tree                   | how `_HI_HOME` gets set                                    |
-| ------------------ | ---------------------- | ---------------------------------------------------------- |
-| AUR, deb, rpm, apk | `/usr/share/say-hi`    | `/etc/profile.d/say-hi.sh`, written by `install_tree`      |
-| Homebrew           | `<keg>/libexec/say-hi` | the `bin/hi` wrapper, plus the rc line `install.sh` writes |
-| nix                | `<out>/share/say-hi`   | the `bin/hi` wrapper, plus the home-manager module's block |
+Where each channel puts the tree, and what exports `_HI_HOME` there, is
+[PACKAGING.md's _Packaged installs_](PACKAGING.md#packaged-installs).
 
 `scripts/install.sh --prefix /usr/share` (with `$DESTDIR`) does all of this; its
 `_HI_PACKAGE_CONTENTS` and `install_tree()` decide what a packaged install
@@ -64,48 +61,7 @@ The formula passes `--date <version>`, having no `SOURCE_DATE_EPOCH`, and the
 flake passes its commit's date; `stamp.sh` refuses to guess one.
 `packaging_test.sh` guards all of it.
 
-## Channels weighed and not shipped
-
-**nixpkgs**: not submitted yet. The flake in this repository is the nix channel
-([Nix flake](#nix-flake)); nixpkgs, where nix users look first, wants upstream
-review and a standing maintainer entry, so it waits on 1.0
-([the roadmap's Release Stages](ROADMAP.md#release-stages)).
-
-**Homebrew core**: not eligible yet. Homebrew's acceptance policy asks a
-project its author submits for 90 forks, 90 watchers, or 225 stars, and core
-takes only a release upstream calls stable. The [tap](#homebrew-tap) is the
-Homebrew channel until both hold.
-
-**FreeBSD ports**: not submitted. A port is a `Makefile` and `distinfo` over
-the release tarball with a `MAINTAINER`, sent as a `[NEW PORT]` diff to the
-FreeBSD Bugzilla. `freebsd-e2e.yml` already proves the userland, and until a
-port lands a FreeBSD user installs from a clone.
-
-**Alpine aports**: not submitted. A new `APKBUILD` goes to `alpine/aports` as
-a merge request on Alpine's GitLab, lands in `testing`, and moves to
-`community` once it has a maintainer. The [package repository](#package-repository)
-already serves a signed apk.
-
-**Fedora Copr and the openSUSE Build Service**: not set up. Each needs an
-account (Copr a Fedora Account System one) and builds from a spec file, which
-this repository does not keep: nfpm makes the rpm. Both would serve what the
-package repository already does, and their gain is being found
-(`dnf copr enable`, software.opensuse.org); the Build Service would add
-openSUSE builds and debs for other distributions.
-
-**Scoop**: not set up. A bucket is a git repository of JSON manifests,
-installed on the Windows side, while hi runs under Git Bash, whose rc a
-manifest would have to wire; a Git Bash client installs from a clone today
-([COMPATIBILITY.md](COMPATIBILITY.md#the-targets-os)).
-
 ## Cutting a release
-
-The tag never moves: the manifests carry checksums of a tarball that cannot
-exist before the tag does, so the workflow does the bump. That tarball is one
-the release builds, not GitHub's `/archive/` one (nothing could be signed over
-it): `packaging/srctar.sh` writes a `git archive --prefix say-hi-<version>/`
-of the tag, and that one file is what `bump.sh` checksums, what `mkpkg.sh`
-lists in `SHA256SUMS`/`ARTIFACTS`, and what the release attaches.
 
 1. Tag a commit on `main`, with nothing to commit first:
    `git tag -s v1.0.0 -m v1.0.0 && git push origin v1.0.0` — `release.yml`
@@ -125,7 +81,7 @@ lists in `SHA256SUMS`/`ARTIFACTS`, and what the release attaches.
    `bump.sh --tarball <that file> 1.0.0` (writes `pkgver`, `b2sums`, the
    formula `url`/`sha256`, and the derivable `.SRCINFO` lines) in its own
    disposable checkout, never committed, then `bump.sh --check`. The ci
-   group (the packaging drift guards, now against the bumped manifests) and
+   group (the packaging drift guards, against the bumped manifests) and
    the lint group run next; then it builds the deb/rpm/apk with
    one `SHA256SUMS` over them and the tarball, and attests their provenance
    and an SBOM. Nothing has published.
@@ -139,11 +95,14 @@ lists in `SHA256SUMS`/`ARTIFACTS`, and what the release attaches.
    dispatches `demos.yml`, which renders the demos and redeploys the site once -
    new package repository and new GIFs together (`pages.yml`'s own `workflow_run`
    trigger cannot fire off a tag push, and a merge's Coverage deploy stands down
-   for a commit a `v*` tag already carries). This workflow never writes to
+   for a commit a `v*` tag already carries).
+
+   This workflow never writes to
    `main`, so the manifests committed in `packaging/aur/` and
    `packaging/homebrew/` stay permanent `v0.0.0` templates — for a channel,
    always use the ones the release attached
    (`gh release download v1.0.0 --pattern …`).
+
 5. `brew` installs, tests, and audits the formula on a hosted mac, and when it
    passes, `tap` opens a PR against the tap ([Homebrew tap](#homebrew-tap)),
    which auto-merges once the tap's CI passes.
@@ -166,6 +125,13 @@ tag: `0.1.0-rc.1` is valid semver (nfpm's `version_schema` accepts it; the deb
 sorts as `0.1.0~rc.1`) but not a legal `pkgver` (`-` is makepkg's
 `pkgver-pkgrel` separator).
 
+The tag never moves: the manifests carry checksums of a tarball that cannot
+exist before the tag does, so the workflow does the bump. That tarball is one
+the release builds, not GitHub's `/archive/` one (nothing could be signed over
+it): `packaging/srctar.sh` writes a `git archive --prefix say-hi-<version>/`
+of the tag, and that one file is what `bump.sh` checksums, what `mkpkg.sh`
+lists in `SHA256SUMS`/`ARTIFACTS`, and what the release attaches.
+
 `bump.sh 1.0.0` works by hand if CI is unavailable: with the tag in your
 checkout it builds the identical tarball itself, `--tarball <file>` takes one
 you have, and it downloads the published asset only when neither is available
@@ -184,10 +150,10 @@ reading `none` contributes nothing; a release with no notes falls back to the
 titles.
 
 `release-note.yml` (the `release note (pr body)` check, re-run on each
-body edit) warns on any non-draft PR into `main`, `dev` → `main` included and
-only Dependabot's exempt, whose section is missing or holds only whitespace
-and comments; it never fails, so a missing note never holds a merge or a
-release. The release reads the bodies as they are at the tag.
+body edit) warns when that section is missing, or holds only whitespace and
+comments, in a non-draft PR into `main`: `dev` → `main` included, Dependabot's
+exempt. It never fails, so a missing note holds no merge or release. The
+release reads the bodies as they are at the tag.
 
 **The body opens with the tag's own badges.** README's tests and bashcov
 badges track the newest green `main`; the release body freezes the same two
@@ -239,8 +205,7 @@ name them.
   **`AUR_SSH_KEY`**, **`HOMEBREW_TAP_TOKEN`** — repository secrets, all in
   one place; the environments hold none, since an environment secret shadows
   a repository one of the same name. Only the steps that sign or push name
-  them, and a rehearsal's `build` signs with the real keys. Each is optional
-  and its step skips loudly without it. The package keys are
+  them. Each is optional and its step skips loudly without it. The package keys are
   [Package repository](#package-repository)'s _What signs what_;
   `HOMEBREW_TAP_TOKEN` is a fine-grained PAT scoped to the tap repo with
   contents and pull-requests write.
@@ -249,15 +214,15 @@ name them.
   attaches every asset to a draft and publishes last for that reason; the body
   stays editable, which `tap` relies on.
 
-**Storing, reaching, and rotating them.** A secret lives only as a GitHub
-repository secret and in the maintainer's offline copy of the key files,
-never in the tree: push protection and `quick lint`'s gitleaks are the
-backstop. Only the maintainer can read or set one
-([GOVERNANCE.md](GOVERNANCE.md#sensitive-access)), and a workflow names it
-only in the step that signs or pushes, under harden-runner's `block`.
+**Storing, reaching, and rotating them.** Outside GitHub a secret lives only
+in the maintainer's offline copy of the key files, never in the tree: push
+protection and `quick lint`'s gitleaks are the backstop. Only the maintainer
+can read or set one ([GOVERNANCE.md](GOVERNANCE.md#sensitive-access)), and
+the steps that name one run under harden-runner's `block`.
 `HOMEBREW_TAP_TOKEN` carries an expiry of 90 days at most and is replaced
 before it lapses. A signing key is replaced when it is lost or may have
-leaked: generate the pair as above, merge its public half to `main` before
+leaked: generate the pair as [Package repository](#package-repository) does
+(minisign's is the next paragraph), merge its public half to `main` before
 the next tag, update the secret, and have that release's notes tell
 subscribers to re-fetch `say-hi.asc` or `say-hi.rsa.pub`.
 
@@ -275,7 +240,11 @@ minisign -R -s minisign.key -p /tmp/check.pub &&
 ```
 
 A different pair means a new key on that line in the same commit, since
-`publish` reads the key out of it.
+`publish` reads the key out of it into every release body's checklist, so the
+key has one copy in the tree. The line stays a single one starting
+`minisign -Vm SHA256SUMS -P '`, the key in single quotes; where the pattern
+stops matching, the job warns and the checklist points at PACKAGING.md
+instead.
 
 ### Hardening the release jobs
 
@@ -485,11 +454,11 @@ restored key made. Run the restore once, to that exit, before deleting
 `say-hi.gpg.key`, the unprotected export; after that the secret and the
 offline copy are the only two.
 
-Then cut a release and, once Pages has deployed, run the three subscriptions
-in [README.md's Installation](../README.md#installation) from a clean box.
 Locally, `packaging/mkpkg.sh && packaging/mkrepo.sh` builds an unsigned
 `dist/repo/` for a look (`--gpg-key`/`--apk-key` sign it), and
-`tests/test_runner.sh repo` is the full proof with throwaway keys.
+`tests/test_runner.sh repo` is the full proof with throwaway keys. Then cut a
+release and, once Pages has deployed, run the three subscriptions in
+[README.md's Installation](../README.md#installation) from a clean box.
 
 ### Nix flake
 
@@ -612,3 +581,37 @@ sides of every GIF are staged: the outside shell starts from its distro's
 stock prompt under a chosen `user@host`, which hi takes over or leaves as the
 tape's settings say, and every target gets a login account and an explicit
 hostname rather than root on a random hex ID.
+
+## Channels weighed and not shipped
+
+**nixpkgs**: not submitted yet. The flake in this repository is the nix channel
+([Nix flake](#nix-flake)); nixpkgs, where nix users look first, wants upstream
+review and a standing maintainer entry, so it waits on 1.0
+([the roadmap's Release Stages](ROADMAP.md#release-stages)).
+
+**Homebrew core**: not eligible yet. Homebrew's acceptance policy asks a
+project its author submits for 90 forks, 90 watchers, or 225 stars, and core
+takes only a release upstream calls stable. The [tap](#homebrew-tap) is the
+Homebrew channel until both hold.
+
+**FreeBSD ports**: not submitted. A port is a `Makefile` and `distinfo` over
+the release tarball with a `MAINTAINER`, sent as a `[NEW PORT]` diff to the
+FreeBSD Bugzilla. `freebsd-e2e.yml` already proves the userland, and until a
+port lands a FreeBSD user installs from a clone.
+
+**Alpine aports**: not submitted. A new `APKBUILD` goes to `alpine/aports` as
+a merge request on Alpine's GitLab, lands in `testing`, and moves to
+`community` once it has a maintainer. The [package repository](#package-repository)
+already serves a signed apk.
+
+**Fedora Copr and the openSUSE Build Service**: not set up. Each needs an
+account (Copr a Fedora Account System one) and builds from a spec file, which
+this repository does not keep: nfpm makes the rpm. Both would serve what the
+package repository already does, and their gain is being found
+(`dnf copr enable`, software.opensuse.org); the Build Service would add
+openSUSE builds and debs for other distributions.
+
+**Scoop**: not set up. A bucket is a git repository of JSON manifests,
+installed on the Windows side, while hi runs under Git Bash, whose rc a
+manifest would have to wire; a Git Bash client installs from a clone today
+([COMPATIBILITY.md](COMPATIBILITY.md#the-targets-os)).

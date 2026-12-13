@@ -13,6 +13,7 @@ test runbook is [docs/TESTING.md](TESTING.md); the named idioms are
   - [Don't reach for `act`](#dont-reach-for-act)
 - [What CI runs](#what-ci-runs)
 - [What a review will bounce on](#what-a-review-will-bounce-on)
+  - [A new backend](#a-new-backend)
 - [What 1.x will not break](#what-1x-will-not-break)
 - [Which docs change with what](#which-docs-change-with-what)
 - [Opening the pull request](#opening-the-pull-request)
@@ -22,12 +23,14 @@ test runbook is [docs/TESTING.md](TESTING.md); the named idioms are
 
 ## Before you start
 
-**Check it isn't already decided.** [docs/COMPATIBILITY.md](COMPATIBILITY.md)
-holds a verdict and a reason for every runtime, shell, and feature answered
-no, [docs/RELEASING.md](RELEASING.md#channels-weighed-and-not-shipped) for
-every packaging channel, and [docs/ALTERNATIVES.md](ALTERNATIVES.md) for the
-tools say-hi is not trying to be. A "no" there is settled, not an oversight —
-though a reason that has stopped being true is worth an issue.
+**Check it isn't already decided.** A verdict and a reason stand for every
+[target](COMPATIBILITY.md#targets-weighed-and-not-shipped) and
+[shell](COMPATIBILITY.md#shells-hi-does-not-style) answered no, every
+[feature](SUPPORT.md#already-turned-down), every
+[packaging channel](RELEASING.md#channels-weighed-and-not-shipped), and
+[the tools say-hi is not trying to be](ALTERNATIVES.md). A "no" there is
+settled, not an oversight — though a reason that has stopped being true is
+worth an issue.
 
 **Develop on Linux.** Working on say-hi itself - packaging and publishing
 above all, and the test suites around them - has only been tested thoroughly
@@ -45,17 +48,15 @@ public issue or pull request.
 
 ```sh
 npm ci --prefix .github   # once, or the lint group skips its Markdown checks
-tests/test_runner.sh --group fast
-tests/test_runner.sh --group lint
+mise install              # once: the lint group's tools on PATH, at CI's pins
+mise run gate             # the fast and lint groups, inherited _HI_* cleared
 ```
 
-`mise install` puts the lint group's tools on `PATH` at CI's pins
-(`mise.toml`, and `.config/mise/conf.d/ci-tools.toml` for `tools.txt`'s, whose
-header names the two it leaves to apt), and
-`mise run gate` runs both groups with any inherited `_HI_*` cleared.
+`mise install` reads `mise.toml`, and `.config/mise/conf.d/ci-tools.toml` for
+`tools.txt`'s, whose header names the two it leaves to apt. Without mise, the
+gate is `tests/test_runner.sh --group fast`, then `--group lint`.
 
-CI runs both on every pull request and every push to `main`; both should be green before you open the pull
-request. If your change touches an ssh or container path, run the `e2e` or
+Both should be green before you open the pull request. If your change touches an ssh or container path, run the `e2e` or
 `backends` group too and say in the pull request whether it ran or stood down.
 What each group contains, and how a skip is reported, is
 [docs/TESTING.md](TESTING.md#running-the-tests)'s job.
@@ -73,6 +74,14 @@ workflows.
 
 Every check on your pull request, and whether a red one fails the run or only
 reports. All but the last five rows are `ci.yml`'s.
+
+"Gate" means the job fails loudly rather than reporting and continuing — not,
+on its own, that it blocks the merge button. `main`'s ruleset requires seven
+checks, on a branch up to date with `main`: `fast suites (ubuntu-26.04)`,
+`fast suites (macos-latest)`, `lint suites (ubuntu-26.04)`,
+`package build (deb, rpm, apk, nix)`, `quick lint`, `dependency review`, and
+`release note (pr body)` (which only warns, so it never holds a merge), plus
+CodeQL reporting no high-or-higher alert. The e2e aggregates are not on it.
 
 | Job                                                                                                           | Runs on your PR                                                                            | Gate or advisory?                                                |
 | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
@@ -100,23 +109,14 @@ fires a full run. "Skipped on a workflow- or docs-only diff" is `ci.yml`'s
 those results. The "Always" jobs are the ones such a diff can: a new action
 arrives through a workflow, and a docs change is what `lint suites`
 (markdownlint, prettier, lychee's offline link and `#fragment` check, and the
-bench group's README badge) reads. `dependency review`, `release note`, and
-the coverage sweep run only on pull requests into `main`, the `dev` → `main`
-sync; a pull request into `dev` gets CI, CodeQL, and Scorecard.
+bench group's README badge) reads. A pull request into `dev` gets CI, CodeQL,
+and Scorecard.
 
 None of it runs twice on the same code: a push to `main` whose tree a same-repo
 PR's green run already tested finds that run's `ci-tree-<tree>` marker and skips
 every job, and `detect changes` puts the run's badge artifacts and platform
 checks on the merged commit. `coverage.yml` reuses the PR's figures the same
 way.
-
-"Gate" means the job fails loudly rather than reporting and continuing — not,
-on its own, that it blocks the merge button. `main`'s ruleset requires seven
-checks, on a branch up to date with `main`: `fast suites (ubuntu-26.04)`,
-`fast suites (macos-latest)`, `lint suites (ubuntu-26.04)`,
-`package build (deb, rpm, apk, nix)`, `quick lint`, `dependency review`, and
-`release note (pr body)` (which only warns, so it never holds a merge), plus
-CodeQL reporting no high-or-higher alert. The e2e aggregates are not on it.
 
 `e2e (Windows)`, `e2e (FreeBSD)`, `e2e (OpenBSD)`, and
 `fast suites (Windows client)` run on a pull request only when its head branch
@@ -149,11 +149,9 @@ dispatch, never on your pull request. What each one catches:
 - `release.yml` — a pushed signed `v*` tag, or a dispatch as a rehearsal:
   builds, signs and publishes the release. Its `gate` job refuses a tag that is
   unsigned, off `main`, or on a commit CI did not pass
-  ([RELEASING.md](RELEASING.md)).
+  ([RELEASING.md](RELEASING.md#cutting-a-release)).
 - `publish-external.yml` — dispatch only, against a published tag: the AUR
   push, which says so and stops until an account and key exist.
-- `rerun-timeouts.yml` — when a listed workflow's run ends red: reruns its
-  failed jobs once a job hit its time limit, twice at most.
 
 ## What a review will bounce on
 
@@ -191,19 +189,48 @@ These are constraints the tree enforces, not requests:
   (`GLOSSARY: HI.66`).
 - **A new suite has a home and a registration** —
   [TESTING.md's _Where a suite lives_](TESTING.md#where-a-suite-lives).
-- **A red `shfmt` is fixed on the paths it names**, not with `shfmt -w .`,
-  which would also reformat `common/zsh.zsh` — zsh, not bash, and shipped.
+- **A red `shfmt` or prettier is fixed on the paths it names**
+  ([TESTING.md's _The lint gate_](TESTING.md#the-lint-gate) has both
+  commands).
+- **A new toggle lands in four places together**: its `scripts/settings` row
+  (check `toggle`), `_HI_TOGGLES`, `config.fish`'s mirror, and
+  `_HI_DISABLE_LOCAL`'s block in `common/paths.sh`, or "all of the above"
+  quietly stops meaning all of them. An opt-in (`_HI_TOOL_ALIASES`'s shape)
+  stays out of `_HI_TOGGLES`
+  ([HI.07](GLOSSARY.md#hi07-toggle-defaulting)), and `_HI_DISABLE_LOCAL`'s
+  block exports it as `0`. `drift` fails a `toggle` not named
+  `_HI_DISABLE_*`, and a `_HI_DISABLE_*` flag unless it is one of the four
+  default-on settings `_HI_DISABLE_LOCAL` has to leave alone
+  (`_HI_DISABLE_KEEP`'s kind), which it excuses by name.
 - **Every workflow job starts with `step-security/harden-runner`**
-  (`egress-policy: block` with an allowlist taken from a real run's audit log on
-  every Ubuntu x64 job and on CI's macOS and Windows jobs; `audit` on arm64
-  Linux and `release.yml`'s `brew` until a job has its own allowlist, and on
-  `link-check.yml`, whose job is reaching any URL, on `release-note.yml`, which
-  holds no write token and which `block` leaves hanging on a runner in the DNS
-  experiment, and on the Windows WSL job, where `block` hangs the distribution's own connections; Windows arm64 has no agent), after only a `dns-experiment` step where
-  there is one (`lint_workflows.sh` rule 6), and sets `timeout-minutes`. Beside it: third-party actions pinned to a full SHA with a
+  (`lint_workflows.sh` rule 6) and sets `timeout-minutes`. Its
+  `egress-policy` is `block`, with an allowlist taken from a real run's audit
+  log, on every Ubuntu x64 job and on CI's macOS and Windows jobs. It is
+  `audit` on arm64 Linux and `release.yml`'s `brew` until each has its own
+  allowlist; on `link-check.yml`, whose job is reaching any URL; and on the
+  Windows WSL job, where `block` hangs the distribution's own connections.
+  Windows arm64 has no agent. Beside it:
+  third-party actions pinned to a full SHA with a
   `# vX.Y.Z` comment, every checkout with `persist-credentials: false`,
   least-privilege `permissions:`, and untrusted input passed through `env:`
   rather than an inline expression in a `run:`. The `packaging_ci` suite and `quick lint` enforce them.
+
+### A new backend
+
+Whether one earns a yes is
+[COMPATIBILITY.md's _What a "yes" costs_](COMPATIBILITY.md#what-a-yes-costs).
+A new docker-compatible CLI is one word in `_HI_CONTAINER_CLIS` (GLOSSARY:
+HI.51). Any other backend touches seven places:
+
+- a row in `_HI_BACKENDS` (`hi.sh`), walked by the dispatch and
+  `scripts/doctor.sh`;
+- a predicate beside `_hi_is_nomad_alloc`, one `_hi_probe_is` line;
+- an arm in `_hi_transport_cmds` (`probe`, `cp`, `attach`);
+- a lister, a `run_lister` case, and the usage line in `common/targets.sh`;
+- a probe in `common/header.sh`'s `_hi_probe_launch`
+  (`tests/hi/parse_test.sh` checks it against the roster);
+- an e2e suite in `tests/targets/`, registered in `_HI_TESTS`;
+- a fixture that stands the target up, so far always a container image.
 
 ## What 1.x will not break
 
@@ -234,34 +261,18 @@ interfaces a 1.x release keeps, and a change to any of them is a 2.0.
 - **Exit status** — 0 for "did what it says", 1 for "hi refused before
   connecting" or "a finding", and a connect's own status passed through (a
   target hi cannot boot gets its own plain session, not an exit status).
-- **Every row of [SETTINGS.md](SETTINGS.md)'s _Every setting_ table** — name
-  and default (the type is what the row's prose says: `0`/`1`, a number, a
-  word list, a name from a fixed set). A toggle that has to go is a 2.0. A
-  new `_HI_DISABLE_*` toggle is a minor, and lands in its `scripts/settings`
-  row (check `toggle`), `_HI_TOGGLES`, `config.fish`'s mirror, and
-  `_HI_DISABLE_LOCAL`'s block in `common/paths.sh` together, or "all of the
-  above" quietly stops meaning all of them. An
-  opt-in (`_HI_TOOL_ALIASES`'s shape) stays out of `_HI_TOGGLES`: it takes
-  its `0` from `common/aliases.sh`'s backstop line, every reader compares it
-  against `1`, and `_HI_DISABLE_LOCAL`'s block exports it as `0`. The split
-  is by polarity, and every later setting keeps to it: a `1` that turns off
-  something on by default is a `_HI_DISABLE_*` row, a `1` that turns on
-  something off by default has a positive name (`_HI_KEEP`, `_HI_PLAIN`), and
-  `drift` fails a `toggle` named any other way and a `_HI_DISABLE_*` flag
-  unless it is one of the four default-on settings `_HI_DISABLE_LOCAL` has to
-  leave alone (`_HI_DISABLE_KEEP`'s kind), which it excuses by name.
-- **The overlay** — `$_HI_OVERLAY_FILES` (`settings.sh` and its
-  `# say-hi settings <n>` shape line, `colors`, `packages`,
-  `extensions/` and its hook names, `header/` and its `_hi_cell_<word>`
-  functions, `bin/`, `plugins` and its keys, `vim/vimrc`,
-  `nvim/init.lua`/`init.vim`, `helix/config.toml`/`languages.toml`, `kak/kakrc`/`colors/`,
-  `nano/nanorc`, `emacs/init.el`, `tmux/tmux.conf`, `screenrc`, `micro/`'s
-  `settings.json`/`bindings.json`/`init.lua`, `zellij/`'s
-  `config.kdl`/`layouts/`/`themes/`, `aliases.sh`, `bashrc`, `zshrc`,
-  `config.fish`, `oh-my-posh.json`/`.yaml`/`.toml`, `starship.toml`, `p10k.zsh`,
-  `oh-my-zsh.zsh-theme`, `oh-my-bash.theme.sh`, `bash-it.theme.bash`,
-  `tide.vars`, `eza/theme.yml`, `bat/config`, `ripgreprc`, `fzfrc`,
-  `lazygit/config.yml`, `git/config`, `inputrc`, and `ssh_tags`), `settings.<tag>.sh` beside
+- **Every row of [SETTINGS.md](SETTINGS.md#every-setting)'s _Every setting_
+  table** — name and default (the type is what the row's prose says: `0`/`1`,
+  a number, a word list, a name from a fixed set). A toggle that has to go is
+  a 2.0; a new `_HI_DISABLE_*` toggle is a minor. Names keep their polarity:
+  a `1` that turns off something on by default is a `_HI_DISABLE_*` row, and
+  a `1` that turns on something off by default has a positive name
+  (`_HI_KEEP`, `_HI_PLAIN`).
+- **The overlay** — every member
+  [FILES.md's _Your files_](FILES.md#your-files) lists (`$_HI_OVERLAY_FILES`
+  and the files a `plugins` row names), with `settings.sh`'s
+  `# say-hi settings <n>` shape line, `extensions/`'s hook names, `header/`'s
+  `_hi_cell_<word>` functions and `plugins`' keys; `settings.<tag>.sh` beside
   them, their formats, the XDG path, and the `_HI_CONFIG_DIR` override; and
   the order a member resolves in - the overlay's copy, the site tier
   (`$_HI_SITE_DIR`, for `settings.sh`, `colors`, `packages`, and `plugins`),
@@ -270,9 +281,8 @@ interfaces a 1.x release keeps, and a change to any of them is a 2.0.
   called what its tool calls the file, under a directory of the tool's name
   where the tool keeps one in `~/.config`; where the tool has no fixed name the
   member carries the tool's name and extension.
-- **The installed layout** — `$_HI_ROOT` is the tree wherever it is, a
-  clone under any name or a package's `/usr/share/say-hi`, and `$_HI_HOME`
-  the directory above it; a session's is `$_HI_HOME/say-hi`;
+- **The installed layout** — `$_HI_ROOT` and `$_HI_HOME` as
+  [HI.33](GLOSSARY.md#hi33-derived-tree-location) defines them;
   `/etc/profile.d/say-hi.sh` for packages, the rc lines `install.sh` writes
   (`_HI_HOME` for a tree called `say-hi`, `_HI_ROOT` for any other, both read
   for good) and the `--print-rc` block, and
@@ -298,7 +308,7 @@ under `tests/` or `scripts/` a package does not ship.
 | a file the overlay carries, or a variable hi sets      | `docs/FILES.md`                                                          |
 | what hi leaves on a target                             | `docs/SECURITY.md`                                                       |
 | a target hi does or doesn't answer to                  | `docs/COMPATIBILITY.md`                                                  |
-| a tool hi wires in, or its hook                        | `docs/INTEGRATIONS.md`                                                   |
+| a tool hi wires in, its hook, or a kept session        | `docs/INTEGRATIONS.md`                                                   |
 | a color: the hash, a pin, the scheme, the package ramp | `docs/COLORS.md`                                                         |
 | the transport, the payload, or the session's lifecycle | `docs/HOW-IT-WORKS.md`                                                   |
 | a new idiom worth a name                               | `docs/GLOSSARY.md`, plus the `GLOSSARY:` tag (enforced)                  |
@@ -307,15 +317,14 @@ under `tests/` or `scripts/` a package does not ship.
 | the harness or the lint gate                           | `docs/TESTING.md`                                                        |
 | a new document under `docs/`                           | `docs/README.md`'s index                                                 |
 
-"Enforced" is the lint suite, alongside a `docs/tldr.md` example whose flag is
-not a `common/flags` row, or a ninth example; the rest are on your honour and
-on review.
+The lint group fails the two rows marked "enforced", and a `docs/tldr.md`
+with an example whose flag is no `common/flags` row or with a ninth one; the
+rest are on your honour and on review.
 
-Markdown is formatted with prettier (`.prettierrc.yaml`; Zed does it on save,
-`.github/node_modules/.bin/prettier --write --plugin ./.github/prettier-plugin-docs.mjs <files>`
-by hand, which also writes each doc's `## Contents` list from its headings, so a
-new heading needs no list edit) and linted with markdownlint
-(`.markdownlint.yaml`); the two agree by construction. A link from a page the
+Markdown is formatted with prettier, which also writes each doc's
+`## Contents` list from its headings, and linted with markdownlint
+([the commands](TESTING.md#the-lint-gate)); the two agree by construction. A
+link from a page the
 site builds into a path the site leaves out (a dot-path such as `.github/`, or
 anything `_config.yml` excludes) is an absolute github.com URL, or it 404s on
 Pages; the lint group checks that too.
@@ -324,15 +333,8 @@ Pages; the lint group checks that too.
 [Release Stages](ROADMAP.md#release-stages) are to-do lists, not a
 changelog: finishing an entry means **moving** it, as one sentence, into the
 `From the roadmap:` list at the top of [CHANGELOG.md](CHANGELOG.md), and the
-next release's body takes it in. A change with a
-sentence of its own and no pull request note writes it there too, as a
-bullet above that list. What a _user_ reads
-is the pull request's `## Release note` section (the template has it), which
-[`release.yml` collects into the release body](RELEASING.md#cutting-a-release)
-through `.github/scripts/changelog.sh`: write the sentence you
-would want on the release page, or `none` when nothing a user sees changes.
-`release note (pr body)` warns on a body with no such section, or an empty
-one.
+next release's body takes it in. A change with a sentence of its own and no
+pull request note writes it there too, as a bullet above that list.
 
 ## Opening the pull request
 
@@ -340,6 +342,11 @@ one.
   takes pull requests from `dev`, and releases are built off it.
 - **Simple, concise commits** — enough to see what is going on; the pull
   request body is where the detail lives.
+- **Write the `## Release note`** the template has, which is what a _user_
+  reads: the sentence you would want on the release page, or `none` when
+  nothing a user sees changes
+  ([RELEASING.md](RELEASING.md#cutting-a-release) has how the release
+  collects it).
 - **New code meets the 90% coverage target**; the coverage comment flags a
   miss without blocking ([TESTING.md](TESTING.md#coverage-and-profiling)).
 - **Every call to `sh` is tested with dash as `/bin/sh`**: CI's Ubuntu

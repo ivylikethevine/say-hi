@@ -7,24 +7,39 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 
 ## Where it stands
 
-As of 2026-12-10, branch `dev`.
+As of 2026-12-13, branch `dev`.
 
 - v0.8.9 is out (2026-11-29), from a commit CI passed.
-- 8, the packages' GPG key at rest, has its RELEASING.md half written and
-  waits on a restore only the maintainer's own keys can make. Every other
-  entry waits on something outside this checkout: the shared CI files' batch
-  (1), the 1.0.0 tag (2), or an upstream account or review (4 to 6).
-- CI passed on `main` on 2026-12-09, its container suites on the repinned test
-  images, and the coverage sweep the same day on the moved actions and bashcov
-  4.0.3.
-- The fast, ci, lint and bench groups passed here on 2026-12-10 over the
-  uncommitted tree (16CPU/60GB): 64 suites and 2612 cases, 385 lint checks,
-  and the bench group's 10, the cases for the five dev tools, `common/nano.sh`
-  and zsh's login files among them.
-- The pull request's run of that day, one commit earlier, failed two checks,
-  both since fixed here and not yet run there: the macOS fast suites, on a
-  `grep` in nano's wiring line that `common/nano.sh` replaced, and a coverage
-  shard, on `_hi_wait_quiet` judging silence before it re-read the size.
+- The packages' GPG key is at rest as [RELEASING.md](RELEASING.md) has it,
+  from the maintainer's own run on 2026-12-13, which no session can read: a
+  restore from the offline copy verified against `packaging/gpg/say-hi.asc`,
+  and the everyday keyring lists no secret key.
+- 13 is open and nothing blocks it. 2 and 4 to 6 wait on something outside
+  this checkout: the 1.0.0 tag (2), or an upstream account or review (4 to
+  6).
+- `rerun-timeouts.yml` is deleted on `dev`, uncommitted, with the exception
+  `packaging_ci_workflows` made for it; no suite has run over that. Until the
+  shared CI files' next sync lands, `codeql.yml` and `tool-versions.yml` keep
+  their `dns-experiment` step and `release-note.yml` its `audit`, which
+  [CONTRIBUTING.md](CONTRIBUTING.md#what-a-review-will-bounce-on) already
+  leaves out; `test_every_job_starts_with_harden_runner` drops its pass for
+  that step once it has.
+- The review of `docs/` of 2026-12-10 (22 docs; `docs/tapes/` and
+  `docs/plans/` left out) is closed: every finding is applied, or declined
+  under Decisions. The fast, ci, lint and bench groups passed over the first
+  twenty-one on 2026-12-13 (16CPU/60GB): 64 suites and 2612 cases, 385 lint
+  checks, and the bench group's 10. Over the last twenty-three, which move
+  two rows of `scripts/settings`, prettier, markdownlint, typos, mandoc and
+  the offline link check passed that day, and no suite has run.
+- CI passed on `main` on 2026-12-10, on the merge that brought
+  `common/nano.sh`, and on its pull request before it: the container suites on
+  the repinned test images, the coverage sweep on the moved actions and
+  bashcov 4.0.3, and the two checks that pull request's earlier run of the day
+  had failed, the macOS fast suites and a coverage shard.
+- The fast, ci, lint and bench groups passed here the same day, before that
+  merge (16CPU/60GB): 64 suites and 2612 cases, 385 lint checks, and the bench
+  group's 10, the cases for the five dev tools, `common/nano.sh` and zsh's
+  login files among them.
 - RELEASING.md's two GPG blocks ran here the same day with a probe identity,
   under an everyday agent set to `no-allow-loopback-pinentry`: the restore
   verified against the exported public half, no keyring was left in `/tmp`,
@@ -43,45 +58,33 @@ As of 2026-12-10, branch `dev`.
   macOS runner did show `/usr/bin/nano` as a link beside `/usr/bin/pico`.
 - Open work that is no entry here: the 22 unticked items of
   [the simplify pass](plans/simplify-pass.md), which is paused.
-- Open question: when the 1.0.0 tag is cut, and whether 2 lands before it.
+- Open questions: when the 1.0.0 tag is cut, and whether 2 lands before it.
 
 ## Order of work
 
-- 8, at the maintainer's next sitting with the key.
-- 1, once the shared CI files' batch drops `rerun-timeouts.yml`.
+- 13, which nothing blocks.
 - 2, with the 1.0.0 tag.
 - 4, 5 and 6 after it, each when its upstream allows.
 
 ## Now
 
-### 8. The packages' GPG key at rest (S)
+### 13. fish's `sudo` wrapper keeps the whole environment (S)
 
-[RELEASING.md](RELEASING.md)'s _The GPG key at rest_ says where the one copy
-outside `GPG_SIGNING_KEY` is, how it is protected, and how it is restored to
-rotate or export again. A key made by the commands before it still sits in
-the everyday keyring, with no offline copy.
+Under `_HI_SUDO_ALIAS=1`, `common/config.fish`'s `sudo` runs a fish function
+through `command sudo -E fish -c …`, so the command under it runs as root with
+every variable of the session, where bash's and zsh's alias keeps sudo's
+reset. A function that wraps `docker` then reaches the daemon `$DOCKER_HOST`
+names, a rootless one included, in place of the system's.
 
-- **Do:** export that key, make its offline copy as _Setting it up, once_
-  does, run the restore to `gpgv`'s exit 0, then delete the unprotected export
-  and the key in the everyday keyring.
-- **Ticks when:** a restore from the offline copy has verified against
-  `packaging/gpg/say-hi.asc`, and no keyring a maintainer works in lists the
-  secret key.
+- **Do:** pass only the wrapper's two variables
+  (`--preserve-env=hi_sudo_fn,function_src` in place of `-E`), once the
+  oldest sudo a target may have is checked to take the list form; add a case
+  where a function wraps a command and a variable is exported, and the
+  command sees the function and not the variable.
+- **Ticks when:** the wrapper passes only those two variables and a case
+  holds it.
 
 ## On hold
-
-### 1. Fewer workflows (S)
-
-`rerun-timeouts.yml` retries hung jobs, where the rule is to fix a slow job in
-code. It is a shared CI file, so it is cut in that batch, once the stuck runners
-it retries are fixed upstream and the workaround for them is gone. The six
-scanners stay as they are: dependency review blocks a new dependency with a high
-advisory at the PR, and the image scan, the link check and the tool-versions
-report each opened issues that were acted on.
-
-- **Do:** delete the workflow in that batch, with its line in CONTRIBUTING.md's
-  _What CI runs_.
-- **Ticks when:** `rerun-timeouts.yml` is gone from this repository.
 
 ### 2. The pre-1.0 conversions go at the tag (S)
 
@@ -132,6 +135,8 @@ The flake in this repository is the nix channel until then
 
 ## Later
 
+Nothing.
+
 ## Decisions
 
 What was weighed and not shipped lives with its subject:
@@ -139,10 +144,23 @@ What was weighed and not shipped lives with its subject:
 [RELEASING.md](RELEASING.md#channels-weighed-and-not-shipped) for channels.
 Decided against, with no subject doc of their own:
 
+- **Fewer scanners.** The six stay as they are: dependency review blocks a
+  new dependency with a high advisory at the PR, and the image scan, the link
+  check and the tool-versions report each opened issues that were acted on.
 - **A CI suite for finch.** `setup-backends` does not install finch, so its
   suite would be a row that always reads SKIPPED. Its apt package comes from
   AWS's own repository; the distributions' package named finch is another
   program.
+- **A direct link from USAGE.md's `--keep` to its behavior.** The line is
+  written from `docs/tapes/usage`, whose row takes one anchor in the tour, a
+  click from [INTEGRATIONS.md](INTEGRATIONS.md#terminal-multiplexers); a
+  second row form in the docs plugin costs more than that click.
+- **The README's requirements cut to a link.** A front page says what hi
+  needs; [COMPATIBILITY.md](COMPATIBILITY.md#what-hi-needs) keeps the long
+  form.
+- **One home for the overlay's lookup order.** Its one copy outside
+  [SETTINGS.md](SETTINGS.md#the-overlay) is the 1.x contract's in
+  CONTRIBUTING.md, which states what it freezes.
 - **The shipped tree under `src/`.** `$_HI_ROOT` is the checkout root,
   `/usr/share/say-hi` and the unpacked payload root at once, which a move would
   end.

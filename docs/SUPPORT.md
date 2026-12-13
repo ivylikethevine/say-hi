@@ -4,9 +4,8 @@ Where to ask about say-hi, what to bring, and what to expect back. Whether hi
 answers to a given OS, shell, or backend at all is
 [COMPATIBILITY.md](COMPATIBILITY.md)'s job; read it first, since a "no" there
 comes with its reason. A symptom with a known fix is in
-[TROUBLESHOOTING.md](TROUBLESHOOTING.md), and _Already turned down_ below is
-the same service for changes: what was proposed and declined, with the reasoning, so a request
-already settled comes back only with something new behind it.
+[TROUBLESHOOTING.md](TROUBLESHOOTING.md), and a change already proposed and
+declined is under [Already turned down](#already-turned-down).
 
 ## Contents
 
@@ -50,12 +49,10 @@ acknowledgement and fix targets in
 
 ## Already turned down
 
-The pre-1.0 pass over the settings surface, the config overlay, and the
-prompt-program support proposed each of these and declined it. They are kept
-here rather than in a closed issue so the reason is findable before the
-request is written again; what that pass left _open_ is
-[the roadmap](ROADMAP.md). A turned-down entry is not
-permanent - it is the argument to beat.
+Each of these was proposed and declined, and its reason is kept here so it is
+findable before the request is written again; what is still open is
+[the roadmap](ROADMAP.md). A turned-down entry is not permanent: it is the
+argument to beat.
 
 - **Renaming a user's overlay files for them in `hi --update`.** hi writes
   into `~/.config/say-hi/` only what the user asked it to write, by name, on
@@ -77,17 +74,15 @@ permanent - it is the argument to beat.
   the list.** The bytes would ride every connect for a program nothing
   starts; `hi --doctor` already names the file and the reason, so it is not
   silent.
-- **Resolving each overlay member once per connect.** `_hi_overlay_files`,
-  `_hi_overlay_tar`, `_hi_overlay_cached`, and `_hi_include_lint` each call
-  `_hi_overlay_src`, but nothing in that path forks: the rc reads for a
+- **Resolving each overlay member once per connect.** Four callers each
+  resolve a member's source, but nothing in that path forks: the rc reads for a
   framework's theme are builtin loops over a hundred lines. Passing
   member-and-source pairs through every caller and test buys nothing
   measurable.
 - **One oh-my-posh member instead of three.** oh-my-posh parses its config
   by extension, and `common/paths.sh`'s dialect cannot rename a file, so the
-  format has to be in the member name. The three names are one row of
-  `common/core.sh`'s `_HI_PROMPT_TABLE`, which is the only place the trio is
-  now spelled.
+  format has to be in the member name. The three names are one row of a table
+  in `common/core.sh`, the only place the trio is spelled.
 - **Auto-carrying `~/.bashrc` the way the editor rcs are carried.** A shell
   rc is where people `export` tokens; shipping it by default would ship
   those. The symlink stays opt-in
@@ -96,15 +91,13 @@ permanent - it is the argument to beat.
   would then disable it and ship the rest of `fish_variables`.
 - **Stripping comments from `.toml` and `.yml`.** The stripper also drops
   indentation, which breaks YAML.
-- **prezto's prompt as a `_HI_PROMPT_TABLE` row.** Unlike oh-my-zsh's or
+- **prezto's prompt as a carried theme.** Unlike oh-my-zsh's or
   bash-it's self-contained theme file, a prezto theme is an autoloaded
-  function depending on prezto's own modules (`pmodload`) being loaded
-  first - carrying just the theme file would produce a theme with half its
-  dependencies missing, a materially different carry-and-source story than
-  every existing `fw` row.
-- **Running a plugin manager's own bootstrap.** zinit, zplug, antigen,
-  fisher, and the rest are already neutered by the include lint's verb-line
-  rewrite (`scripts/pack.sh`'s dialect awk). A plugin manager's job is
-  fetching and running code at shell start, which is exactly what the lint
-  exists to stop a carried rc from doing silently - the neuter-not-run answer
-  already in place is the intended one.
+  function that needs prezto's own modules (`pmodload`) loaded first, so the
+  theme file alone would arrive with half its dependencies missing.
+- **Running a plugin manager's own bootstrap.** A plugin manager's job is
+  fetching and running code at shell start, which is what the include lint
+  exists to stop a carried rc from doing silently; it disables zinit, zplug,
+  antigen, fisher, and the rest on the way out.
+- **A bash 4 floor for the client.** The 3.2 code is tested on both ends, and
+  a split floor means two dialects in one tree.

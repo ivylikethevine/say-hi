@@ -1,7 +1,7 @@
 # Settings
 
-`hi --configure` starts you from a preset and opens `settings.sh` in your
-editor, every setting a line of it. That file, and every other file of yours
+Your settings are `settings.sh`, which [`hi --configure`](#configuring)
+writes. That file, and every other file of yours
 hi reads, lives in the overlay, `${XDG_CONFIG_HOME:-$HOME/.config}/say-hi/`
 (`$_HI_CONFIG_DIR`), outside the checkout. The overlay rides to every host
 you say `hi` to; the tree's `config/` holds the shipped defaults.
@@ -16,15 +16,15 @@ you say `hi` to; the tree's `config/` holds the shipped defaults.
   - [Not settings](#not-settings)
 - [Settings by host tag](#settings-by-host-tag)
 - [Header details](#header-details)
-  - [Others](#others)
-  - [Shells you drop into inside a session](#shells-you-drop-into-inside-a-session)
-  - [Extensions](#extensions)
-  - [Scripts of your own](#scripts-of-your-own)
-  - [Switching a plugin off](#switching-a-plugin-off)
-  - [Shell hooks](#shell-hooks)
-  - [Variables that ride](#variables-that-ride)
-  - [A tool hi does not know](#a-tool-hi-does-not-know)
-  - [The TOML hi reads](#the-toml-hi-reads)
+- [Others](#others)
+- [Shells you drop into inside a session](#shells-you-drop-into-inside-a-session)
+- [Extensions](#extensions)
+- [Scripts of your own](#scripts-of-your-own)
+- [Switching a plugin off](#switching-a-plugin-off)
+- [Shell hooks](#shell-hooks)
+- [Variables that ride](#variables-that-ride)
+- [A tool hi does not know](#a-tool-hi-does-not-know)
+- [The TOML hi reads](#the-toml-hi-reads)
 - [The editor rcs come from where you keep them](#the-editor-rcs-come-from-where-you-keep-them)
 - [Keeping the overlay in a dotfile manager](#keeping-the-overlay-in-a-dotfile-manager)
 
@@ -145,9 +145,9 @@ is written from `scripts/settings`.
 | `_HI_DISABLE_RIGHT_EDGE`    | `0`                                                                   | you              | `1` drops the closing \| from every header row                                                                                                                                                                                       |
 | `_HI_PLUGINS_ON`            | unset                                                                 | you              | plugins that are off by default (`env`, `git`, and the hooks: `zoxide`, `atuin`, `direnv`, `mise`) to turn on; `hi --enable-plugin` writes it ([Switching a plugin off](#switching-a-plugin-off))                                    |
 | `_HI_PLUGINS_OFF`           | unset                                                                 | a preset, or you | plugins or files that stay home; `hi --disable-plugin` writes it ([Switching a plugin off](#switching-a-plugin-off))                                                                                                                 |
-| `_HI_KEEP`                  | `0`                                                                   | you              | `1` makes every connect a `--keep` one; `--no-keep` skips it once ([Integrations](INTEGRATIONS.md#terminal-multiplexers))                                                                                                            |
 | `_HI_UPDATE_UNSIGNED`       | `0`                                                                   | you              | `1` lets `hi --update` take a tag it cannot verify (unsigned, an unknown key, or no gpg), saying which; a bad signature refuses either way ([Security](SECURITY.md#what-hi-does---and-deliberately-doesnt))                          |
 | `_HI_PLAIN`                 | `0`                                                                   | a preset, or you | `1` makes every connect a `--plain` one, sending nothing; `--no-plain` skips it once. Most useful in a tag's file ([Settings by host tag](#settings-by-host-tag))                                                                    |
+| `_HI_KEEP`                  | `0`                                                                   | you              | `1` makes every connect a `--keep` one; `--no-keep` skips it once ([Integrations](INTEGRATIONS.md#terminal-multiplexers))                                                                                                            |
 | `_HI_KEEP_TIMEOUT`          | `24h`                                                                 | you              | how long a kept session waits with nobody attached before it closes; `0` is never. Read on the target                                                                                                                                |
 | `_HI_HOLD_TIMEOUT`          | `15m`                                                                 | you              | how long a dropped session's files wait for a reconnect on a target with no multiplexer; `0` holds nothing. Read on the target                                                                                                       |
 | `_HI_KEEP_RETRY`            | `5m`                                                                  | you              | how long hi retries a kept session after the link drops; `0` is never                                                                                                                                                                |
@@ -155,7 +155,7 @@ is written from `scripts/settings`.
 | `_HI_SHELL_PREFERENCE`      | `login`                                                               | you              | the shells a session tries, in order: `login` (your login shell on the target), `bash`, `zsh`, or `fish`; the first the target has wins, then fish, zsh, and bash. Read on the target                                                |
 | `_HI_BACKENDS_OFF`          | unset                                                                 | you              | backends hi never asks (`docker`, `podman`, `nerdctl`, `finch`, `nomad`, `kube`), or `all` for ssh alone; `--use` still reaches one ([Compatibility](COMPATIBILITY.md#what-ships))                                                   |
 | `_HI_DISABLE_CONTROLMASTER` | `0`                                                                   | you              | `1` stops hi passing ssh its `ControlMaster` options, so your ssh config decides; a connect then authenticates twice ([Security](SECURITY.md#trust-boundaries))                                                                      |
-| `_HI_TRUECOLOR`             | by terminal                                                           | you              | `1` or `0` forces or refuses 24-bit color; unset, the terminal decides ([Colors](COLORS.md))                                                                                                                                         |
+| `_HI_TRUECOLOR`             | by terminal                                                           | you              | `1` or `0` forces or refuses 24-bit color; unset, the terminal decides ([Colors](COLORS.md#the-24-bit-scheme))                                                                                                                       |
 | `_HI_EDITOR`                | unset                                                                 | you              | the editor a session sets as `$EDITOR`, `$VISUAL`, and `$SUDO_EDITOR`, where the target has it; unset, your own `$EDITOR`, else the first of `nvim vim micro hx helix kak nano emacs` the target has                                 |
 | `_HI_POWERLINE_GO_OPTS`     | unset                                                                 | you              | extra flags for [powerline-go](https://github.com/justjanne/powerline-go) (`-modules venv,cwd,git -mode flat`)                                                                                                                       |
 | `NO_COLOR`                  | unset                                                                 | you              | [the convention](https://no-color.org): any non-empty value turns off color, on targets too                                                                                                                                          |
@@ -208,7 +208,7 @@ export _HI_PLUGINS_OFF='tmux'
 
 A host's tags come from its `# Tags:` or `Tag` line in `~/.ssh/config`
 (`hi --add-tag` writes one) or the name of its file in `~/.ssh/config.d`
-([Colors](COLORS.md)). A container, allocation, or pod carries its
+([Colors](COLORS.md#tags)). A container, allocation, or pod carries its
 backend's word (`docker`, `podman`, `nerdctl`, `finch`, `nomad`, `kube`), and
 a pod typed as `namespace:pod` or `context:namespace:pod` the words typed too.
 
@@ -269,7 +269,7 @@ order for when you turn it back on.
   hide a container's own address. When every address is hidden, the cell is
   dropped.
 
-### Others
+## Others
 
 `_HI_DISABLE_LOCAL=1` means "leave my own machine alone, but give me hi
 everywhere I connect". What hi writes on your machine is
@@ -285,7 +285,7 @@ except powerlevel10k and oh-my-posh, which send their own. When a session
 ends badly, the client resets the terminal modes a remote program left on
 ([HI.53](GLOSSARY.md#hi53-terminal-reset-after-a-failed-session)).
 
-### Shells you drop into inside a session
+## Shells you drop into inside a session
 
 A `bash`, `zsh`, `fish`, or `dash` started inside a session keeps hi's
 aliases, prompt, and paths, with nothing written to the target
@@ -297,7 +297,8 @@ reach:
   [kept session](INTEGRATIONS.md#terminal-multiplexers) for panes that are
   hi's.
 - **A change of user** (`sudo -i`, `su -`, `doas -s`) starts that user's own
-  shell. `sudo <command>` keeps hi's aliases through the `sudo` alias.
+  shell. `sudo <command>` keeps hi's aliases once the `sudo` alias is on
+  (`_HI_SUDO_ALIAS=1`).
 
 hi ships no history sizing, keybindings, or shell palette. Your shell code
 goes in one of three overlay files:
@@ -339,7 +340,7 @@ alias cat=cat                                    # this one alias back to plain
 - With no `aliases.sh`, your `~/.aliases` or `~/.bash_aliases` rides instead.
   fish skips a file written for bash, with a line saying so.
 
-### Extensions
+## Extensions
 
 Anything hi does not do, such as another tool's init or a prompt segment of
 your own, goes in a file under `~/.config/say-hi/extensions/`. Extensions use
@@ -364,7 +365,7 @@ An extension talks to hi through hook variables:
 
 The whole contract is [HI.59](GLOSSARY.md#hi59-extensions).
 
-### Scripts of your own
+## Scripts of your own
 
 An executable script in `~/.config/say-hi/bin/` rides to every target and
 runs there by name; the directory is last on `$PATH`, so it never shadows a
@@ -373,7 +374,7 @@ NUL, or is over 16384 characters stays home, and `hi --doctor` says why. It
 is the `bin` plugin, so `hi --disable-plugin bin` keeps it home
 ([HI.58](GLOSSARY.md#hi58-overlay-directory-members)).
 
-### Switching a plugin off
+## Switching a plugin off
 
 A plugin is one tool's configs that hi carries: the files, the tool that
 reads them, and how the tool finds them on a target. `hi --plugins` lists
@@ -403,13 +404,13 @@ them, with where each file was found and whether it rides:
   `packages` and the header cells stay home while `_HI_DISABLE_HEADER=1`.
 - An editor that is off is not used for `$EDITOR` on a target.
 
-### Shell hooks
+## Shell hooks
 
 A plugin with an `init` runs its tool's shell hook on a target that has the
-tool, after the aliases and extensions. zoxide, atuin, direnv, and mise ship
-in the `hooks` group, off by default because each keeps state under the
-target's `$HOME`. `hi --enable-plugin zoxide` turns one on. A hook of your
-own is one table of your `plugins` file (`hi --edit plugins`):
+tool, after the aliases and extensions. Which ones ship, and why they are
+off, is [INTEGRATIONS.md](INTEGRATIONS.md#shell-hooks-of-your-own);
+`hi --enable-plugin zoxide` turns one on. A hook of your own is one table of
+your `plugins` file (`hi --edit plugins`):
 
 ```toml
 [hooks.fnm]
@@ -421,7 +422,7 @@ default = "off"
 what it prints as it starts. The mechanism is
 [HI.67](GLOSSARY.md#hi67-shell-hooks).
 
-### Variables that ride
+## Variables that ride
 
 A plugin's `env` names variables whose values on your machine a session
 exports: `$LESS`, `$LS_COLORS`, and the like. The shipped `env` plugin names
@@ -441,7 +442,7 @@ break stays home, and so does a name that looks secret (`*TOKEN*`,
 env = "PAGER MANROFFOPT TZ"
 ```
 
-### A tool hi does not know
+## A tool hi does not know
 
 Every config hi carries belongs to a plugin in the tree's `config/plugins`.
 For a tool hi does not know, add a plugin to `~/.config/say-hi/plugins`
@@ -514,7 +515,7 @@ of `-` gives it none. `hi --plugins` and `hi --doctor` name each file a
 plugin carries and each line they could not read. The whole contract is
 [HI.63](GLOSSARY.md#hi63-plugins-rows).
 
-### The TOML hi reads
+## The TOML hi reads
 
 `colors`, `packages`, and `plugins` use this much of TOML:
 
@@ -587,7 +588,7 @@ integration.
 
 - **Symlinks are fine.** hi sends the real contents, so Stow works.
 - **Only overlay files travel.** Your manager's metadata, a `.git`, and swap
-  files stay home (`tests/hi/payload_overlay_test.sh` checks both).
+  files stay home.
 - **The rc lines can be the manager's too.** `hi --install` writes into the
   deployed `~/.bashrc`, which the manager's next apply removes. Instead,
   `hi --install --print-rc` prints each shell's block for the manager's copy.

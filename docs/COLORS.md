@@ -11,8 +11,8 @@ target.
 - [Tags](#tags)
 - [Color names](#color-names)
 - [The 24-bit scheme](#the-24-bit-scheme)
-- [The package check's ramp](#the-package-checks-ramp)
 - [The package check's rows](#the-package-checks-rows)
+- [The package check's ramp](#the-package-checks-ramp)
 - [Using the hash in your own prompt](#using-the-hash-in-your-own-prompt)
 
 ## Pins
@@ -112,22 +112,6 @@ A pin's own hex outranks the scheme. A scheme that is not exactly 24 hex
 values (plus 24 or none in `packages`) is ignored, and `hi --doctor` and
 `hi --preview colors` say so.
 
-## The package check's ramp
-
-The `[palette]` table picks which names the package check paints each tier
-in, rising 0 to 3, for installed and missing tools:
-
-```toml
-[palette]
-installed = ["cyan", "green", "brcyan", "brgreen"]
-missing   = ["blue", "magenta", "bryellow", "brred"]
-```
-
-Those are the shipped values. A good ramp makes a missing core tool the
-loudest thing on screen and installed trivia the quietest, on light and dark
-terminals alike. Anything but four names per row falls back to the shipped
-ramp, and `hi --doctor` says so.
-
 ## The package check's rows
 
 The check reads `packages`, also TOML: a table per group, and a row per tool
@@ -153,7 +137,7 @@ mark before the name (then in double quotes) says what the row is for:
 - **`+`**, required: silent while installed, an alarm (`✗`) when missing.
 
 Warnings and alarms sort first, in the loudest missing color. Every other row
-takes its group's tier of the ramp:
+takes its group's tier of [the ramp](#the-package-checks-ramp):
 
 | tier | groups                                     |
 | ---- | ------------------------------------------ |
@@ -170,6 +154,22 @@ group and its colors.
 Your copy replaces the shipped file whole and never gains a group the tree
 adds later; `hi --preview packages` and `hi --doctor` name the groups yours
 lacks.
+
+## The package check's ramp
+
+The `[palette]` table picks which names the package check paints each tier
+in, rising 0 to 3, for installed and missing tools:
+
+```toml
+[palette]
+installed = ["cyan", "green", "brcyan", "brgreen"]
+missing   = ["blue", "magenta", "bryellow", "brred"]
+```
+
+Those are the shipped values. A good ramp makes a missing core tool the
+loudest thing on screen and installed trivia the quietest, on light and dark
+terminals alike. Anything but four names per row falls back to the shipped
+ramp, and `hi --doctor` says so.
 
 ## Using the hash in your own prompt
 
