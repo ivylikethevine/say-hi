@@ -46,16 +46,6 @@ jobs:
       security-events: write # the SARIF upload
       actions: read # the workflow definitions being analysed
     steps:
-      # lint_workflows.sh rule 6 says why a step may come first. This one
-      # reports the runner where other jobs refuse it: a run that carries the
-      # notice and passes shows harden-runner's fix holds there.
-      - id: dns-experiment
-        name: Report a runner on the DNS experiment
-        run: |
-          if systemctl is-active --quiet egress-dns-resolver.service; then
-            echo "::notice title=dns experiment::This runner is on the hosted-runner DNS experiment, and the job went on under egress-policy block."
-          fi
-
       - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: block

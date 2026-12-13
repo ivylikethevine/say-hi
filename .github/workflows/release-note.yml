@@ -34,11 +34,13 @@ jobs:
     permissions:
       contents: read # the sparse checkout of release_notes.sh
     steps:
-      # audit: this job holds no write token, and block leaves it open until
-      # its limit on a runner in the DNS experiment (lint_workflows.sh rule 6)
+      # block, not audit: a sparse checkout and one local script are all this
+      # job reaches.
       - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
