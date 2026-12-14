@@ -14,7 +14,7 @@ As of 2026-12-13, branch `dev`.
   from the maintainer's own run on 2026-12-13, which no session can read: a
   restore from the offline copy verified against `packaging/gpg/say-hi.asc`,
   and the everyday keyring lists no secret key.
-- 13 is open and nothing blocks it. 2 and 4 to 6 wait on something outside
+- 13 and 14 are open and nothing blocks them. 2 and 4 to 6 wait on something outside
   this checkout: the 1.0.0 tag (2), or an upstream account or review (4 to
   6).
 - `rerun-timeouts.yml` is deleted on `dev`, uncommitted, with the exception
@@ -70,6 +70,7 @@ As of 2026-12-13, branch `dev`.
 ## Order of work
 
 - 13, which nothing blocks.
+- 14, after its read of how to tell a running daemon without connecting.
 - 2, with the 1.0.0 tag.
 - 4, 5 and 6 after it, each when its upstream allows.
 
@@ -90,6 +91,26 @@ names, a rootless one included, in place of the system's.
   command sees the function and not the variable.
 - **Ticks when:** the wrapper passes only those two variables and a case
   holds it.
+
+### 14. The header's container count wakes a socket-activated daemon (S)
+
+With `containers` in `_HI_HEADER_ORDER`, `common/header.sh`'s probe runs
+`<cli> container ls -q` at every shell's start. Where the daemon starts on its
+socket's first connection (systemd's `docker.socket`, a rootless daemon behind
+a relay socket, podman's socket), that probe is the connection: the daemon
+runs from the first terminal of a login, with no container to count. Seen on
+2026-12-13 with a rootless docker, started in the second a login's first
+terminal opened.
+
+- **Do:** probe a backend only where its daemon already runs, and leave the
+  cell out where it doesn't, as for a backend that never answered. To settle
+  first: how to tell without connecting (the daemon's process, its pid file,
+  or the socket's own unit), for docker rootful and rootless, podman and
+  nerdctl, on Linux and macOS, and what that check costs a shell's start; a
+  daemon with no socket activation keeps today's count. Add a case where the
+  socket listens with no daemon behind it and the probe makes no connection.
+- **Ticks when:** a shell's start connects to no container socket whose daemon
+  is not running, and a case holds it.
 
 ## On hold
 
