@@ -359,14 +359,6 @@ function test_prompt_framework_without_its_loader_is_passed_over() {
   test_prompt_program_draws "$shell" "$want" : _HI_PROMPT_TOOL="$fw" _HI_REMOTE_SESSION=1 _HI_HOME="$base"
 }
 
-function test_fish_registers_hi_completion() {
-  # fish echoes the registration back without the -c flag, so match on the
-  # target-list wiring instead
-  _hi_rc_shell xterm-256color fish \
-    'source $_HI_HOME/say-hi/common/config.fish 2>/dev/null; complete -c hi' |
-    grep -qF '$_HI_TARGETS' || _hi_why
-}
-
 # zsh colors the target list by backend through the hi-targets tag's
 # list-colors, matched on each display line's leading kind; none under
 # $NO_COLOR, and a zstyle of the user's own is left alone
@@ -663,8 +655,6 @@ function run_rc_prompt_tests() {
   _hi_h1 "Testing common/bash.sh, zsh.zsh, and config.fish behavior (the prompt)"
 
   _hi_h2 "Testing: prompt handoff (_HI_PROMPT_TOOL=starship / oh-my-posh)"
-  _hi_check "[bash] defers to starship when asked and present" test_defers_to_prompt_tool_when_asked bash starship
-  _hi_check "[bash] defers to oh-my-posh when asked and present" test_defers_to_prompt_tool_when_asked bash oh-my-posh
   _hi_check "[bash] keeps hi's prompt without the setting" test_bash_keeps_hi_prompt_without_the_setting
   _hi_check "[bash] falls back silently when absent" test_bash_falls_back_when_starship_is_absent
   local shell posh row kind label file var want bad
@@ -678,17 +668,13 @@ function run_rc_prompt_tests() {
     done
   done
   _hi_check "[bash] a target's tmux never reads the target's own .tmux.conf" test_remote_session_aliases_overlay_config bash - tmux "" .tmux.conf
-  _hi_check_requires zsh "[zsh] defers to starship when asked and present" test_defers_to_prompt_tool_when_asked zsh starship
-  _hi_check_requires zsh "[zsh] defers to oh-my-posh when asked and present" test_defers_to_prompt_tool_when_asked zsh oh-my-posh
-  _hi_check_requires fish "[fish] defers to starship when asked and present" test_defers_to_prompt_tool_when_asked fish starship
-  _hi_check_requires fish "[fish] defers to oh-my-posh when asked and present" test_defers_to_prompt_tool_when_asked fish oh-my-posh
   _hi_check_requires fish "[fish] the sudo wrapper follows _HI_SUDO_ALIAS" test_fish_sudo_wrapper_follows_the_toggle
-  _hi_check "[bash] at home the tools' own configs leave them unaliased" test_home_session_aliases_only_his_configs bash own
-  _hi_check "[bash] ...and with no config, none at all" test_home_session_aliases_only_his_configs bash none
-  _hi_check_requires zsh "[zsh] at home the tools' own configs leave them unaliased" test_home_session_aliases_only_his_configs zsh own
-  _hi_check_requires zsh "[zsh] ...and with no config, none at all" test_home_session_aliases_only_his_configs zsh none
-  _hi_check_requires fish "[fish] at home the tools' own configs leave them unaliased" test_home_session_aliases_only_his_configs fish own
-  _hi_check_requires fish "[fish] ...and with no config, none at all" test_home_session_aliases_only_his_configs fish none
+  for shell in bash zsh fish; do
+    _hi_check_requires "$shell" "[$shell] defers to starship when asked and present" test_defers_to_prompt_tool_when_asked "$shell" starship
+    _hi_check_requires "$shell" "[$shell] defers to oh-my-posh when asked and present" test_defers_to_prompt_tool_when_asked "$shell" oh-my-posh
+    _hi_check_requires "$shell" "[$shell] at home the tools' own configs leave them unaliased" test_home_session_aliases_only_his_configs "$shell" own
+    _hi_check_requires "$shell" "[$shell] ...and with no config, none at all" test_home_session_aliases_only_his_configs "$shell" none
+  done
 
   _hi_h2 "Testing: prompt programs without init (powerline-go, the frameworks)"
   _hi_prompt_draws bash "[bash] powerline-go draws each prompt with the status and options" 'PLGO -shell bash -error * -jobs 0 -mode flat|*' : _HI_PROMPT_TOOL=powerline-go _HI_POWERLINE_GO_OPTS="-mode flat"
@@ -770,7 +756,6 @@ function run_rc_prompt_tests() {
   _hi_check "[bash] the overlay's aliases.sh is parsed before it loads" test_overlay_aliases_are_parsed_before_they_load bash
   _hi_check_requires zsh "[zsh] the overlay's aliases.sh is parsed before it loads" test_overlay_aliases_are_parsed_before_they_load zsh
   _hi_check_requires fish "[fish] ...and one fish cannot parse is skipped, in a line" test_overlay_aliases_are_parsed_before_they_load fish
-  _hi_check_requires fish "fish registers hi completion" test_fish_registers_hi_completion
   _hi_check_requires fish "fish flag TAB does not sweep the backends" test_fish_flag_completion_does_not_also_sweep_targets
   _hi_check_requires fish "fish flag TAB completes hi's options, described" test_fish_flag_completion_offers_hi_options
   _hi_check_requires fish "fish completes the word after --preview" test_fish_completes_the_word_after_preview

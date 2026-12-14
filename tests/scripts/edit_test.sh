@@ -76,9 +76,8 @@ files = "x"' ] || _hi_why out got
 # colors and packages start as copies of the tree's; settings.sh as
 # --configure writes one, its shape line first and every setting a line
 function test_edit_makes_hi_s_other_files_as_their_commands_do() {
-  local cfg out n got want
+  local cfg out got want n="$_HI_SETTINGS_SHAPE"
   cfg="$_HI_WORKDIR/own-cfg"
-  n="$(sed -n 's/^_HI_SETTINGS_SHAPE=//p' "$_HI_ROOT/scripts/lib.sh")"
   out="$(EDITOR=rec _hi_edit_run "$cfg" colors)" || _hi_why cfg out || return 1
   cmp -s "$cfg/colors" "$_HI_ROOT/config/colors" || _hi_why cfg out || return 1
   out="$(EDITOR=rec _hi_edit_run "$cfg" packages)" || _hi_why cfg out || return 1

@@ -141,12 +141,12 @@ function bench_targets_cold() {
     _hi_bench_env env _HI_TARGETS_TTL=0 sh "$_HI_TARGETS" || _hi_why _HI_TARGETS
 }
 
-# TTL 60, not the env's 5: this primes once and then times five more runs, and
-# at 5s the cache can turn over mid-loop - one "warm" run silently becomes a
-# cold one, and a ~1000ms event lands in an average held to 500ms. The number
-# wanted here is the cache-hit path's, which a longer window measures more of.
+# TTL 60, not the env's 5: _hi_bench's untimed first run primes the cache and
+# five more are timed, and at 5s the cache can turn over mid-loop - one "warm"
+# run silently becomes a cold one, and a ~1000ms event lands in an average held
+# to 500ms. The number wanted here is the cache-hit path's, which a longer
+# window measures more of.
 function bench_targets_warm() {
-  _hi_bench_env env _HI_TARGETS_TTL=60 sh "$_HI_TARGETS" >/dev/null 2>&1 || true # prime
   _hi_bench "targets.sh, warm cache" 500 5 \
     _hi_bench_env env _HI_TARGETS_TTL=60 sh "$_HI_TARGETS" || _hi_why _HI_TARGETS
 }

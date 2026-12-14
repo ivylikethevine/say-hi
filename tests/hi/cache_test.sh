@@ -162,10 +162,15 @@ function test_overlay_cached_refuses_an_empty_member_list() {
   ! XDG_RUNTIME_DIR="$dir" _hi_overlay_cached out || _hi_why dir
 }
 
-function test_overlay_cached_is_off_when_the_toggle_is_zero() {
+# _hi_cache_of <overlay|payload> <outvar>, _hi_file_of <overlay|payload>
+# <outvar> <dir> - either cache's two entry points, the overlay's over the
+# suite's members, for the cases both caches answer alike
+function _hi_cache_of() { if [ "$1" = overlay ]; then _hi_overlay_cached "$2" "${_HI_CACHE_MEMBERS[@]}"; else _hi_payload_cached "$2"; fi; }
+function _hi_file_of() { if [ "$1" = overlay ]; then _hi_overlay_file "$2" "$3" "${_HI_CACHE_MEMBERS[@]}"; else _hi_payload_file "$2" "$3"; fi; }
+
+function test_cache_is_off_when_the_toggle_is_zero() {
   local out="" dir="$_HI_WORKDIR"
-  ! XDG_RUNTIME_DIR="$dir" _HI_PAYLOAD_CACHE=0 \
-    _hi_overlay_cached out "${_HI_CACHE_MEMBERS[@]}" || _hi_why dir _HI_CACHE_MEMBERS
+  ! XDG_RUNTIME_DIR="$dir" _HI_PAYLOAD_CACHE=0 _hi_cache_of "$1" out || _hi_why dir _HI_CACHE_MEMBERS
 }
 
 # no directory hi can vouch for means no cache, and the caller builds fresh
@@ -203,24 +208,17 @@ function test_cached_cleans_up_after_a_failed_build() {
   [ -z "$out" ] && [ -z "$got" ] || _hi_why got out dir
 }
 
-function test_overlay_cached_reuses_a_warm_cache() {
-  local out="" dir="$_HI_WORKDIR"
-  XDG_RUNTIME_DIR="$dir" _hi_overlay_cached out "${_HI_CACHE_MEMBERS[@]}" || _hi_why dir _HI_CACHE_MEMBERS || return 1
+# test_cache_follows_its_sources <overlay|payload> <older|newer> - with every
+# source older than the cache it is reused; one newer than the cache's own
+# mtime is what makes it stale - not the cache's age, and not a checksum
+function test_cache_follows_its_sources() {
+  local out="" dir="$_HI_WORKDIR" at=203001010000
+  [ "$2" = older ] || at=200001010000
+  XDG_RUNTIME_DIR="$dir" _hi_cache_of "$1" out || _hi_why dir _HI_CACHE_MEMBERS || return 1
   _hi_cache_mark "$out"
-  touch -t 203001010000 "$out"
-  XDG_RUNTIME_DIR="$dir" _hi_overlay_cached out "${_HI_CACHE_MEMBERS[@]}" || _hi_why dir _HI_CACHE_MEMBERS || return 1
-  _hi_cache_marked "$out" || _hi_why out
-}
-
-# a member touched past the cache's own mtime is what makes it stale - not the
-# cache's age, and not a checksum
-function test_overlay_cached_rebuilds_when_a_member_is_newer() {
-  local out="" dir="$_HI_WORKDIR"
-  XDG_RUNTIME_DIR="$dir" _hi_overlay_cached out "${_HI_CACHE_MEMBERS[@]}" || _hi_why dir _HI_CACHE_MEMBERS || return 1
-  _hi_cache_mark "$out"
-  touch -t 200001010000 "$out"
-  XDG_RUNTIME_DIR="$dir" _hi_overlay_cached out "${_HI_CACHE_MEMBERS[@]}" || _hi_why dir _HI_CACHE_MEMBERS || return 1
-  ! _hi_cache_marked "$out" || _hi_why out
+  touch -t "$at" "$out"
+  XDG_RUNTIME_DIR="$dir" _hi_cache_of "$1" out || _hi_why dir _HI_CACHE_MEMBERS || return 1
+  if [ "$2" = older ]; then _hi_cache_marked "$out" || _hi_why out; else ! _hi_cache_marked "$out" || _hi_why out; fi
 }
 
 # a config riding from outside the overlay (_hi_overlay_src) is keyed by its
@@ -265,47 +263,38 @@ function test_overlay_cached_keys_the_file_by_member_list() {
 # _hi_overlay_file / _hi_payload_file
 # ---------------------------------------------------------------------------
 
-# a copy of the cache when it answers, a build into the caller's directory
-# when it is off, and the same members either way (sorted - two staging dirs
-# need not list alike): the boot call sends whichever file it is handed
-function test_overlay_file_is_the_cache_or_a_build() {
-  local dir="$_HI_WORKDIR" w="$_HI_WORKDIR/of.build" warm="" cold="" c="" a b
+# test_file_is_the_cache_or_a_build <overlay|payload> <file> - a copy of the
+# cache when it answers, a build into the caller's directory when it is off,
+# and the same members either way (sorted - two staging dirs need not list
+# alike): the boot call sends whichever file it is handed
+function test_file_is_the_cache_or_a_build() {
+  local dir="$_HI_WORKDIR" w="$_HI_WORKDIR/$1.build" warm="" cold="" c="" a b
   mkdir -p "$w/warm" "$w/cold"
-  XDG_RUNTIME_DIR="$dir" _hi_overlay_file warm "$w/warm" "${_HI_CACHE_MEMBERS[@]}" || _hi_why dir || return 1
-  XDG_RUNTIME_DIR="$dir" _hi_overlay_cached c "${_HI_CACHE_MEMBERS[@]}" || _hi_why dir || return 1
-  XDG_RUNTIME_DIR="$dir" _HI_PAYLOAD_CACHE=0 _hi_overlay_file cold "$w/cold" "${_HI_CACHE_MEMBERS[@]}" || _hi_why w || return 1
-  { [ "$warm" = "$w/warm/overlay.tgz" ] && cmp -s "$c" "$warm" && [ "$cold" = "$w/cold/overlay.tgz" ]; } ||
+  XDG_RUNTIME_DIR="$dir" _hi_file_of "$1" warm "$w/warm" || _hi_why dir || return 1
+  XDG_RUNTIME_DIR="$dir" _hi_cache_of "$1" c || _hi_why dir || return 1
+  XDG_RUNTIME_DIR="$dir" _HI_PAYLOAD_CACHE=0 _hi_file_of "$1" cold "$w/cold" || _hi_why w || return 1
+  { [ "$warm" = "$w/warm/$2" ] && cmp -s "$c" "$warm" && [ "$cold" = "$w/cold/$2" ]; } ||
     _hi_why warm c cold || return 1
   a="$(tar tzf "$warm" | sort)"
   b="$(tar tzf "$cold" | sort)"
   [ -n "$a" ] && [ "$a" = "$b" ] || _hi_why a b
 }
 
-# a warm cache is the same bytes twice: gzip stamps an mtime, so two *fresh*
-# builds would not be, and copying the file is what makes a repeat connect
+# test_file_is_byte_identical_off_a_warm_cache <overlay|payload> - a warm
+# cache is the same bytes twice: gzip stamps an mtime, so two *fresh* builds
+# would not be, and copying the file is what makes a repeat connect
 # byte-identical; and the copy holds when a concurrent connect's build lands
 # over the cache, so the size counted is the size sent
-function test_overlay_file_is_byte_identical_off_a_warm_cache() {
-  local dir="$_HI_WORKDIR" w="$_HI_WORKDIR/of.same" a="" b="" c=""
+function test_file_is_byte_identical_off_a_warm_cache() {
+  local dir="$_HI_WORKDIR" w="$_HI_WORKDIR/$1.same" a="" b="" c=""
   mkdir -p "$w/1" "$w/2"
-  XDG_RUNTIME_DIR="$dir" _hi_overlay_cached c "${_HI_CACHE_MEMBERS[@]}" || _hi_why dir || return 1
+  XDG_RUNTIME_DIR="$dir" _hi_cache_of "$1" c || _hi_why dir || return 1
   touch -t 203001010000 "$c"
-  XDG_RUNTIME_DIR="$dir" _hi_overlay_file a "$w/1" "${_HI_CACHE_MEMBERS[@]}" || _hi_why dir || return 1
-  XDG_RUNTIME_DIR="$dir" _hi_overlay_file b "$w/2" "${_HI_CACHE_MEMBERS[@]}" || _hi_why dir || return 1
+  XDG_RUNTIME_DIR="$dir" _hi_file_of "$1" a "$w/1" || _hi_why dir || return 1
+  XDG_RUNTIME_DIR="$dir" _hi_file_of "$1" b "$w/2" || _hi_why dir || return 1
   cmp -s "$a" "$b" || _hi_why a b || return 1
   printf 'another build\n' >"$c"
   cmp -s "$a" "$b" || _hi_because "the copy changed with the cache: $a"
-}
-
-function test_payload_cached_builds_cold_then_reuses_it() {
-  local out="" dir="$_HI_WORKDIR"
-  XDG_RUNTIME_DIR="$dir" _hi_payload_cached out || _hi_why dir || return 1
-  [[ "$out" == "$dir/hi.payload.tree."* ]] || _hi_why out dir || return 1
-  [ -s "$out" ] || _hi_why out || return 1
-  _hi_cache_mark "$out"
-  touch -t 203001010000 "$out"
-  XDG_RUNTIME_DIR="$dir" _hi_payload_cached out || _hi_why dir || return 1
-  _hi_cache_marked "$out" || _hi_why out
 }
 
 # a tree cut for an overlay (_hi_payload_excl) is its own cache file, so a
@@ -332,45 +321,6 @@ function test_payload_cached_is_keyed_on_the_tree() {
   XDG_RUNTIME_DIR="$dir" _hi_payload_cached a || _hi_why dir || return 1
   XDG_RUNTIME_DIR="$dir" _HI_HOME="$other" _HI_ROOT="$other/say-hi" _hi_payload_cached b || _hi_why dir other || return 1
   [ -s "$a" ] && [ -s "$b" ] && [ "$a" != "$b" ] || _hi_why a b
-}
-
-function test_payload_cached_rebuilds_when_a_source_file_is_newer() {
-  local out="" dir="$_HI_WORKDIR"
-  XDG_RUNTIME_DIR="$dir" _hi_payload_cached out || _hi_why dir || return 1
-  _hi_cache_mark "$out"
-  touch -t 200001010000 "$out"
-  XDG_RUNTIME_DIR="$dir" _hi_payload_cached out || _hi_why dir || return 1
-  ! _hi_cache_marked "$out" || _hi_why out
-}
-
-function test_payload_cached_is_off_when_the_toggle_is_zero() {
-  local out="" dir="$_HI_WORKDIR"
-  ! XDG_RUNTIME_DIR="$dir" _HI_PAYLOAD_CACHE=0 _hi_payload_cached out || _hi_why dir
-}
-
-function test_payload_file_is_byte_identical_off_a_warm_cache() {
-  local dir="$_HI_WORKDIR" w="$_HI_WORKDIR/pf.same" a="" b="" c=""
-  mkdir -p "$w/1" "$w/2"
-  XDG_RUNTIME_DIR="$dir" _hi_payload_cached c || _hi_why dir || return 1
-  touch -t 203001010000 "$c"
-  XDG_RUNTIME_DIR="$dir" _hi_payload_file a "$w/1" || _hi_why dir || return 1
-  XDG_RUNTIME_DIR="$dir" _hi_payload_file b "$w/2" || _hi_why dir || return 1
-  { [ "$a" = "$w/1/tree.tgz" ] && cmp -s "$a" "$b"; } || _hi_why a b || return 1
-  printf 'another build\n' >"$c"
-  cmp -s "$a" "$b" || _hi_because "the copy changed with the cache: $a"
-}
-
-# ...and with the cache off it builds into the caller's directory instead,
-# the same members either way
-function test_payload_file_is_the_same_tree_with_the_cache_off() {
-  local dir="$_HI_WORKDIR" w="$_HI_WORKDIR/pf.off" warm="" cold="" a b
-  mkdir -p "$w/warm" "$w/cold"
-  XDG_RUNTIME_DIR="$dir" _hi_payload_file warm "$w/warm" || _hi_why dir || return 1
-  XDG_RUNTIME_DIR="$dir" _HI_PAYLOAD_CACHE=0 _hi_payload_file cold "$w/cold" || _hi_why w || return 1
-  [ "$cold" = "$w/cold/tree.tgz" ] || _hi_why cold || return 1
-  a="$(tar tzf "$warm" | sort)"
-  b="$(tar tzf "$cold" | sort)"
-  [ -n "$b" ] && [ "$a" = "$b" ] || _hi_why a b
 }
 
 # ---------------------------------------------------------------------------
@@ -773,27 +723,27 @@ function run_cache_tests() {
 
   _hi_h2 "Testing: _hi_overlay_cached"
   _hi_check "Refuses an empty member list" test_overlay_cached_refuses_an_empty_member_list
-  _hi_check "Off when _HI_PAYLOAD_CACHE=0" test_overlay_cached_is_off_when_the_toggle_is_zero
+  _hi_check "Off when _HI_PAYLOAD_CACHE=0" test_cache_is_off_when_the_toggle_is_zero overlay
   _hi_check "Refuses without a runtime dir" test_overlay_cached_refuses_without_a_runtime_dir
   _hi_check "Builds cold and names the file" test_overlay_cached_builds_cold_and_names_the_file
   _hi_check "Leaves no temp file behind" test_overlay_cached_leaves_no_temp_file
   _hi_check "Two overlays of the same members are two caches" test_overlay_cached_keeps_two_overlays_apart
   _hi_check "A failed build leaves nothing and answers 1" test_cached_cleans_up_after_a_failed_build
-  _hi_check "Reuses a warm cache" test_overlay_cached_reuses_a_warm_cache
-  _hi_check "Rebuilds when a member is newer" test_overlay_cached_rebuilds_when_a_member_is_newer
+  _hi_check "Reuses a warm cache" test_cache_follows_its_sources overlay older
+  _hi_check "Rebuilds when a member is newer" test_cache_follows_its_sources overlay newer
   _hi_check_capable symlink "Rebuilds when a home config's target is newer" test_overlay_cached_rebuilds_when_a_home_config_is_newer
   _hi_check "Keys the file by member list" test_overlay_cached_keys_the_file_by_member_list
 
   _hi_h2 "Testing: the streams and the payload cache"
-  _hi_check "Overlay file is the cache, or a build with it off" test_overlay_file_is_the_cache_or_a_build
-  _hi_check "Overlay file is byte-identical off a warm cache" test_overlay_file_is_byte_identical_off_a_warm_cache
-  _hi_check "Payload cache builds cold then reuses it" test_payload_cached_builds_cold_then_reuses_it
+  _hi_check "Overlay file is the cache, or a build with it off" test_file_is_the_cache_or_a_build overlay overlay.tgz
+  _hi_check "Overlay file is byte-identical off a warm cache" test_file_is_byte_identical_off_a_warm_cache overlay
+  _hi_check "Payload cache reuses a warm cache" test_cache_follows_its_sources payload older
   _hi_check "Payload cache is keyed on what the overlay cut" test_payload_cached_is_keyed_on_the_cut_list
   _hi_check_capable symlink "Payload cache is keyed on the tree" test_payload_cached_is_keyed_on_the_tree
-  _hi_check "Payload cache rebuilds on a newer source file" test_payload_cached_rebuilds_when_a_source_file_is_newer
-  _hi_check "Payload cache off when _HI_PAYLOAD_CACHE=0" test_payload_cached_is_off_when_the_toggle_is_zero
-  _hi_check "Payload file is byte-identical off a warm cache" test_payload_file_is_byte_identical_off_a_warm_cache
-  _hi_check "Payload file is the same tree with the cache off" test_payload_file_is_the_same_tree_with_the_cache_off
+  _hi_check "Payload cache rebuilds on a newer source file" test_cache_follows_its_sources payload newer
+  _hi_check "Payload cache off when _HI_PAYLOAD_CACHE=0" test_cache_is_off_when_the_toggle_is_zero payload
+  _hi_check "Payload file is byte-identical off a warm cache" test_file_is_byte_identical_off_a_warm_cache payload
+  _hi_check "Payload file is the cache, or a build with it off" test_file_is_the_cache_or_a_build payload tree.tgz
 
   _hi_h2 "Testing: _hi_ctl_open / _hi_ctl_close"
   _hi_check "Shared uses the runtime dir" _hi_ctl_case test_ctl_open_shared_uses_the_runtime_dir

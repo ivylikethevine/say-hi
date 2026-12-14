@@ -97,8 +97,8 @@ function test_disable_right_edge_gives_back_the_open_row() {
     [ -n "$line" ] || continue
     got="$(_hi_strip_ansi "$line")"
     [[ "$got" != *"|" ]] || _hi_why got line || return 1
-    _hi_visible_width n "$(_hi_strip_ansi "$line")"
-    ((n < 40)) || _hi_why || return 1
+    _hi_visible_width n "$got"
+    ((n < 40)) || _hi_why n got || return 1
   done <<<"$out"
 }
 
@@ -633,8 +633,8 @@ function test_full_check_right_edge_disabled_stays_under_max_width() {
     [ -n "$line" ] || continue
     got="$(_hi_strip_ansi "$line")"
     [[ "$got" != *"|" ]] || _hi_why got line || return 1
-    _hi_visible_width n "$(_hi_strip_ansi "$line")"
-    ((n < 20)) || _hi_why || return 1
+    _hi_visible_width n "$got"
+    ((n < 20)) || _hi_why n got || return 1
   done <<<"$out"
 }
 

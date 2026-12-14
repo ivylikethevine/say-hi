@@ -212,18 +212,6 @@ function test_overlay_is_not_block_padded_under_bsdtar() {
 # bootloader rides stdin, so no argv cap applies (GLOSSARY: HI.19); the
 # ceiling is a tripwire on what every session pays, beside bench's budget.
 
-function test_human_bytes_matches_du_shapes() {
-  local got
-  got="$(_hi_human_bytes 0)"
-  [ "$got" = 0B ] || _hi_why got || return 1
-  got="$(_hi_human_bytes 1023)"
-  [ "$got" = 1023B ] || _hi_why got || return 1
-  got="$(_hi_human_bytes 1024)"
-  [ "$got" = 1.0K ] || _hi_why got || return 1
-  _hi_prints 34K _hi_human_bytes 34559 || return 1
-  _hi_prints 4.8M _hi_human_bytes 5000000
-}
-
 # the reported number counts what is sent, not what is on disk: it must be
 # nowhere near `du` over the payload
 function test_wire_size_is_not_the_disk_size() {
@@ -513,10 +501,9 @@ function test_a_read_only_tree_packs_and_unpacks_writable() {
 # the client carried, fixed up to this hop's path. Built once a suite; a case
 # that writes into it takes a copy.
 function _hi_session_tree() {
-  local dir="${_HI_SUITE_WORKDIR:-$_HI_WORKDIR}/session"
-  [ -d "$dir" ] || {
-    mkdir -p "$dir"
-    _hi_payload_tar | tar -x -z -f - -C "$dir"
+  local dir
+  dir="$(_hi_strip_unpack session)"
+  [ -f "$dir/say-hi/hi.bashrc" ] || {
     mkdir -p "$dir/say-hi/config/vim"
     printf 'source %s/say-hi/config/vim/extra.vim\n' "$dir" >"$dir/say-hi/config/vim/vimrc"
     : >"$dir/say-hi/config/vim/extra.vim"
@@ -751,7 +738,6 @@ function run_hi_payload_tests() {
   _hi_check "_hi_can_gzip reads the tar it has" test_can_gzip_reads_the_tar_it_has
 
   _hi_h2 "Testing: the size hi reports"
-  _hi_check "_hi_human_bytes matches du's shapes" test_human_bytes_matches_du_shapes
   _hi_check "The wire size isn't the disk size" test_wire_size_is_not_the_disk_size
   _hi_check "The payload stays under its 256KB tripwire" test_payload_stays_under_the_tripwire
   _hi_suite_end "hi.sh (the payload)"

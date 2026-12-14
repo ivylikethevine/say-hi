@@ -287,22 +287,15 @@ function test_configure_dry_run_converts_nothing() {
 }
 
 # a preset name is checked before a question is asked or a byte written: the
-# typo costs an exit 1 that names the real ones, and no settings.sh appears
-# the refusal is the first and only line: no section banner ahead of it
-function test_a_stranger_preset_is_refused_before_the_banner() {
-  local got got2
-  local out rc=0
-  out="$(_hi_run_install_here preset-banner --configure --preset=minimalist 2>&1)" || rc=$?
+# typo costs an exit 1 that names the real ones, and no settings.sh appears;
+# the refusal is the first and only line, no section banner ahead of it
+function test_a_stranger_preset_is_refused_before_anything_is_written() {
+  local home="$_HI_WORKDIR/preset-typo" out got got2 rc=0
+  out="$(_hi_run_install_here preset-typo --configure --preset=minimalist 2>&1)" || rc=$?
   got="$(_hi_strip_ansi "$out")"
   got2="$(printf '%s\n' "$out" | wc -l)"
-  [ "$rc" -eq 1 ] && [[ "$got" == *"no such preset: minimalist"* ]] && [[ "$out" != *"Configuring"* ]] && [ "$got2" -eq 1 ] || _hi_why got got2 rc out
-}
-
-function test_a_stranger_preset_is_refused_before_anything_is_written() {
-  local home="$_HI_WORKDIR/preset-typo" out rc=0
-  out="$(_hi_run_install_here preset-typo --configure --preset=minimalist 2>&1)" || rc=$?
-  [ "$rc" -eq 1 ] && [[ "$out" == *"no such preset: minimalist"* && "$out" == *"minimal"* ]] &&
-    [ ! -e "$home/.config/say-hi/settings.sh" ] || _hi_why rc out home
+  [ "$rc" -eq 1 ] && [[ "$got" == *"no such preset: minimalist"* && "$got" == *"minimal"* && "$out" != *"Configuring"* ]] &&
+    [ "$got2" -eq 1 ] && [ ! -e "$home/.config/say-hi/settings.sh" ] || _hi_why rc got got2 out home
 }
 
 # run_uninstall in order: the rc lines go, then the settings file, then the
@@ -631,23 +624,17 @@ function test_dry_run_install_writes_nothing() {
     [ ! -e "$home/.config/say-hi/settings.sh" ] && [ ! -e "$home/.local/bin/hi" ] || _hi_why out home
 }
 
-# -n is --dry-run's short form on every mode
-function test_dry_run_short_form_is_the_same() {
-  local home="$_HI_WORKDIR/dryn" long short
-  _hi_run_install_here dryn --link none --yes --preset balanced >/dev/null 2>&1 || _hi_why || return 1
-  long="$(_hi_run_install_here dryn --uninstall --dry-run 2>&1)" || _hi_why || return 1
-  short="$(_hi_run_install_here dryn --uninstall -n 2>&1)" || _hi_why || return 1
-  [ "$long" = "$short" ] && [[ "$short" == *"would remove $home/.config/say-hi/settings.sh"* ]] &&
-    [ -f "$home/.config/say-hi/settings.sh" ] || _hi_why long short home
-}
-
+# ...and through the uninstall, where -n, --dry-run's short form on every
+# mode, says the same
 function test_dry_run_uninstall_removes_nothing() {
-  local home="$_HI_WORKDIR/dryun" out rc=0
+  local home="$_HI_WORKDIR/dryun" out short rc=0
   _hi_run_install_here dryun --link none --yes --preset balanced >/dev/null 2>&1 || _hi_why || return 1
   out="$(_hi_run_install_here dryun --uninstall --dry-run 2>&1)" || rc=$?
   [ "$rc" -eq 0 ] && [[ "$out" == *"would rewrite hi's lines in $home/.bashrc"* ]] &&
     [[ "$out" == *"would remove $home/.config/say-hi/settings.sh"* ]] &&
-    grep -qF "$_HI_MARKER" "$home/.bashrc" && [ -f "$home/.config/say-hi/settings.sh" ] || _hi_why rc out home _HI_MARKER
+    grep -qF "$_HI_MARKER" "$home/.bashrc" && [ -f "$home/.config/say-hi/settings.sh" ] || _hi_why rc out home _HI_MARKER || return 1
+  short="$(_hi_run_install_here dryun --uninstall -n 2>&1)" || _hi_why short || return 1
+  [ "$out" = "$short" ] && [ -f "$home/.config/say-hi/settings.sh" ] || _hi_why out short home
 }
 
 # --link system is the one link that reaches for /usr/bin; under --dry-run
@@ -693,7 +680,7 @@ function run_install_run_tests() {
   _hi_check "A clone under any name installs in place" test_a_clone_under_any_name_installs_in_place
   _hi_check "Away from a tree it says where it looked" test_install_away_from_a_tree_says_so
   _hi_check "--dry-run installs nothing, and says what it would" test_dry_run_install_writes_nothing
-  _hi_check "--uninstall --dry-run removes nothing" test_dry_run_uninstall_removes_nothing
+  _hi_check "--uninstall --dry-run removes nothing, and -n is --dry-run" test_dry_run_uninstall_removes_nothing
   _hi_check "--link system reaches for /usr/bin/hi" test_system_link_flag_targets_usr_bin
   _hi_check "The banner names the version" test_install_reports_the_version
   _hi_check "A full install copies no default in" test_install_copies_no_default_into_the_overlay
@@ -711,9 +698,7 @@ function run_install_run_tests() {
   _hi_check_capable pty "...and Enter keeps them, then opens the editor" test_features_only_keeps_the_settings_and_opens_the_editor
   _hi_check "--configure converts an old overlay first" test_configure_converts_an_old_overlay
   _hi_check "...and under --dry-run only says it would" test_configure_dry_run_converts_nothing
-  _hi_check "--preset=<stranger> is refused before anything is written" test_a_stranger_preset_is_refused_before_anything_is_written
-  _hi_check "...and before the banner" test_a_stranger_preset_is_refused_before_the_banner
-  _hi_check "-n is --dry-run" test_dry_run_short_form_is_the_same
+  _hi_check "--preset=<stranger> is refused before the banner or a byte written" test_a_stranger_preset_is_refused_before_anything_is_written
   _hi_check "run_uninstall strips rc, then settings, then the link" test_run_uninstall_strips_rc_then_settings_then_the_link
   _hi_check "No --yes over broken configs aborts" test_install_aborts_on_broken_configs_without_yes
   _hi_check "--yes continues over broken configs" test_install_with_yes_continues_over_broken_configs

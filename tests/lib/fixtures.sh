@@ -199,6 +199,15 @@ function _hi_gpg_test_key() {
   fi
 }
 
+# _hi_gpg_export_key <home> <base> <err> - that homedir's keys, armored, as
+# <base>.key (secret) and <base>.asc (public); gpg's stderr to <err>
+function _hi_gpg_export_key() {
+  GNUPGHOME="$1" gpg --batch --quiet --armor --export-secret-keys >"$2.key" 2>"$3" &&
+    GNUPGHOME="$1" gpg --batch --quiet --armor --export >"$2.asc" 2>>"$3" && return 0
+  _hi_dump_log "gpg could not export the key in $1" "$3" >&2
+  return 1
+}
+
 # Whether gpg can reach an agent from a fresh homedir: Git for Windows' gpg
 # cannot start one, and macOS's long $TMPDIR can overflow the socket path, so
 # the homedir sits under /tmp as the suites' do. The agent is killed after.

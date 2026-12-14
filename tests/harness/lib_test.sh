@@ -190,26 +190,16 @@ function test_host_report_lists_the_lint_tools() {
 }
 
 # The report is a debug aid: a host so stripped that not one probe resolves
-# still has to get a block, and the run must survive it. An empty PATH is the
-# cheapest way to be that host.
+# still has to get a block, the run surviving it and each tool marked absent.
+# An empty PATH is the cheapest way to be that host.
 function test_host_report_survives_an_empty_path() {
-  local rc=0
-  (
-    # shellcheck disable=SC2123 # emptying the search path is the case
-    PATH=""
-    _hi_host_report "$_HI_ROOT"
-  ) >/dev/null 2>&1 || rc=$?
-  [ "$rc" -eq 0 ] || _hi_why rc
-}
-
-function test_host_report_marks_absent_tools_absent() {
-  local out
+  local out rc=0
   out="$(
     # shellcheck disable=SC2123 # emptying the search path is the case
     PATH=""
     _hi_host_report "$_HI_ROOT" 2>&1
-  )"
-  [[ "$out" == *"shellcheck (absent)"* ]] && [[ "$out" == *"docker: absent"* ]] || _hi_why out
+  )" || rc=$?
+  [ "$rc" -eq 0 ] && [[ "$out" == *"shellcheck (absent)"* && "$out" == *"docker: absent"* ]] || _hi_why rc out
 }
 
 function test_tool_version_reports_a_number_for_a_real_tool() {
@@ -664,6 +654,9 @@ function run_lib_process_tests() {
   _hi_par_check "Poll_bool passes arguments through" test_poll_bool_passes_arguments_through
   _hi_par_check "Poll_value fails on empty output" test_poll_value_fails_when_output_stays_empty
   _hi_par_check_requires ssh "Reachability probe fails on a dead port" test_ssh_reachable_fails_against_a_dead_port
+  _hi_par_check "Wait_quiet lets a child that is still writing run on" test_wait_quiet_outlives_the_deadline_while_writing
+  _hi_par_check "...kills a silent one, and shows what it had drawn" test_wait_quiet_kills_a_silent_child_and_shows_its_last_lines
+  _hi_par_check "...and caps one that never stops" test_wait_quiet_caps_a_child_that_never_stops
   _hi_par_wait
 
   _hi_h2 "Testing: _hi_require_bin / _hi_require_backend"
@@ -683,8 +676,7 @@ function run_lib_process_tests() {
   _hi_check "Names the CPU and the memory" test_host_report_names_the_cpu_and_memory
   _hi_check "Marks an unreadable CPU/memory \"?\"" test_host_report_marks_an_unreadable_cpu_and_memory
   _hi_check "Lists the lint tools" test_host_report_lists_the_lint_tools
-  _hi_check "Survives an empty PATH" test_host_report_survives_an_empty_path
-  _hi_check "Marks absent tools absent" test_host_report_marks_absent_tools_absent
+  _hi_check "Survives an empty PATH, marking absent tools absent" test_host_report_survives_an_empty_path
   _hi_check "Tool version reads a real number" test_tool_version_reports_a_number_for_a_real_tool
   _hi_check "Tool version says absent, not fails" test_tool_version_says_absent_rather_than_failing
 
@@ -712,9 +704,6 @@ function run_lib_process_tests() {
   _hi_check "Case result keeps OK on an odd exit with the marker" test_case_result_keeps_ok_on_an_odd_exit_with_the_marker
   _hi_check "Case result names a timeout" test_case_result_says_timed_out_by_name
   _hi_check "Skips the hook on a clean exit" test_wait_pid_skips_the_hook_on_a_clean_exit
-  _hi_check "Wait_quiet lets a child that is still writing run on" test_wait_quiet_outlives_the_deadline_while_writing
-  _hi_check "...kills a silent one, and shows what it had drawn" test_wait_quiet_kills_a_silent_child_and_shows_its_last_lines
-  _hi_check "...and caps one that never stops" test_wait_quiet_caps_a_child_that_never_stops
 
   _hi_h2 "Testing: _hi_exec_case retries"
   _hi_check "A markerless first attempt succeeds on the retry" test_exec_case_retries_a_markerless_first_attempt

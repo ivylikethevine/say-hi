@@ -107,13 +107,11 @@ function _hi_container_backend_test() {
 
   _hi_h2 "Building test images"
   local shell ok built=""
-  local -a built_images=()
   # three independent builds off the same daemon, overlapped (_hi_bg)
   for shell in zsh fish dash; do
     # an empty context: alpine-shell.Dockerfile has no COPY, and the build
     # still wants a directory to be handed
     mkdir -p "$_HI_WORKDIR/$shell"
-    built_images+=("hi-${backend}test-$shell-$$")
     _hi_bg "$shell" _hi_build_image "$shell" "hi-${backend}test-$shell-$$" "the $shell fallback" \
       --build-arg "PKGS=$shell" -f "$(_hi_dockerfile alpine-shell)" "$_HI_WORKDIR/$shell"
   done
@@ -147,12 +145,6 @@ function _hi_container_backend_test() {
     _hi_par_case "${extra##*_}" "$extra"
   done
   _hi_par_wait
-
-  # $$-suffixed like the container names: without it a second run of this
-  # suite on the same host removes the images the first is still running from.
-  # The list comes from the build loop rather than being spelled again, so a
-  # shell added there cannot be left behind here.
-  "$backend" image rm -f "${built_images[@]}" >/dev/null 2>&1 || true
 
   _hi_suite_end "$backend" \
     "hi's $backend path survived every shell environment tested ($_HI_TOTAL cases)" \

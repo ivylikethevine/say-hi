@@ -63,8 +63,7 @@ printf 'SCREEN %s\n' "$*" >>"$_HI_TEST_LOG"
 case "$1" in -ls) printf '%b' "${_HI_TEST_SCREENS:-}" ;; esac
 exit 0
 SHIM
-    printf '%s\n' '#!/bin/sh' 'printf '\''BASH %s\n'\'' "$*" >>"$_HI_TEST_LOG"' >"$bin/bash"
-    chmod +x "$bin/bash"
+    _hi_script "$bin/bash" '#!/bin/sh' 'printf '\''BASH %s\n'\'' "$*" >>"$_HI_TEST_LOG"'
     cp "$bin/zellij" "$bin/bash" "${bin%/*}/keepzbin/"
   fi
   printf '%s' "$bin"

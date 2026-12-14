@@ -317,16 +317,13 @@ function test_full_check_emits_a_row_for_an_installed_package() {
 # ls (core, 3) prints ahead of sh (useful, 2) ahead of cat (extras, 1),
 # though the file lists them the other way round
 function test_full_check_orders_by_tier_then_file_order() {
-  local out got got2 got3
+  local out ls sh cat
   out="$(_HI_PACKAGES="$(_hi_pkg_one rank-order "[extras]\ncat = []\n[useful]\nsh = []\n[core]\nls = []\n")" _HI_PACKAGES_GROUPS="extras useful core" full_check)"
-  got="$(_hi_pos "$out" " cat ")"
-  got2="$(_hi_pos "$out" " ls ")"
-  got3="$(_hi_pos "$out" " sh ")"
-  [ -n "$got" ] && [ -n "$got2" ] && [ -n "$got3" ] || _hi_why got got2 got3 out || return 1
-  got="$(_hi_pos "$out" " ls ")"
-  got2="$(_hi_pos "$out" " sh ")"
-  got3="$(_hi_pos "$out" " cat ")"
-  [ "$got" -lt "$got2" ] && [ "$got2" -lt "$got3" ] || _hi_why got got2 got3 out
+  ls="$(_hi_pos "$out" " ls ")"
+  sh="$(_hi_pos "$out" " sh ")"
+  cat="$(_hi_pos "$out" " cat ")"
+  [ -n "$ls" ] && [ -n "$sh" ] && [ -n "$cat" ] || _hi_why ls sh cat out || return 1
+  [ "$ls" -lt "$sh" ] && [ "$sh" -lt "$cat" ] || _hi_why ls sh cat out
 }
 
 # Warnings and alarms (rank 4) lead even a core row listed before them, in

@@ -13,6 +13,9 @@ _HI_PARSE_PART=help
 # shellcheck source=./parse_test.sh
 source "${BASH_SOURCE[0]%/*}/parse_test.sh"
 
+# the man page the --help cases hold hi to
+_HI_MAN="$_HI_HOME/say-hi/docs/hi.1"
+
 # A docker shim scoped to --plain: exec-only, and it refuses (exit 9) any
 # invocation shaped like a write - mkdir, tar, or a `cat >` redirect target -
 # so a plain path that ever tried to copy something would fail loudly here
@@ -152,14 +155,13 @@ function test_help_lists_hi_s_own_flags() {
 # so a flag added there is guarded the moment it exists - with a floor on the
 # scrape's size, so a broken scrape can't pass as an empty loop.
 function test_help_flags_are_all_in_the_man_page() {
-  local man="$_HI_HOME/say-hi/docs/hi.1" out flags flag
-  [ -f "$man" ] || _hi_why man || return 1
+  local out flags flag
   out="$(_hi_help_out --help)" || _hi_why || return 1
   _hi_read_lines flags < <(printf '%s\n' "$out" | grep -oE -- '\-\-[a-z][a-z-]+' | sort -u)
   [ "${#flags[@]}" -ge 4 ] || _hi_why flags || return 1
   for flag in -h "${flags[@]}"; do
     # the man page escapes every dash as \- for roff
-    grep -q -- "${flag//-/\\\\-}" "$man" || _hi_why flag man || return 1
+    grep -q -- "${flag//-/\\\\-}" "$_HI_MAN" || _hi_why flag _HI_MAN || return 1
   done
 }
 
@@ -203,8 +205,7 @@ function _hi_local_flags() {
 # which is deliberately not a row, since a user never types it. The match is
 # on the whole word, so --used cannot ride on --use.
 function test_man_page_options_are_all_hi_s() {
-  local man="$_HI_HOME/say-hi/docs/hi.1" text known flag name bad=0
-  [ -f "$man" ] || _hi_why man || return 1
+  local text known flag name bad=0
   # common/flags' own columns rather than the live roster, which withholds
   # --update on a checkout without .git and would report the page for it
   known="$(grep -vE '^(#|$)' "$_HI_ROOT/common/flags" | cut -d'|' -f1,2 |
@@ -218,7 +219,7 @@ function test_man_page_options_are_all_hi_s() {
     syn { print }
     opt && prev == ".TP" && /^\.BR? / { print }
     { prev = $0 }
-  ' "$man")"
+  ' "$_HI_MAN")"
   [ -n "$text" ] || _hi_why text || return 1
   # a scrape that found no option at all would pass as an empty loop
   name="$(_hi_roff_switches "$text")"
@@ -239,8 +240,7 @@ function test_man_page_options_are_all_hi_s() {
 # name exactly the switches its column does - as a set, since the page may
 # order them for reading; `--link " " {none|user|system}` counts as --link.
 function test_local_synopsis_forms_match_common_flags() {
-  local man="$_HI_HOME/say-hi/docs/hi.1" flag block page want bad=0
-  [ -f "$man" ] || _hi_why man || return 1
+  local flag block page want bad=0
   while IFS= read -r flag; do
     [ -n "$flag" ] || continue
     # the form is `.B hi \-\-<flag>` up to the next `.br`
@@ -250,8 +250,8 @@ function test_local_synopsis_forms_match_common_flags() {
       syn && $0 == head { on = 1; next }
       on && /^\.br/ { exit }
       on { print }
-    ' "$man")"
-    if [ -z "$block" ] && ! grep -qF -- ".B hi ${flag//-/\\-}" "$man"; then
+    ' "$_HI_MAN")"
+    if [ -z "$block" ] && ! grep -qF -- ".B hi ${flag//-/\\-}" "$_HI_MAN"; then
       _hi_cecho "   $flag has no synopsis form of its own in hi.1" "$RED"
       bad=1
       continue
@@ -271,15 +271,14 @@ function test_local_synopsis_forms_match_common_flags() {
 # held to the same set. The heading is the line after the `.TP` that starts
 # with the flag's own name; the name itself is dropped before comparing.
 function test_local_option_headings_match_common_flags() {
-  local man="$_HI_HOME/say-hi/docs/hi.1" flag head page want bad=0
-  [ -f "$man" ] || _hi_why man || return 1
+  local flag head page want bad=0
   while IFS= read -r flag; do
     [ -n "$flag" ] || continue
     head="$(awk -v name="${flag//-/\\\\-}" '
       /^\.SH / { opt = ($0 == ".SH OPTIONS") }
       opt && prev == ".TP" && index($0, ".B " name) == 1 { print; exit }
       { prev = $0 }
-    ' "$man")"
+    ' "$_HI_MAN")"
     if [ -z "$head" ]; then
       _hi_cecho "   $flag has no OPTIONS entry of its own in hi.1" "$RED"
       bad=1
@@ -302,7 +301,7 @@ function test_local_option_headings_match_common_flags() {
 # sides (roff joins .RI/.RB arguments without them), as are --help's angle
 # brackets (the page sets those names in italics instead).
 function test_usage_line_matches_the_man_page_synopsis() {
-  local man="$_HI_HOME/say-hi/docs/hi.1" page help
+  local page help
   page="$(awk '
     /^\.SH SYNOPSIS/ { on = 1; next }
     on && /^\.br/ { exit }
@@ -310,7 +309,7 @@ function test_usage_line_matches_the_man_page_synopsis() {
       sub(/^\.[A-Z]+ /, "")
       gsub(/\\f[IRB]/, ""); gsub(/"/, ""); gsub(/\\-/, "-"); gsub(/[ \t]/, "")
       printf "%s", $0
-    }' "$man")"
+    }' "$_HI_MAN")"
   help="${_HI_USAGE#Usage: }"
   help="${help//[<> ]/}"
   help="${help//$'\n'/}"
@@ -334,8 +333,7 @@ function test_help_fits_eighty_columns() {
 # carry, and that paragraph names the exceptions to itself. common/targets.sh
 # makes the same split at runtime, so the two are one fact written twice.
 function test_man_page_option_groups_match_the_roster() {
-  local man="$_HI_HOME/say-hi/docs/hi.1" zones all session flag bad=0
-  [ -f "$man" ] || _hi_why man || return 1
+  local zones all session flag bad=0
   all="$(sh "$_HI_ROOT/common/targets.sh" flags | cut -f1)" || _hi_why || return 1
   session="$(_HI_REMOTE_SESSION=1 sh "$_HI_ROOT/common/targets.sh" flags | cut -f1)" || _hi_why || return 1
   # One "<flag> <zone>" line per mention. top = its own entry above the
@@ -358,7 +356,7 @@ function test_man_page_option_groups_match_the_roster() {
     zone == "para" { emit($0, "named") }
     (zone == "top" || zone == "grouped") && prev == ".TP" && /^\.BR? / { emit($0, zone) }
     { prev = $0 }
-  ' "$man")" || _hi_why man || return 1
+  ' "$_HI_MAN")" || _hi_why _HI_MAN || return 1
   # a scrape that found nothing would pass every case below as an empty loop
   [ -n "$zones" ] || _hi_why zones || return 1
   while read -r flag; do
@@ -398,11 +396,10 @@ function test_man_page_option_groups_match_the_roster() {
 # because load.sh's default ranking is a literal inside _hi_session_shell -
 # a stale copy of it fails this test the same way a stale man page would.
 function test_shell_ladders_are_in_the_man_page() {
-  local man="$_HI_HOME/say-hi/docs/hi.1" shell
-  [ -f "$man" ] || _hi_why man || return 1
+  local shell
   for shell in $_HI_SHELL_LADDER fish zsh bash; do
     # -w keeps "sh" from riding on "ssh"
-    grep -Eqw -- "$shell" "$man" || _hi_why shell man || return 1
+    grep -Eqw -- "$shell" "$_HI_MAN" || _hi_why shell _HI_MAN || return 1
   done
 }
 

@@ -44,28 +44,37 @@ function _hi_write_shims() {
   _hi_script "$dir/twins/podman" '#!/bin/sh' "$ps" "printf 'twin\nonly-podman\n'"
   _HI_TWIN_PATH="$dir/twins:$PATH"
 
-  # `nomad job status` (header row + one job), then `nomad job allocs` per job
-  _hi_script "$dir/nomad" <<'EOF'
-#!/bin/sh
-case "$1 $2" in
-"job status") printf 'ID    Type     Status\nweb   service  running\n' ;;
-"job allocs") printf 'abc12345\n' ;;
-*) exit 1 ;;
-esac
-EOF
-
-  # `get pods -A` rows are "<namespace> <pod> [containers...]"; `config view`
-  # answers the current namespace, so pod-c should come back prefixed
-  _hi_script "$dir/kubectl" <<'EOF'
-#!/bin/sh
-case "$1" in
-config) printf 'default' ;;
-get) printf 'default pod-a\ndefault pod-b\nother pod-c\n' ;;
-*) exit 1 ;;
-esac
-EOF
+  _hi_nomad_shim "$dir" 'abc12345\n'
+  # pod-c is in another namespace than the current one, so comes back prefixed
+  _hi_kube_shim "$dir" 'default pod-a\ndefault pod-b\nother pod-c\n'
 
   _HI_SHIM_PATH="$dir:$PATH"
+}
+
+# _hi_nomad_shim <dir> <allocs> - a nomad whose `job status` is a header row
+# and one job, and whose `job allocs` prints <allocs> (a printf format)
+function _hi_nomad_shim() {
+  _hi_script "$1/nomad" <<EOF
+#!/bin/sh
+case "\$1 \$2" in
+"job status") printf 'ID    Type     Status\nweb   service  running\n' ;;
+"job allocs") printf '$2' ;;
+*) exit 1 ;;
+esac
+EOF
+}
+
+# _hi_kube_shim <dir> <pods> - a kubectl whose current namespace is default and
+# whose `get pods -A` prints <pods>, rows of "<namespace> <pod> [containers...]"
+function _hi_kube_shim() {
+  _hi_script "$1/kubectl" <<EOF
+#!/bin/sh
+case "\$1" in
+config) printf 'default' ;;
+get) printf '$2' ;;
+*) exit 1 ;;
+esac
+EOF
 }
 
 # The same idea, slowed down and made to keep a diary: each backend records
@@ -381,14 +390,7 @@ function test_dedupe_leaves_nomad_and_kube_alone() {
   local dir="$_HI_WORKDIR/shims/pod-twin" out
   mkdir -p "$dir"
   cp "$_HI_SUITE_WORKDIR/shims/twins/docker" "$_HI_SUITE_WORKDIR/shims/twins/podman" "$dir/"
-  _hi_script "$dir/kubectl" <<'EOF'
-#!/bin/sh
-case "$1" in
-config) printf 'default' ;;
-get) printf 'default twin\n' ;;
-*) exit 1 ;;
-esac
-EOF
+  _hi_kube_shim "$dir" 'default twin\n'
   out="$(PATH="$dir:$PATH" _HI_SSH_CONFIG="$_HI_CONFIG" _HI_TARGETS_TTL=0 sh "$_HI_TARGETS")"
   _hi_has_row "$out" twin docker || _hi_why out || return 1
   _hi_has_row "$out" twin kube || _hi_why out
@@ -413,14 +415,7 @@ function test_kube_kind_lists_running_pods() {
 # syntax hi takes for picking one; a lone task is the alloc itself, no row
 function test_nomad_multi_task_alloc_lists_each_task() {
   local dir="$_HI_WORKDIR/shims/nomad-tasks" out
-  _hi_script "$dir/nomad" <<'EOF'
-#!/bin/sh
-case "$1 $2" in
-"job status") printf 'ID    Type     Status\nweb   service  running\n' ;;
-"job allocs") printf 'abc12345 web sidecar\ndef67890 solo\n' ;;
-*) exit 1 ;;
-esac
-EOF
+  _hi_nomad_shim "$dir" 'abc12345 web sidecar\ndef67890 solo\n'
   out="$(PATH="$dir:$PATH" _HI_SSH_CONFIG="$_HI_NO_CONFIG" _HI_TARGETS_TTL=0 sh "$_HI_TARGETS" nomad)"
   _hi_has_row "$out" abc12345 nomad || _hi_why out || return 1
   _hi_has_row "$out" abc12345/web nomad || _hi_why out || return 1
@@ -433,14 +428,7 @@ EOF
 # "pod/container" rows, a one-container pod gets none
 function test_kube_multi_container_pod_lists_each_container() {
   local dir="$_HI_WORKDIR/shims/kube-containers" out
-  _hi_script "$dir/kubectl" <<'EOF'
-#!/bin/sh
-case "$1" in
-config) printf 'default' ;;
-get) printf 'default pod-a app sidecar\ndefault pod-b app\n' ;;
-*) exit 1 ;;
-esac
-EOF
+  _hi_kube_shim "$dir" 'default pod-a app sidecar\ndefault pod-b app\n'
   out="$(PATH="$dir:$PATH" _HI_SSH_CONFIG="$_HI_NO_CONFIG" _HI_TARGETS_TTL=0 sh "$_HI_TARGETS" kube)"
   _hi_has_row "$out" pod-a kube || _hi_why out || return 1
   _hi_has_row "$out" pod-a/app kube || _hi_why out || return 1

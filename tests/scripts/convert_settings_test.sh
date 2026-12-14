@@ -300,8 +300,7 @@ function test_settings_drop_the_old_alias_toggles() {
 # hidden one with no order writes the default less it; an order that comes
 # out the default goes; and the file is marked this hi's shape either way
 function test_settings_fold_the_banner_and_greeting_into_the_order() {
-  local n s got want
-  n="$(sed -n 's/^_HI_SETTINGS_SHAPE=//p' "$_HI_ROOT/scripts/lib.sh")"
+  local s got want n="$_HI_SETTINGS_SHAPE"
   printf -v s '%-45s %s' "# say-hi settings $n" "$_HI_MARKER"
   got="$(printf '#!/bin/sh\n%-45s %s\n%-45s %s\n%-45s %s\n' '# say-hi settings 1' "$_HI_MARKER" \
     "export _HI_HEADER_ORDER='utc gitid'" "$_HI_MARKER" 'export _HI_DISABLE_BANNER=1' "$_HI_MARKER" | _hi_convert_settings)"
@@ -511,9 +510,7 @@ function test_entry_leaves_a_toml_file_with_an_unread_line_alone() {
 # row it holds, one of a newer shape is said and left alone, and one with no
 # line (shape 0) is read by its rows as before
 function test_entry_reads_the_settings_shape_line() {
-  local dir="$_HI_WORKDIR/conv-shape" out n
-  n="$(sed -n 's/^_HI_SETTINGS_SHAPE=//p' "$_HI_ROOT/scripts/lib.sh")"
-  [ -n "$n" ] || _hi_why n || return 1
+  local dir="$_HI_WORKDIR/conv-shape" out n="$_HI_SETTINGS_SHAPE"
   mkdir -p "$dir"
   printf '#!/bin/sh\n%-45s %s\nexport _HI_PACKAGES_MIN_PRIORITY=3\n' "# say-hi settings $n" "$_HI_MARKER" >"$dir/settings.sh"
   cp "$dir/settings.sh" "$dir/settings.sh.orig"

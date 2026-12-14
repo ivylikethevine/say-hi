@@ -108,14 +108,15 @@ function one_package() {
 }
 
 # in_container <image> <mounted-dir> <sh -c script> - run one script in a
-# throwaway container with <dir> at /work, handing the files back owned by
-# the caller rather than root. Network is needed for the package install
-# each script starts with.
+# throwaway container with <dir> at /work, handing the files back to the ids
+# that own <dir> as the container sees them: the caller's under a rootful
+# daemon, and root under a rootless one, whose root is the caller (the
+# caller's own ids there map to a subordinate id on the host). Network is
+# needed for the package install each script starts with.
 function in_container() {
   local image="$1" dir="$2" script="$3"
-  docker run --rm -v "$dir:/work" -w /work \
-    -e "HI_UID=$(id -u)" -e "HI_GID=$(id -g)" -e "HI_ARCHES=${HI_ARCHES:-}" "$image" \
-    sh -ec "$script"$'\n''chown -R "$HI_UID:$HI_GID" /work'
+  docker run --rm -v "$dir:/work" -w /work -e "HI_ARCHES=${HI_ARCHES:-}" "$image" \
+    sh -ec "$script"$'\n''set -- $(ls -ldn /work) && chown -R "$3:$4" /work'
 }
 
 # --- gpg ------------------------------------------------------------------

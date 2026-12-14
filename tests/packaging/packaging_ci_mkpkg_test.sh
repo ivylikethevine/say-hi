@@ -457,7 +457,8 @@ EOF
 # _hi_mkrepo_docker - a PATH whose `docker` answers `info` and, on `run`,
 # lays down in the mounted /work what the real container would (createrepo_c's
 # repodata/repomd.xml, apk index's per-arch APKINDEX.tar.gz) and keeps the
-# -e environment it was handed in <work>/.docker.env - the offline stand-in
+# -e environment it was handed in <work>/.docker.env and the script in
+# <work>/.docker.script - the offline stand-in
 # for in_container, so build_rpm and build_apk's own arms can run here while
 # the real containers stay the repo e2e suite's job
 function _hi_mkrepo_docker() {
@@ -472,9 +473,11 @@ while [ $# -gt 0 ]; do
   case "$1" in
   -v) work="${2%%:*}"; shift ;;
   -e) printf '%s\n' "$2" >>"$work/.docker.env"; shift ;;
+  *) script="$1" ;;
   esac
   shift
 done
+printf '%s\n' "$script" >"$work/.docker.script"
 case "$work" in
 */rpm) mkdir -p "$work/repodata" && : >"$work/repodata/repomd.xml" ;;
 */apk)
@@ -499,14 +502,19 @@ function _hi_fake_apk() {
   printf '%s' "$dir/say-hi_9.9.9_x86_64.apk"
 }
 
-function test_mkrepo_in_container_hands_over_uid_gid_and_arches() {
-  local d="$_HI_WORKDIR/ic"
+# the arches ride in, and the files go back to the ids that own the mount as
+# the container sees them - never the caller's own ids, which a rootless
+# daemon maps to a subordinate id the caller cannot write as
+function test_mkrepo_in_container_hands_back_to_the_mount_s_owner() {
+  local d="$_HI_WORKDIR/ic" last
   mkdir -p "$d/work"
   PATH="$(_hi_mkrepo_docker)" HI_ARCHES="x86_64 aarch64" \
     _hi_in_mkrepo "$d" "$d/repo" in_container img "$d/work" 'true' || _hi_why d || return 1
-  { grep -qx "HI_UID=$(id -u)" "$d/work/.docker.env" &&
-    grep -qx "HI_GID=$(id -g)" "$d/work/.docker.env" &&
-    grep -qx "HI_ARCHES=x86_64 aarch64" "$d/work/.docker.env"; } || _hi_why d
+  last="$(tail -n 1 "$d/work/.docker.script")"
+  # shellcheck disable=SC2016 # the container's own line, unexpanded
+  { [ "$last" = 'set -- $(ls -ldn /work) && chown -R "$3:$4" /work' ] &&
+    grep -qx "HI_ARCHES=x86_64 aarch64" "$d/work/.docker.env" &&
+    ! grep -q '^HI_[UG]ID=' "$d/work/.docker.env"; } || _hi_why last d
 }
 
 # build_rpm lays out rpm/<package>, has the container index it, writes the
@@ -645,7 +653,7 @@ function run_packaging_ci_mkpkg_tests() {
   _hi_check "mkrepo.sh --help names the workflow flags" test_mkrepo_documents_the_flags_the_workflows_pass
   _hi_check "mkrepo.sh parses its flags before asking for docker" test_mkrepo_parses_flags_before_asking_for_docker
   _hi_check "mkrepo.sh refuses without a reachable docker" test_mkrepo_main_refuses_without_a_reachable_docker
-  _hi_check "in_container hands over uid, gid, and the arch list" test_mkrepo_in_container_hands_over_uid_gid_and_arches
+  _hi_check "in_container hands over the arch list, and the files back to the mount's owner" test_mkrepo_in_container_hands_back_to_the_mount_s_owner
   _hi_check "build_rpm lays out the repo and warns unsigned" test_mkrepo_build_rpm_lays_out_the_repo_and_warns_unsigned
   _hi_check_requires gpg "build_rpm signs repomd.xml with a key" test_mkrepo_build_rpm_signs_repomd_with_a_key
   _hi_check_requires gpg "build_apt signs the Release with a key" test_mkrepo_build_apt_signs_the_release_with_a_key

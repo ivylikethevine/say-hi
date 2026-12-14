@@ -657,16 +657,7 @@ function _hi_mkrepo_keys() {
     mkdir -p "$hb/$hd"
     chmod 700 "$hb/$hd"
     _hi_gpg_test_key "$hb/$hd" "say-hi suite $hd" "$err" ed25519 sign never || return 1
-    if ! gpg --batch --quiet --homedir "$hb/$hd" --armor \
-      --export-secret-keys >"$kd/$hd.key" 2>"$err"; then
-      _hi_dump_log "gpg --export-secret-keys ($hd) failed" "$err"
-      return 1
-    fi
-    if ! gpg --batch --quiet --homedir "$hb/$hd" --armor \
-      --export >"$kd/$hd.asc" 2>"$err"; then
-      _hi_dump_log "gpg --export ($hd) failed" "$err"
-      return 1
-    fi
+    _hi_gpg_export_key "$hb/$hd" "$kd/$hd" "$err" || return 1
     gpgconf --homedir "$hb/$hd" --kill gpg-agent >/dev/null 2>&1 || true
   done
   rm -rf "$hb"

@@ -90,16 +90,17 @@ function test_banner_renders_without_coreutils() {
 # gives a different number.
 
 # _hi_platform_header <shims> <probe> [env...] - <probe> in a child bash
-# whose PATH is <shims> plus the coreutils the probes themselves fork
+# whose PATH is <shims> plus the coreutils the probes themselves fork, and
+# whose os-release is $_HI_TEST_RELEASE from [env...], or none at all
 # shellcheck disable=SC2016 # the probe expands in the child bash, not here
 function _hi_platform_header() {
   local shims="$1" probe="$2"
   shift 2
   # _HI_LINUX_RELEASE is set after the source: paths.sh (via core.sh) writes
   # its /etc/os-release default over whatever the environment carried in
-  env "$@" PATH="$shims:$(_hi_real_path platform-tools bash sh awk sed date fold mktemp rm sleep)" \
+  env _HI_TEST_RELEASE=/nonexistent "$@" PATH="$shims:$(_hi_real_path platform-tools bash sh awk sed date fold mktemp rm sleep)" \
     NO_COLOR=1 _HI_CASE_PROBE="$probe" \
-    bash -c 'source "$_HI_HEADER"; _HI_LINUX_RELEASE=/nonexistent; eval "$_HI_CASE_PROBE"' 2>&1
+    bash -c 'source "$_HI_HEADER"; _HI_LINUX_RELEASE="$_HI_TEST_RELEASE"; eval "$_HI_CASE_PROBE"' 2>&1
 }
 
 # an Apple Silicon mac: sysctl has no hw.cpufrequency (the cpu cell fails
@@ -171,18 +172,14 @@ EOF
   printf '%s' "$dir"
 }
 
-# _hi_platform_header's Linux twin: same shim discipline, but
-# $_HI_LINUX_RELEASE points at a real file so the Linux arm is the one taken
-# whatever box this runs on - the mac and Windows helpers above get there by
-# pointing it at nothing, and there is no third way to reach this branch.
-# shellcheck disable=SC2016 # the probe expands in the child bash, not here
+# _hi_platform_header's Linux twin: $_HI_LINUX_RELEASE points at a real file
+# so the Linux arm is the one taken whatever box this runs on - the mac and
+# Windows helpers above get there by pointing it at nothing, and there is no
+# third way to reach this branch.
 function _hi_linux_header() {
-  local shims="$1" probe="$2" rel="${_HI_SUITE_WORKDIR:-$_HI_WORKDIR}/os-release"
-  shift 2
+  local rel="${_HI_SUITE_WORKDIR:-$_HI_WORKDIR}/os-release"
   [ -f "$rel" ] || printf 'PRETTY_NAME="Test Linux 1.0"\n' >"$rel"
-  env "$@" PATH="$shims:$(_hi_real_path platform-tools bash sh awk sed date fold mktemp rm sleep)" \
-    NO_COLOR=1 _HI_CASE_PROBE="$probe" _HI_TEST_RELEASE="$rel" \
-    bash -c 'source "$_HI_HEADER"; _HI_LINUX_RELEASE="$_HI_TEST_RELEASE"; eval "$_HI_CASE_PROBE"' 2>&1
+  _hi_platform_header "$1" "$2" _HI_TEST_RELEASE="$rel" "${@:3}"
 }
 
 # A Linux box whose `ip` can be silenced: the cell's first stage is `ip -4 -o

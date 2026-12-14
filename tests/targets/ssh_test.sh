@@ -18,10 +18,6 @@ set -euo pipefail
 # shellcheck source=../test_lib.sh
 source "${_HI_TEST_LIB:-${BASH_SOURCE[0]%/*}/../test_lib.sh}"
 
-# "<label>=<0|1>" through test_lib.sh's _hi_kv_get/_hi_kv_set rather than an
-# associative array, which is bash 4 (macOS ships 3.2)
-_HI_ALPINE_OK=""
-
 function _hi_run_interactive_case() {
   local label="$1" image="$2" login_shell="$3" post="${4:-}" feeder="${5:-}" name ok=0
   local _HI_SSH_PORT=""
@@ -123,14 +119,11 @@ function run_ssh_tests() {
 
   # "+" separates extra packages, not a space: the specs are split on
   # whitespace by the loop itself.
-  _HI_SSH_IMAGES=()
   for _hi_img in alpine: alpine-zsh:zsh alpine-fish:fish; do
     _hi_label="${_hi_img%%:*}"
     _hi_ctx="$_HI_WORKDIR/$_hi_label"
-    mkdir -p "$_hi_ctx"
     _hi_sshd_entrypoint "$_hi_ctx" /bin/sh
 
-    _HI_SSH_IMAGES+=("hi-sshtest-$_hi_label-$$")
     _hi_bg "$_hi_label" _hi_build_image "$_hi_label" "hi-sshtest-$_hi_label-$$" "its fallback case" \
       --build-arg "PKGS=$(printf '%s' "${_hi_img#*:}" | tr '+' ' ')" \
       -f "$(_hi_dockerfile sshd-alpine)" "$_hi_ctx"
@@ -139,27 +132,18 @@ function run_ssh_tests() {
   # A bash 3.2 target - see tests/dockerfiles/sshd-bash32.Dockerfile for what
   # that image is and why the suite wants one.
   _hi_ctx="$_HI_WORKDIR/bash32"
-  mkdir -p "$_hi_ctx"
   _hi_sshd_entrypoint "$_hi_ctx" /bin/sh
   _hi_bg bash32 _hi_build_image bash32 "hi-sshtest-bash32-$$" "the bash 3.2 case" \
     -f "$(_hi_dockerfile sshd-bash32)" "$_hi_ctx"
 
   wait
 
-  _hi_bg_ok sshd _HI_DEBIAN_OK
-  _hi_ok=""
-  for _hi_img in alpine: alpine-zsh:zsh alpine-fish:fish; do
-    _hi_label="${_hi_img%%:*}"
-    _hi_bg_ok "$_hi_label" _hi_ok
-    _hi_kv_set _HI_ALPINE_OK "$_hi_label" "$_hi_ok"
-  done
-  _hi_bg_ok bash32 _HI_BASH32_OK
+  # each build's log, in order; _hi_built reads its verdict where a case needs it
+  for _hi_label in sshd alpine alpine-zsh alpine-fish bash32; do _hi_bg_ok "$_hi_label" _hi_ok; done
 
   # the repo itself is these two's build context - the working tree that
   # lands at ~/say-hi in the image - and they depend only on the wave above
-  _HI_INSTALLED_OK=0
-  _HI_NESTED_OK=0
-  if [ "$_HI_DEBIAN_OK" -eq 1 ]; then
+  if _hi_built sshd; then
     # $_HI_SSHD_IMAGE is tests/lib/ssh.sh's, two sources deep - past where
     # SC2153's misspelling heuristic counts assignments
     # shellcheck disable=SC2153
@@ -170,8 +154,8 @@ function run_ssh_tests() {
       "the non-default install path case" --build-arg "BASE=$_HI_SSHD_IMAGE" \
       --build-arg DIR=opt/nested/say-hi --build-arg INSTALL=1 -f "$(_hi_dockerfile installed)" "$_HI_ROOT"
     wait
-    _hi_bg_ok debian-installed _HI_INSTALLED_OK
-    _hi_bg_ok debian-nested _HI_NESTED_OK
+    _hi_bg_ok debian-installed _hi_ok
+    _hi_bg_ok debian-nested _hi_ok
   fi
 
   _HI_TEST_MARKER="HI_SSH_TEST_OK"
@@ -204,7 +188,7 @@ function run_ssh_tests() {
   # the only ordering this suite actually has.
   _hi_par_begin "login-shell cases"
 
-  if [ "$_HI_DEBIAN_OK" -eq 1 ]; then
+  if _hi_built sshd; then
     for _hi_pair in bash:/bin/bash dash:/bin/dash zsh:/usr/bin/zsh fish:/usr/bin/fish; do
       _hi_par_case "${_hi_pair%%:*}" _hi_ssh_run_case "${_hi_pair%%:*}" "$_HI_SSHD_IMAGE" "${_hi_pair#*:}" "$(_hi_probe_cmd "$_HI_TEST_MARKER" bash)"
     done
@@ -309,7 +293,7 @@ function run_ssh_tests() {
 
   # the swap: an unknown TERM on a target with no `tic` (busybox's) is
   # xterm-256color for the session, the client's entry sent or not
-  if [ "$(_hi_kv_get _HI_ALPINE_OK alpine)" = 1 ]; then
+  if _hi_built alpine; then
     TERM=xterm-kitty _HI_SSH_LAUNCH_OPTS="-o SetEnv=TERM=xterm-kitty" \
       _hi_par_case term-swap _hi_ssh_run_case term-swap "hi-sshtest-alpine-$$" /bin/ash \
       "echo TERMPROBE=\$TERM; echo $_HI_TEST_MARKER" "" "TERMPROBE=xterm-256color"
@@ -318,12 +302,12 @@ function run_ssh_tests() {
   for _hi_case_spec in nobash:alpine:ssh_fallback nobash-zsh:alpine-zsh:ssh_fallback \
     nobash-fish:alpine-fish:ssh_fallback_fish; do
     IFS=: read -r _hi_label _hi_image _hi_shape <<<"$_hi_case_spec"
-    if [ "$(_hi_kv_get _HI_ALPINE_OK "$_hi_image")" = 1 ]; then
+    if _hi_built "$_hi_image"; then
       _hi_par_case "$_hi_label" _hi_ssh_run_case "$_hi_label" "hi-sshtest-$_hi_image-$$" /bin/ash "$(_hi_probe_cmd "$_HI_TEST_MARKER" "$_hi_shape")"
     fi
   done
 
-  if [ "$_HI_BASH32_OK" -eq 1 ]; then
+  if _hi_built bash32; then
     _hi_par_case bash32 _hi_ssh_run_case bash32 "hi-sshtest-bash32-$$" /usr/local/bin/bash "$(_hi_probe_cmd "$_HI_TEST_MARKER" bash)"
     # The shape that matters for bash 3.2: $CMDARG replaces load() outright in
     # the bootloader, so a command-shaped case never reaches the header, the
@@ -345,7 +329,7 @@ function run_ssh_tests() {
   # like any other - hi does not read an install on the far end - so the
   # marker asserts $_HI_ROOT is *not* that install, and the post-check that it
   # is still sitting there afterwards.
-  if [ "$_HI_INSTALLED_OK" -eq 1 ]; then
+  if _hi_built debian-installed; then
     _hi_par_case installed _hi_ssh_run_case installed "hi-sshtest-debian-installed-$$" /bin/bash \
       "$(_hi_probe_cmd "$_HI_TEST_MARKER" rooted_elsewhere /home/hitest/say-hi)" \
       'test -f /home/hitest/say-hi/.installed_sentinel'
@@ -360,7 +344,7 @@ function run_ssh_tests() {
   # ...and one at a non-default path, which is the shape a `--prefix` or a
   # dotfiles-managed install leaves. Same two assertions: the session runs out
   # of its own tree, that one is untouched.
-  if [ "$_HI_NESTED_OK" -eq 1 ]; then
+  if _hi_built debian-nested; then
     _hi_par_case installed-nested _hi_ssh_run_case installed-nested "hi-sshtest-debian-nested-$$" /bin/bash \
       "$(_hi_probe_cmd "$_HI_TEST_MARKER" rooted_elsewhere /home/hitest/opt/nested/say-hi)" \
       'test -f /home/hitest/opt/nested/say-hi/.installed_sentinel'
@@ -371,7 +355,7 @@ function run_ssh_tests() {
       'test -f /home/hitest/opt/nested/say-hi/.installed_sentinel' _hi_print_root
   fi
 
-  if [ "$_HI_DEBIAN_OK" -eq 1 ]; then
+  if _hi_built sshd; then
     # the mirror image: a tree hi *did* ship over has to be gone afterwards,
     # so the guard above can't be satisfied by never cleaning up at all
     _hi_par_case copied-interactive _hi_run_interactive_case copied-interactive "$_HI_SSHD_IMAGE" /bin/bash \
@@ -380,12 +364,12 @@ function run_ssh_tests() {
 
   _hi_par_wait
 
-  [ "$_HI_NESTED_OK" -ne 1 ] ||
+  ! _hi_built debian-nested ||
     _hi_case _hi_installed_session_is_ours installed-nested-interactive \
       "$_HI_WORKDIR/installed-nested-interactive.interactive.out" /home/hitest/opt/nested/say-hi
 
   # the forced-command cases' other half - see _hi_forced_session_is_the_hosts
-  if [ "$_HI_DEBIAN_OK" -eq 1 ]; then
+  if _hi_built sshd; then
     for _hi_forced in forced-true forced-id notty-forced; do
       _hi_case _hi_forced_session_is_the_hosts "$_hi_forced" "$_HI_WORKDIR/$_hi_forced.ssh.out"
     done
@@ -397,21 +381,10 @@ function run_ssh_tests() {
   # through it, and both transcripts have to be clean as well. They are files
   # the two bash32 cases wrote, so this reads them after the batch rather than
   # racing them inside it.
-  if [ "$_HI_BASH32_OK" -eq 1 ]; then
+  if _hi_built bash32; then
     _hi_case _hi_transcript_is_clean bash32 "$_HI_WORKDIR/bash32.ssh.out"
     _hi_case _hi_transcript_is_clean bash32-interactive "$_HI_WORKDIR/bash32-interactive.interactive.out"
   fi
-
-  # $$-suffixed like the container names above: these are this run's images,
-  # and removing bare `hi-sshtest-alpine` would yank the tree out from under a
-  # concurrent run on the same host mid-case. $_HI_SSHD_IMAGE is deliberately
-  # *not* removed - it's shared with ssh_disconnect_test.sh so a full run
-  # builds it once rather than twice.
-  # the alpine tags come from the build loop above, so a variant added there
-  # is cleaned up without a second list to remember
-  docker image rm -f "${_HI_SSH_IMAGES[@]}" \
-    "hi-sshtest-bash32-$$" "hi-sshtest-debian-installed-$$" \
-    "hi-sshtest-debian-nested-$$" >/dev/null 2>&1 || true
 
   _hi_suite_end "" \
     "hi's ssh path survived every login shell tested ($_HI_TOTAL cases)" \

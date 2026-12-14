@@ -16,16 +16,19 @@ source "${_HI_TEST_LIB:-${BASH_SOURCE[0]%/*}/../test_lib.sh}"
 # _hi_addtag_fixture <name> - a tree with scripts/, and a home whose ssh
 # config tags web1, leaves web2 bare, covers *.prod by a wildcard only, and
 # Includes one more file. Prints the home, which is also the fixture's
-# _HI_HOME.
+# _HI_HOME. Built once a suite, its ssh config last, and copied per case.
 function _hi_addtag_fixture() {
-  local home
-  home="$(_hi_scratch_tree "$1" common config load.sh hi.sh link:scripts)"
-  mkdir -p "$home/.ssh/config.d"
-  printf '%s\n' 'Include config.d/*' '# Tags: old' 'Host web1' '  HostName 10.0.0.1' '' \
-    'Host web2' '  HostName 10.0.0.2' '' 'Host *.prod' '  User deploy' >"$home/.ssh/config"
-  printf 'Host inc1\n' >"$home/.ssh/config.d/01-inc"
-  chmod 600 "$home/.ssh/config"
-  printf '%s' "$home"
+  local tpl="${_HI_SUITE_WORKDIR:-$_HI_WORKDIR}/addtag-template"
+  [ -f "$tpl/.ssh/config" ] || {
+    _HI_WORKDIR="${_HI_SUITE_WORKDIR:-$_HI_WORKDIR}" _hi_scratch_tree addtag-template common config load.sh hi.sh link:scripts >/dev/null
+    mkdir -p "$tpl/.ssh/config.d"
+    printf 'Host inc1\n' >"$tpl/.ssh/config.d/01-inc"
+    printf '%s\n' 'Include config.d/*' '# Tags: old' 'Host web1' '  HostName 10.0.0.1' '' \
+      'Host web2' '  HostName 10.0.0.2' '' 'Host *.prod' '  User deploy' >"$tpl/.ssh/config"
+    chmod 600 "$tpl/.ssh/config"
+  }
+  cp -R "$tpl" "$_HI_WORKDIR/$1" || return 1
+  printf '%s' "$_HI_WORKDIR/$1"
 }
 
 # _hi_addtag_run <home> <args...>

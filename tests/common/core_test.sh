@@ -719,7 +719,7 @@ function _hi_shell_agrees() {
   local script="$1" a b
   a="$(_hi_in_shell bash "$script")"
   b="$(_hi_in_shell zsh "$script")"
-  [ -n "$a" ] && [ "$a" = "$b" ]
+  [ -n "$a" ] && [ "$a" = "$b" ] || _hi_because "bash said [$a], zsh said [$b], to: $script"
 }
 
 # _hi_elapsed's shell arithmetic gives awk's %.3f: integers, six and nine
@@ -755,10 +755,8 @@ function test_sum_matches_awk() {
 # blank (BSD's) and all
 function test_du_size_drops_a_flag_du_refuses() {
   local bin="$_HI_WORKDIR/du-bsd" got
-  mkdir -p "$bin"
-  printf '%s\n' '#!/bin/sh' 'case " $* " in *" --apparent-size "*) echo "du: illegal option" >&2; exit 1 ;; esac' \
-    'printf " 12K\tx\n 34K\ttotal\n"' >"$bin/du"
-  chmod +x "$bin/du"
+  _hi_script "$bin/du" '#!/bin/sh' 'case " $* " in *" --apparent-size "*) echo "du: illegal option" >&2; exit 1 ;; esac' \
+    'printf " 12K\tx\n 34K\ttotal\n"'
   got="$(
     unset _HI_DU_FLAGS
     PATH="$bin:$PATH" _hi_du_size x
@@ -769,9 +767,7 @@ function test_du_size_drops_a_flag_du_refuses() {
 
 function test_du_size_keeps_a_flag_du_takes() {
   local bin="$_HI_WORKDIR/du-gnu" got
-  mkdir -p "$bin"
-  printf '%s\n' '#!/bin/sh' 'case " $* " in *" --apparent-size "*) printf "56K\tx\n78K\ttotal\n" ;; *) printf "1K\ttotal\n" ;; esac' >"$bin/du"
-  chmod +x "$bin/du"
+  _hi_script "$bin/du" '#!/bin/sh' 'case " $* " in *" --apparent-size "*) printf "56K\tx\n78K\ttotal\n" ;; *) printf "1K\ttotal\n" ;; esac'
   got="$(
     unset _HI_DU_FLAGS
     PATH="$bin:$PATH" _hi_du_size x

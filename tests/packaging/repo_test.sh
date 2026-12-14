@@ -65,8 +65,7 @@ function _hi_repo_keys() {
   _hi_track_dir "$gnupg"
   chmod 700 "$gnupg"
   _hi_gpg_test_key "$gnupg" 'say-hi test <test@example.invalid>' "$err" rsa4096 sign never || return 1
-  GNUPGHOME="$gnupg" gpg --batch --quiet --armor --export-secret-keys >"$_HI_WORKDIR/gpg.key"
-  GNUPGHOME="$gnupg" gpg --batch --quiet --armor --export >"$_HI_WORKDIR/gpg.asc"
+  _hi_gpg_export_key "$gnupg" "$_HI_WORKDIR/gpg" "$err" || return 1
   gpgconf --homedir "$gnupg" --kill all >/dev/null 2>&1 || true
   openssl genrsa -out "$_HI_WORKDIR/apk.rsa" 4096 2>/dev/null
 }
@@ -290,9 +289,6 @@ function run_repo_tests() {
   else
     _hi_skip "[clients]" "no repository to subscribe to"
   fi
-  # recorded whether or not the build succeeded: a half-built tag still wants
-  # removing, and `image rm -f` on a name that never existed is a no-op
-  docker image rm -f "$_HI_APT_IMAGE" >/dev/null 2>&1 || true
   _hi_suite_end "" \
     "every client installed say-hi $_HI_CUR_VERSION from the repository, signatures verified ($_HI_TOTAL cases)" \
     "the package repository FAILED: $_HI_FAILED/$_HI_TOTAL cases"

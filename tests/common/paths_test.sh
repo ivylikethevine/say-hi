@@ -219,12 +219,13 @@ function _hi_bare_home() {
 }
 
 # Print $1's value from a child shell that went through core.sh, with
-# $_HI_CONFIG_DIR pointed at $2 and $HOME at a directory holding no config of
-# anyone's.
+# $_HI_CONFIG_DIR pointed at $2, $HOME at a directory holding no config of
+# anyone's, and any NAME=VALUE after them exported.
 function _hi_resolved() {
   local home
   home="$(_hi_bare_home)"
-  HOME="$home" XDG_CONFIG_HOME="$home/.config" _HI_CONFIG_DIR="$2" bash -c \
+  # shellcheck disable=SC2016 # ${!1} is the child bash's to expand, not ours
+  HOME="$home" XDG_CONFIG_HOME="$home/.config" _HI_CONFIG_DIR="$2" env "${@:3}" bash -c \
     'source "$_HI_HOME/say-hi/common/core.sh"; printf "%s" "${!1}"' _ "$1"
 }
 
@@ -300,15 +301,12 @@ function test_an_exported_path_does_not_survive() {
   rm -f "$dir/settings.sh"
   for i in "${!_HI_OVERLAY_PATH_VARS[@]}"; do
     var="${_HI_OVERLAY_PATH_VARS[i]}"
-    # shellcheck disable=SC2016 # ${!1} is the child bash's to expand, not ours
-    got="$(HOME="$(_hi_bare_home)" XDG_CONFIG_HOME="$(_hi_bare_home)/.config" _HI_CONFIG_DIR="$dir" env "$var=/anywhere/hi-$i" bash -c \
-      'source "$_HI_HOME/say-hi/common/core.sh"; printf "%s" "${!1}"' _ "$var")"
+    got="$(_hi_resolved "$var" "$dir" "$var=/anywhere/hi-$i")"
     [ "$got" = "$dir/${_HI_OVERLAY_PATH_FILES[i]}" ] || _hi_because "$var kept an exported path over the overlay's copy: $got" || return 1
     want="$_HI_ROOT/config/${_HI_OVERLAY_PATH_FILES[i]}"
     [ -f "$want" ] || want=""
-    # shellcheck disable=SC2016 # same again, against no overlay at all
-    got="$(HOME="$(_hi_bare_home)" XDG_CONFIG_HOME="$(_hi_bare_home)/.config" _HI_CONFIG_DIR="$_HI_WORKDIR/no-such-overlay" env "$var=/anywhere/hi-$i" bash -c \
-      'source "$_HI_HOME/say-hi/common/core.sh"; printf "%s" "${!1}"' _ "$var")"
+    # same again, against no overlay at all
+    got="$(_hi_resolved "$var" "$_HI_WORKDIR/no-such-overlay" "$var=/anywhere/hi-$i")"
     [ "$got" = "$want" ] || _hi_because "$var kept an exported path over the tree's copy: $got" || return 1
   done
 }

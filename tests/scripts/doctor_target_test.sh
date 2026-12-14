@@ -332,7 +332,6 @@ function test_install_section_warns_about_an_unwired_shell_and_a_missing_link() 
 # left alone on purpose: a plain row, not a warning
 function test_install_section_leaves_an_unused_shell_alone() {
   local home="$_HI_WORKDIR/inst-unused" out rc=0
-  mkdir -p "$home"
   out="$(_hi_doctor_install_out "$home" SHELL=/bin/sh)" || rc=$?
   [ "$rc" -eq 0 ] && [[ "$out" == *"not wired - not your login shell, and no ~/.bashrc (hi --install --shell bash wires it)"* ]] || _hi_why rc out
 }

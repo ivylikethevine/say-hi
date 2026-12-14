@@ -183,7 +183,11 @@ function _hi_framework_probe() {
   editors) printf '%s\n' "f=; vim -es \"+call writefile([get(g:, 'hi_vim', 'none') . has('nvim')], '/tmp/hivim')\" +qa; grep -qsx HIVIM0 /tmp/hivim || f=\"\$f vim\"; nvim --headless \"+lua vim.fn.writefile({tostring(vim.g.hi_nvim) .. tostring(vim.g.hi_vim)}, '/tmp/hinvim')\" +q; grep -qsx HINVIMnil /tmp/hinvim || f=\"\$f nvim\"; command nvim --headless \"+lua vim.fn.writefile({tostring(vim.g.hi_nvim) .. tostring(vim.g.hi_vim)}, '/tmp/hibare')\" +q; grep -qsx HINVIMnil /tmp/hibare || f=\"\$f nvim-bare\"; test -z \"\$f\" && printf 'HI_FW-%s\\n' CLEAN || printf 'HI_FW-%s\\n' \"LOST:\$f\"" ;;
   # ...and the same from a tree a release ships (_hi_release_tree): the
   # session carries the version stamped into it as well
-  editors-release) printf '%s\n' "f=; [ \"\${_HI_RELEASE:-}\" = 0.0.0-hitest ] || f=\"\$f release\"; vim -es \"+call writefile([get(g:, 'hi_vim', 'none') . has('nvim')], '/tmp/hivim')\" +qa; grep -qsx HIVIM0 /tmp/hivim || f=\"\$f vim\"; nvim --headless \"+lua vim.fn.writefile({tostring(vim.g.hi_nvim) .. tostring(vim.g.hi_vim)}, '/tmp/hinvim')\" +q; grep -qsx HINVIMnil /tmp/hinvim || f=\"\$f nvim\"; command nvim --headless \"+lua vim.fn.writefile({tostring(vim.g.hi_nvim) .. tostring(vim.g.hi_vim)}, '/tmp/hibare')\" +q; grep -qsx HINVIMnil /tmp/hibare || f=\"\$f nvim-bare\"; test -z \"\$f\" && printf 'HI_FW-%s\\n' CLEAN || printf 'HI_FW-%s\\n' \"LOST:\$f\"" ;;
+  editors-release)
+    local e
+    e="$(_hi_framework_probe editors)"
+    printf '%s\n' "f=; [ \"\${_HI_RELEASE:-}\" = 0.0.0-hitest ] || f=\"\$f release\"; ${e#f=; }"
+    ;;
   # the nofish case, on a target with no fish: a tmux server on the carried
   # config has the client's mark and no fish for a shell, the carried zellij
   # config lost its default_shell and every file: plugin, the layout's bar is
@@ -322,7 +326,6 @@ function _hi_build_frameworks() {
       --build-arg "FRAMEWORK=$label" --build-arg "PKGS=$pkgs" \
       -f "$(_hi_dockerfile framework)" "$_HI_ROOT/tests/dockerfiles"
   done
-  mkdir -p "$ctx"
   _hi_sshd_entrypoint "$ctx" /bin/sh
   _hi_fw_bg tools --build-arg "PKGS=$_HI_TOOLS_PKGS" -f "$(_hi_dockerfile sshd-alpine)" "$ctx"
   # ...and the same Alpine with tmux and zellij and no fish, for the nofish
@@ -535,11 +538,6 @@ function run_framework_tests() {
   # ask for it
   _hi_fw_case nofish nofish /bin/ash nofish
   _hi_par_wait
-
-  for spec in "${_HI_FRAMEWORKS[@]}"; do
-    docker image rm -f "hi-fwtest-${spec%%:*}-$$" >/dev/null 2>&1 || true
-  done
-  docker image rm -f "hi-fwtest-tools-$$" "hi-fwtest-nofish-$$" >/dev/null 2>&1 || true
 
   _hi_suite_end "" \
     "hi coexists with every framework tested ($_HI_TOTAL cases)" \

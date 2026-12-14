@@ -21,17 +21,14 @@ source "${_HI_TEST_LIB:-${BASH_SOURCE[0]%/*}/../test_lib.sh}"
 # shellcheck source=../../hi.sh
 source "$_HI_LAUNCHER"
 
-# core.sh's answer for a set of names, from a subshell so the suite's own glyph
-# choice is untouched. <prefix> is the core-side variable family.
-function _hi_core_values() {
-  local prefix="$1" ascii="$2" name
-  shift 2
+# _hi_core_glyph <ascii> <NAME> - core.sh's $_HI_GLYPH_<NAME> under that
+# _HI_ASCII, from a subshell so the suite's own glyph choice is untouched
+function _hi_core_glyph() {
+  local v="_HI_GLYPH_$2"
   (
-    _HI_ASCII="$ascii"
+    _HI_ASCII="$1"
     _hi_choose_glyphs
-    for name in "$@"; do
-      eval "printf '%s=%s\n' \"$name\" \"\${$prefix$name}\""
-    done
+    printf '%s' "${!v}"
   )
 }
 
@@ -66,7 +63,7 @@ function test_fish_ascii_glyphs_match_core() {
   for pair in "${_HI_FISH_GLYPH_ROLES[@]}"; do
     role="${pair%%:*}"
     name="${pair#*:}"
-    want="$want$role=$(_hi_core_values _HI_GLYPH_ 1 "$name" | sed 's/^[A-Z_]*=//')"$'\n'
+    want="$want$role=$(_hi_core_glyph 1 "$name")"$'\n'
   done
   _hi_fish_agrees "ascii glyphs" "$(_hi_fish_settings char)" "$(printf '%s' "$want")" || _hi_why want
 }
@@ -84,8 +81,7 @@ function test_fish_colors_match_core() {
     fish_name="$(_hi_fish_settings color | sed -n "s/^$role=//p")"
     [ -n "$fish_name" ] || _hi_because "config.fish sets no color for $role" || return 1
     got="$(_hi_color_escape "$fish_name")"
-    eval "want=\"\${$var}\""
-    want="$(_hi_rendered "$want")"
+    want="$(_hi_rendered "${!var}")"
     [ "$got" = "$want" ] || mismatch="$mismatch $role($fish_name vs $var)"
   done
   [ -z "$mismatch" ] || _hi_because "color roles disagree:$mismatch"
@@ -130,19 +126,15 @@ function test_fallback_prompt_carries_user_host_and_color() {
   [[ "$ps1" == *'\$ "'* && "$ps1" != *'$('* ]] || _hi_why ps1
 }
 
-# the separator is a setting everywhere else, so it is one here too
-function test_fallback_prompt_honors_the_separator_setting() {
-  local got
-  got="$(_HI_PROMPT_END_BASH='>>' DOMAIN=hitest@myhost _hi_fallback_prompt)"
-  [[ "$got" == *'>> "'* ]] || _hi_why got
-}
-
-# ...and the bash-less prompt takes bash's own separator, not one of its own:
-# the two look alike on purpose, and one row fewer to freeze
+# the separator is a setting everywhere else, so it is one here too, and the
+# bash-less prompt takes bash's own, not one of its own: the two look alike on
+# purpose, and one row fewer to freeze
 function test_fallback_prompt_takes_the_bash_separator() {
-  local got
-  got="$(_HI_PROMPT_END_BASH='%%' DOMAIN=hitest@myhost _hi_fallback_prompt)"
-  [[ "$got" == *'%% "'* ]] || _hi_why got
+  local got end
+  for end in '>>' '%%'; do
+    got="$(_HI_PROMPT_END_BASH="$end" DOMAIN=hitest@myhost _hi_fallback_prompt)"
+    [[ "$got" == *"$end \""* ]] || _hi_why end got || return 1
+  done
 }
 
 function test_fallback_prompt_respects_the_toggle() {
@@ -253,8 +245,8 @@ function test_fish_env_truncation_matches_core() {
     missing="$missing env_prompt.sh:width"
   utf8="$(sed -n 's/^set -g _hi_env_ellipsis \(.*\)$/\1/p' "$_HI_ROOT/common/config.fish")"
   ascii="$(sed -n "s/^ *set -g _hi_env_ellipsis '\(.*\)'\$/\1/p" "$_HI_ROOT/common/config.fish")"
-  want_utf8="$(_hi_core_values _HI_GLYPH_ 0 ELLIPSIS | sed 's/^[A-Z_]*=//')"
-  want_ascii="$(_hi_core_values _HI_GLYPH_ 1 ELLIPSIS | sed 's/^[A-Z_]*=//')"
+  want_utf8="$(_hi_core_glyph 0 ELLIPSIS)"
+  want_ascii="$(_hi_core_glyph 1 ELLIPSIS)"
   [ "$utf8" = "$want_utf8" ] || missing="$missing ellipsis($utf8 vs $want_utf8)"
   [ "$ascii" = "$want_ascii" ] || missing="$missing ascii-ellipsis($ascii vs $want_ascii)"
   [ -z "$missing" ] || _hi_because "truncation disagrees:$missing"
@@ -280,7 +272,6 @@ function run_hi_prompt_tests() {
 
   _hi_h2 "Testing: the bash-less prompt"
   _hi_check "Carries user, host, color, and separator" test_fallback_prompt_carries_user_host_and_color
-  _hi_check "_HI_PROMPT_END_BASH applies here too" test_fallback_prompt_honors_the_separator_setting
   _hi_check "_HI_PROMPT_END_BASH is the sh prompt's too" test_fallback_prompt_takes_the_bash_separator
   _hi_check "_HI_DISABLE_PROMPT skips it" test_fallback_prompt_respects_the_toggle
   _hi_check_requires dash "Renders in a real dash" test_fallback_prompt_renders_in_dash

@@ -31,10 +31,20 @@ export MSYS2_ENV_CONV_EXCL="${MSYS2_ENV_CONV_EXCL:+$MSYS2_ENV_CONV_EXCL;}GNUPGHO
 #
 # tests/lib/fixtures.sh's _hi_scratch_tree, with scripts/ linked into the
 # payload - what makes --update reachable at all; _hi_subcmd_run (same
-# file) runs hi.sh as a process against the result.
+# file) runs hi.sh as a process against the result. Built once a suite and
+# copied per case, the copy's two remotes pointed at its own origin.git.
 function _hi_update_fixture() {
+  local home="$_HI_WORKDIR/$1" tpl="${_HI_SUITE_WORKDIR:-$_HI_WORKDIR}/upd-template"
+  [ -f "$tpl/.built" ] || _hi_update_template || return 1
+  cp -R "$tpl" "$home" && git -C "$home/say-hi" remote set-url origin "$home/origin.git" &&
+    git -C "$home/work" remote set-url origin "$home/origin.git" || return 1
+  printf '%s' "$home"
+}
+
+# _hi_update_template - _hi_update_fixture's tree, in the suite's directory
+function _hi_update_template() {
   local home tree work
-  home="$(_hi_scratch_tree "$1" common config load.sh hi.sh link:scripts)"
+  home="$(_HI_WORKDIR="${_HI_SUITE_WORKDIR:-$_HI_WORKDIR}" _hi_scratch_tree upd-template common config load.sh hi.sh link:scripts)"
   tree="$home/say-hi"
   work="$home/work"
   (
@@ -57,7 +67,7 @@ function _hi_update_fixture() {
     git -c tag.gpgsign=false tag v0.0.2
     git push -q origin main --tags
   ) >/dev/null 2>&1 || return 1
-  printf '%s' "$home"
+  : >"$home/.built"
 }
 
 # _hi_update_run <home> <args...> - _hi_subcmd_run with _HI_UPDATE_UNSIGNED=1:
