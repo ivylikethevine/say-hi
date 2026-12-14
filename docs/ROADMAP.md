@@ -14,83 +14,44 @@ As of 2026-12-13, branch `dev`.
   from the maintainer's own run on 2026-12-13, which no session can read: a
   restore from the offline copy verified against `packaging/gpg/say-hi.asc`,
   and the everyday keyring lists no secret key.
-- 13 and 14 are open and nothing blocks them. 2 and 4 to 6 wait on something outside
-  this checkout: the 1.0.0 tag (2), or an upstream account or review (4 to
-  6).
-- `rerun-timeouts.yml` is deleted on `dev`, uncommitted, with the exception
-  `packaging_ci_workflows` made for it; no suite has run over that. Until the
-  shared CI files' next sync lands, `codeql.yml` and `tool-versions.yml` keep
-  their `dns-experiment` step and `release-note.yml` its `audit`, which
-  [CONTRIBUTING.md](CONTRIBUTING.md#what-a-review-will-bounce-on) already
-  leaves out; `test_every_job_starts_with_harden_runner` drops its pass for
-  that step once it has.
-- The review of `docs/` of 2026-12-10 (22 docs; `docs/tapes/` and
-  `docs/plans/` left out) is closed: every finding is applied, or declined
-  under Decisions. The fast, ci, lint and bench groups passed over the first
-  twenty-one on 2026-12-13 (16CPU/60GB): 64 suites and 2612 cases, 385 lint
-  checks, and the bench group's 10. Over the last twenty-three, which move
-  two rows of `scripts/settings`, prettier, markdownlint, typos, mandoc and
-  the offline link check passed that day, and no suite has run.
-- CI passed on `main` on 2026-12-10, on the merge that brought
-  `common/nano.sh`, and on its pull request before it: the container suites on
-  the repinned test images, the coverage sweep on the moved actions and
-  bashcov 4.0.3, and the two checks that pull request's earlier run of the day
-  had failed, the macOS fast suites and a coverage shard.
-- The fast, ci, lint and bench groups passed here the same day, before that
-  merge (16CPU/60GB): 64 suites and 2612 cases, 385 lint checks, and the bench
-  group's 10, the cases for the five dev tools, `common/nano.sh` and zsh's
-  login files among them.
-- RELEASING.md's two GPG blocks ran here the same day with a probe identity,
-  under an everyday agent set to `no-allow-loopback-pinentry`: the restore
-  verified against the exported public half, no keyring was left in `/tmp`,
-  and `~/.gnupg` held no probe key.
-- The e2e group ran here the same day: nine suites of ten passed, the ssh,
-  relay, keep and framework sessions among them. `repo` failed in
-  `packaging/mkrepo.sh` under a rootless docker: its container's `chown` to
-  the caller's ids leaves `repodata/` to a subordinate id there, and gpg
-  cannot write the signature beside it.
-- Of the backends group, `kube` passed here that day; `podman`, `nerdctl`
-  and `nomad` skipped, none of them installed or reachable on this machine.
+- 13 (fish's `sudo` keeps sudo's reset environment) and 15 (the
+  harden-runner test's `dns-experiment` pass) are done and in
+  [CHANGELOG.md](CHANGELOG.md); 14 is written, uncommitted, and waits on a
+  real login. 2 and 4 to 6 wait on something outside this checkout: the
+  1.0.0 tag (2), or an upstream account or review (4 to 6).
+- Over all three, here on 2026-12-13 (16CPU/60GB), `tests/check.sh --fast`,
+  the fast and ci groups (64 suites, 2605 cases), the lint group (383 checks)
+  and the bench group's 10 passed, none skipped.
+- CI passed on `main` on 2026-12-13 at `bf0bc30`, which holds the closed
+  review of `docs/`, the deleted `rerun-timeouts.yml`, the shared CI files'
+  sync, the finished simplify pass and the `packaging/mkrepo.sh` fix: CI,
+  CodeQL, coverage, the image scan, the link check and tool versions.
+- The sync took the `dns-experiment` step out of `codeql.yml` and
+  `tool-versions.yml` and the `audit` out of `release-note.yml`; the test's
+  pass for that step is 15.
+- Here on 2026-12-13 (16CPU/60GB), before that merge: the fast group (58
+  suites, 2407 cases) and the lint group (385 checks) passed after the
+  simplify pass; the e2e group's `repo` passed all eight cases under a
+  rootless docker over the `mkrepo.sh` fix, and its other nine suites passed
+  before it. Of the backends group, `kube` passed; `podman`, `nerdctl` and
+  `nomad` skipped, none installed or reachable on this machine.
+- RELEASING.md's two GPG blocks ran here on 2026-12-10 with a probe identity:
+  the restore verified against the exported public half, and no keyring or
+  probe key was left behind.
 - Not run: a connect on from a session to a second target; the podman,
   nerdctl and nomad suites over a session's login zsh.
 - Not measured on a Mac: that a login zsh there puts Homebrew's nano first,
   and `nano` and `$EDITOR` through `common/nano.sh` in a real session. CI's
   macOS runner did show `/usr/bin/nano` as a link beside `/usr/bin/pico`.
-- The whole-tree simplify pass is done, its plan deleted. Its closing run here
-  on 2026-12-13: the fast group (58 suites, 2407 cases) and the lint group
-  (385 checks) passed, and the e2e group nine suites of ten, `repo` failing
-  under the rootless docker as above.
-- `packaging/mkrepo.sh` now hands a container's files back to the ids that
-  own the mount as the container sees them, which is the caller under a
-  rootful daemon and a rootless one alike. Over it, under the rootless
-  docker that day, `repo` passed all eight cases, after a first run whose dnf
-  client failed on `mirrors.kernel.org`'s `updates` metadata.
 - Open questions: when the 1.0.0 tag is cut, and whether 2 lands before it.
 
 ## Order of work
 
-- 13, which nothing blocks.
-- 14, after its read of how to tell a running daemon without connecting.
+- 14, once a real login shows it.
 - 2, with the 1.0.0 tag.
 - 4, 5 and 6 after it, each when its upstream allows.
 
 ## Now
-
-### 13. fish's `sudo` wrapper keeps the whole environment (S)
-
-Under `_HI_SUDO_ALIAS=1`, `common/config.fish`'s `sudo` runs a fish function
-through `command sudo -E fish -c …`, so the command under it runs as root with
-every variable of the session, where bash's and zsh's alias keeps sudo's
-reset. A function that wraps `docker` then reaches the daemon `$DOCKER_HOST`
-names, a rootless one included, in place of the system's.
-
-- **Do:** pass only the wrapper's two variables
-  (`--preserve-env=hi_sudo_fn,function_src` in place of `-E`), once the
-  oldest sudo a target may have is checked to take the list form; add a case
-  where a function wraps a command and a variable is exported, and the
-  command sees the function and not the variable.
-- **Ticks when:** the wrapper passes only those two variables and a case
-  holds it.
 
 ### 14. The header's container count wakes a socket-activated daemon (S)
 
@@ -102,15 +63,24 @@ runs from the first terminal of a login, with no container to count. Seen on
 2026-12-13 with a rootless docker, started in the second a login's first
 terminal opened.
 
-- **Do:** probe a backend only where its daemon already runs, and leave the
-  cell out where it doesn't, as for a backend that never answered. To settle
-  first: how to tell without connecting (the daemon's process, its pid file,
-  or the socket's own unit), for docker rootful and rootless, podman and
-  nerdctl, on Linux and macOS, and what that check costs a shell's start; a
-  daemon with no socket activation keeps today's count. Add a case where the
-  socket listens with no daemon behind it and the probe makes no connection.
-- **Ticks when:** a shell's start connects to no container socket whose daemon
-  is not running, and a case holds it.
+- **Done, unticked:** each container lane first resolves its CLI's unix
+  socket (docker's `DOCKER_HOST` or `/var/run/docker.sock`, podman's
+  `CONTAINER_HOST`, nerdctl's `CONTAINERD_ADDRESS` or containerd's default)
+  and asks `systemctl list-sockets`, in the user's scope for a path under
+  `$XDG_RUNTIME_DIR`, which service that socket starts; where that service is
+  not active, the lane writes nothing and the cell is left out. The socket's
+  own unit was chosen over a pid file or a process scan, which differ per
+  daemon and setup. Without systemd, on macOS, for a docker context, a TCP or
+  ssh endpoint, or local podman (no daemon) the count is as before. The check
+  runs inside the lane, in the background: two `systemctl` calls where a
+  socket is found, not measured. `header`'s
+  `test_identity_leaves_a_sleeping_socket_unconnected` runs a stub systemctl
+  whose service is inactive and then active: docker never runs in the first,
+  and is counted in the second.
+- **Ticks when:** a login on the rootless docker behind
+  `docker-proxy.socket`, with this header, leaves `docker-proxy.service`
+  inactive until docker is first used. The `header` suite passed over it on
+  2026-12-13.
 
 ## On hold
 

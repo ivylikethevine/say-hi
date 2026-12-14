@@ -217,14 +217,16 @@ set -gx fish_color_host $__hi_color_host
 set -gx fish_color_host_remote $fish_color_host
 
 # wrapper so aliases (functions, in fish) work under sudo; args ride fish's own
-# argv after --, never a re-parsed string - that invites injection. Opt-in with
+# argv after --, never a re-parsed string - that invites injection. Only the
+# wrapper's two variables cross (sudo 1.8.21's list form), so the command keeps
+# sudo's reset environment, as under bash's and zsh's alias. Opt-in with
 # _HI_SUDO_ALIAS=1, the same setting as common/aliases.sh's sudo alias.
 if test "$_HI_SUDO_ALIAS" = 1
   function sudo
     if functions -q -- "$argv[1]"
       set -lx hi_sudo_fn $argv[1]
       set -lx function_src (string join "\n" (string escape --style=var (functions -- $hi_sudo_fn)))
-      command sudo -E fish -c 'string unescape --style=var (string split "\n" $function_src) | source; $hi_sudo_fn $argv' -- $argv[2..]
+      command sudo --preserve-env=hi_sudo_fn,function_src fish -c 'string unescape --style=var (string split "\n" $function_src) | source; $hi_sudo_fn $argv' -- $argv[2..]
     else
       command sudo $argv
     end

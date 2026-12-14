@@ -208,6 +208,29 @@ function test_rc_tool_and_sudo_aliases_are_opt_in() {
   [ -z "$off" ] && [ "$on" = "$names " ] || _hi_because "$shell: off [$off], on [$on]"
 }
 
+# fish's sudo wrapper hands sudo only its own two variables, so a function's
+# command runs in sudo's reset environment, as under bash's and zsh's alias.
+# The stub sudo resets as env_reset does, keeping what --preserve-env names
+# (and everything under -E); the function's command prints its argument and
+# whether an exported variable of the session reached it.
+function test_fish_sudo_wrapper_keeps_the_reset_environment() {
+  local out stubs
+  stubs="$(_hi_stub_bin sudo 'case "$1" in
+-E) shift; exec "$@" ;;
+--preserve-env=*) keep=",${1#*=},"; shift ;;
+*) keep=, ;;
+esac
+for v in $(env | sed -n "s/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p"); do
+  case "$keep,PATH,HOME,TERM," in *",$v,"*) ;; *) unset "$v" ;; esac
+done
+exec "$@"'):$(_hi_stub_bin hi-sudo-probe 'printf "%s:%s" "$1" "${HI_SUDO_SECRET-gone}"')"
+  out="$(_hi_rc_shell dumb fish 'source $_HI_HOME/say-hi/common/config.fish 2>/dev/null
+    function hiprobe; hi-sudo-probe $argv; end
+    set -gx HI_SUDO_SECRET leaked
+    sudo hiprobe "a b" 2>&1' "PATH=$stubs:$PATH" _HI_SUDO_ALIAS=1)"
+  [ "$out" = "a b:gone" ] || _hi_because "want [a b:gone] (the function ran, the variable stayed out), got [$out]"
+}
+
 # No marks off a terminal, on TERM=dumb, or beside a terminal's own
 # integration (kitty's, here), and OSC 7 carries the cwd percent-encoded
 function test_bash_marks_only_where_they_belong() {
@@ -814,6 +837,7 @@ function run_rc_tests() {
   _hi_check "[bash] the tool and sudo aliases are opt-in" test_rc_tool_and_sudo_aliases_are_opt_in bash
   _hi_check_requires zsh "[zsh] the tool and sudo aliases are opt-in" test_rc_tool_and_sudo_aliases_are_opt_in zsh
   _hi_check_requires fish "[fish] the tool and sudo aliases are opt-in" test_rc_tool_and_sudo_aliases_are_opt_in fish
+  _hi_check_requires fish "[fish] sudo's wrapper keeps sudo's reset environment" test_fish_sudo_wrapper_keeps_the_reset_environment
   _hi_check "A failing settings.sh line, and the caller's set -u, survive" test_rc_keeps_the_callers_shell_options bash
   _hi_check_requires zsh "...in zsh too" test_rc_keeps_the_callers_shell_options zsh
   _hi_check "An EXIT trap closes the last prompt mark" test_bash_exit_trap_closes_the_prompt_mark
