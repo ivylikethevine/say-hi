@@ -209,7 +209,7 @@ function test_multi_alias_host_yields_one_row_each() {
 function test_wildcard_patterns_are_skipped() {
   local out
   out="$(_hi_targets "$_HI_CONFIG" ssh)"
-  ! printf '%s\n' "$out" | grep -qE '^(\*|web-\?)' || _hi_why out
+  ! printf '%s\n' "$out" | grep -E '^(\*|web-\?)' >/dev/null || _hi_why out
 }
 
 function test_lowercase_host_keyword_is_matched() {
@@ -220,7 +220,7 @@ function test_trailing_comment_is_not_a_host() {
   local out
   out="$(_hi_targets "$_HI_CONFIG" ssh)"
   _hi_has_row "$out" commented ssh || _hi_why out || return 1
-  ! printf '%s\n' "$out" | grep -Eq 'trailing|comment,' || _hi_why out
+  ! printf '%s\n' "$out" | grep -E 'trailing|comment,' >/dev/null || _hi_why out
 }
 
 function test_missing_config_is_empty_and_succeeds() {
@@ -301,7 +301,7 @@ function test_ssh_kind_excludes_container_backends() {
   local out
   out="$(_hi_targets "$_HI_CONFIG" ssh)"
   [ -n "$out" ] || _hi_why out || return 1
-  ! printf '%s\n' "$out" | grep -qv $'\tssh$' || _hi_why out
+  ! printf '%s\n' "$out" | grep -v $'\tssh$' >/dev/null || _hi_why out
 }
 
 function test_docker_kind_lists_running_containers() {
@@ -315,9 +315,9 @@ function test_a_backend_switched_off_is_not_listed() {
   local out
   _HI_BACKENDS_OFF=docker _hi_prints "" _hi_targets "$_HI_CONFIG" docker || return 1
   out="$(_HI_BACKENDS_OFF="nomad,docker" _hi_targets "$_HI_CONFIG" all)"
-  ! printf '%s\n' "$out" | grep -q $'\tdocker$' && printf '%s\n' "$out" | grep -q $'\tssh$' || _hi_why out || return 1
+  ! printf '%s\n' "$out" | grep $'\tdocker$' >/dev/null && printf '%s\n' "$out" | grep $'\tssh$' >/dev/null || _hi_why out || return 1
   out="$(_HI_BACKENDS_OFF=all _hi_targets "$_HI_CONFIG" all)"
-  { [ -n "$out" ] && ! printf '%s\n' "$out" | grep -qv $'\tssh$'; } || _hi_why out
+  { [ -n "$out" ] && ! printf '%s\n' "$out" | grep -v $'\tssh$' >/dev/null; } || _hi_why out
 }
 
 # beta's compose label rides in as a third row - the friendlier name a real
@@ -401,7 +401,7 @@ function test_nomad_kind_lists_running_allocs() {
   out="$(_hi_targets "$_HI_CONFIG" nomad)"
   _hi_has_row "$out" abc12345 nomad || _hi_why out || return 1
   # the `nomad job status` header row must not become a target of its own
-  ! printf '%s\n' "$out" | grep -q '^ID' || _hi_why out
+  ! printf '%s\n' "$out" | grep '^ID' >/dev/null || _hi_why out
 }
 
 function test_kube_kind_lists_running_pods() {
@@ -421,7 +421,7 @@ function test_nomad_multi_task_alloc_lists_each_task() {
   _hi_has_row "$out" abc12345/web nomad || _hi_why out || return 1
   _hi_has_row "$out" abc12345/sidecar nomad || _hi_why out || return 1
   _hi_has_row "$out" def67890 nomad || _hi_why out || return 1
-  ! printf '%s\n' "$out" | grep -q '^def67890/' || _hi_why out
+  ! printf '%s\n' "$out" | grep '^def67890/' >/dev/null || _hi_why out
 }
 
 # the same for a pod: more than one container is a real choice and gets
@@ -434,7 +434,7 @@ function test_kube_multi_container_pod_lists_each_container() {
   _hi_has_row "$out" pod-a/app kube || _hi_why out || return 1
   _hi_has_row "$out" pod-a/sidecar kube || _hi_why out || return 1
   _hi_has_row "$out" pod-b kube || _hi_why out || return 1
-  ! printf '%s\n' "$out" | grep -q '^pod-b/' || _hi_why out
+  ! printf '%s\n' "$out" | grep '^pod-b/' >/dev/null || _hi_why out
 }
 
 # The fan-out itself. Three backends that take 0.3s each: started together the
@@ -475,7 +475,7 @@ function test_no_argument_lists_every_kind() {
   out="$(_hi_targets "$_HI_CONFIG")"
   _hi_has_row "$out" alpha ssh || _hi_why out || return 1
   for kind in docker podman nerdctl nomad kube; do
-    printf '%s\n' "$out" | grep -q $'\t'"$kind\$" || _hi_why out kind || return 1
+    printf '%s\n' "$out" | grep $'\t'"$kind\$" >/dev/null || _hi_why out kind || return 1
   done
 }
 
@@ -584,7 +584,7 @@ function test_cache_does_not_leak_its_timestamp() {
   mkdir -p "$dir"
   _hi_targets_cached "$dir" 60 docker >/dev/null
   out="$(_hi_targets_cached "$dir" 60 docker)"
-  ! printf '%s\n' "$out" | grep -qE '^[0-9]+$' || _hi_why out
+  ! printf '%s\n' "$out" | grep -E '^[0-9]+$' >/dev/null || _hi_why out
 }
 
 # The hijack defense only runs on the $TMPDIR/hi-<uid> fallback (every case
@@ -656,7 +656,7 @@ function test_absent_backends_leave_only_ssh_rows() {
   local out
   out="$(PATH="$_HI_TOOLBOX_PATH" _HI_SSH_CONFIG="$_HI_CONFIG" sh "$_HI_TARGETS")" || _hi_why _HI_TOOLBOX_PATH _HI_CONFIG _HI_TARGETS || return 1
   _hi_has_row "$out" alpha ssh || _hi_why out || return 1
-  ! printf '%s\n' "$out" | grep -qv $'\tssh$' || _hi_why out
+  ! printf '%s\n' "$out" | grep -v $'\tssh$' >/dev/null || _hi_why out
 }
 
 # _hi_targets_begin - what every part of this suite starts from, and the tally

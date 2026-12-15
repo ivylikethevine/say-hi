@@ -3,7 +3,7 @@
 # tests/check.sh --fast, then the fast and ci groups, the lint group and the
 # bench group, stopping at the first that fails. Each step's output goes to
 # local/verify/<step>.log, and a row a step to the terminal and
-# local/verify/summary.log.
+# local/verify/summary.log, under a row for the shellcheck on PATH.
 #
 #   bash tests/scratch/verify_pass.sh
 #   bash tests/scratch/verify_pass.sh e2e       # the e2e and backends groups too
@@ -25,6 +25,8 @@ export _HI_HOME="${root%/*}"
 out="$root/local/verify"
 mkdir -p "$out"
 : >"$out/summary.log"
+# the shellcheck on PATH, which a passing lint step does not name
+printf '%-10s %s\n' shellcheck "$(shellcheck --version 2>/dev/null | awk '/^version:/ {print $2}')" | tee -a "$out/summary.log"
 
 # step <name> <command...> - the command into local/verify/<name>.log, its
 # row, and the end of the run where it failed

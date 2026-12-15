@@ -459,7 +459,7 @@ function test_update_refuses_a_dirty_tree() {
   before="$(git -C "$home/say-hi" rev-parse HEAD)"
   _hi_refused "uncommitted changes" _hi_update_run "$home" --update v0.0.2 || _hi_why || return 1
   _hi_prints "$before" git -C "$home/say-hi" rev-parse HEAD || return 1
-  tail -n 1 "$home/say-hi/hi.sh" | grep -q '^# hacked$' || _hi_why home
+  tail -n 1 "$home/say-hi/hi.sh" | grep '^# hacked$' >/dev/null || _hi_why home
 }
 
 # a branch name is not a thing to name: releases are tags

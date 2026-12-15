@@ -24,7 +24,7 @@ function test_legend_names_every_header_color() {
     _HI_PACKAGES_PALETTE="$ramp" _hi_packages_palette
     for entry in "${_HI_YES_NAMES[@]}" "${_HI_NO_NAMES[@]}"; do
       [ -n "$entry" ] || _hi_why entry || return 1
-      printf '%s\n' "${_HI_COLOR_NAMES[@]}" | grep -qx "$entry" || _hi_why entry _HI_COLOR_NAMES || return 1
+      printf '%s\n' "${_HI_COLOR_NAMES[@]}" | grep -x "$entry" >/dev/null || _hi_why entry _HI_COLOR_NAMES || return 1
     done
   done
   _hi_packages_palette || _hi_why
@@ -357,7 +357,7 @@ function test_preview_names_every_group() {
   local g stripped
   stripped="$(_hi_strip_ansi "$_HI_PACKAGES_OUT")"
   for g in core useful deprecated extras platform; do
-    printf '%s\n' "$stripped" | grep -q "^| $g  *| " || _hi_why stripped g || return 1
+    printf '%s\n' "$stripped" | grep "^| $g  *| " >/dev/null || _hi_why stripped g || return 1
   done
 }
 
@@ -365,13 +365,13 @@ function test_preview_names_every_group() {
 # explained, so the render has to carry them
 function test_preview_explains_the_markers() {
   _hi_packages_out || _hi_why || return 1
-  printf '%s\n' "$_HI_PACKAGES_OUT" | grep -qF 'a row marked - speaks only when installed' || _hi_why _HI_PACKAGES_OUT
+  printf '%s\n' "$_HI_PACKAGES_OUT" | grep -F 'a row marked - speaks only when installed' >/dev/null || _hi_why _HI_PACKAGES_OUT
 }
 
 function test_preview_counts_what_it_read() {
   _hi_packages_out || _hi_why || return 1
-  { printf '%s\n' "$_HI_PACKAGES_OUT" | grep -q '14 listed, 8 shown, 2 silent by their table' &&
-    printf '%s\n' "$_HI_PACKAGES_OUT" | grep -q '4 more in groups'; } || _hi_why _HI_PACKAGES_OUT
+  { printf '%s\n' "$_HI_PACKAGES_OUT" | grep '14 listed, 8 shown, 2 silent by their table' >/dev/null &&
+    printf '%s\n' "$_HI_PACKAGES_OUT" | grep '4 more in groups' >/dev/null; } || _hi_why _HI_PACKAGES_OUT
 }
 
 # the check itself is the last thing the preview prints, so a package the

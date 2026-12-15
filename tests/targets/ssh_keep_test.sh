@@ -121,7 +121,7 @@ function _hi_keep_state() {
   zellij)
     # its client list is a header, then a line for each one attached
     # shellcheck disable=SC2016 # the container's sh expands it
-    { docker exec -u hitest "$_HI_KEEPTEST_C" sh -c 'zellij ls -n 2>/dev/null | grep -v "(EXITED" | grep -q "^$1 " || exit 0
+    { docker exec -u hitest "$_HI_KEEPTEST_C" sh -c 'zellij ls -n 2>/dev/null | grep -v "(EXITED" | grep "^$1 " >/dev/null || exit 0
         zellij --session "$1" action list-clients 2>/dev/null' sh "$_HI_KEEP_SESSION" || true; } |
       awk 'NR == 1 { s = "detached" } NR > 1 { s = "attached" } END { printf "%s", s }'
     ;;

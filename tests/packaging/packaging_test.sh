@@ -200,7 +200,7 @@ function test_stamp_writes_the_th_line() {
   d="$(_hi_stamp_fixture)"
   { _hi_stamp --root "$d" --version 9.9.9 --date 2026-01-02 &&
     gzip -dc "$d/usr/share/man/man1/hi.1.gz" |
-    grep -qF '.TH HI 1 "2026-01-02" "say-hi 9.9.9" "User Commands"'; } || _hi_why d
+    grep -F '.TH HI 1 "2026-01-02" "say-hi 9.9.9" "User Commands"' >/dev/null; } || _hi_why d
 }
 
 # a .TH that sed wrote wrong is caught with the line it wrote, not shipped:
@@ -219,7 +219,7 @@ function test_stamp_dates_from_source_date_epoch() {
   local d
   d="$(_hi_stamp_fixture)"
   { SOURCE_DATE_EPOCH=946684800 _hi_stamp --root "$d" --version 1.0.0 &&
-    gzip -dc "$d/usr/share/man/man1/hi.1.gz" | grep -qF '"2000-01-01"'; } || _hi_why d
+    gzip -dc "$d/usr/share/man/man1/hi.1.gz" | grep -F '"2000-01-01"' >/dev/null; } || _hi_why d
 }
 
 # neither --date nor an epoch is a build failure, not a silent `date +%F` -
@@ -414,7 +414,7 @@ function test_lib_sha256_agrees_with_openssl() {
   # the multi-file form keeps sha256sum's "<sum><sep><file>" shape mkpkg
   # depends on; the separator is two spaces on GNU and " *" where the tool
   # opened the file binary - see the note above $_HI_SUMS_NAMES
-  _hi_in_pkglib sha256_lines "$f" "$f" | grep -cE "^[0-9a-f]{64} [ *]" | grep -qx 2 || _hi_why f
+  _hi_in_pkglib sha256_lines "$f" "$f" | grep -cE "^[0-9a-f]{64} [ *]" | grep -x 2 >/dev/null || _hi_why f
 }
 
 function test_lib_b2_is_128_hex_chars() {

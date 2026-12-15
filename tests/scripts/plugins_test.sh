@@ -251,7 +251,7 @@ function test_plugins_says_a_hook_draws_the_prompt() {
 # _hi_plugins_row_has <report> <label> <text> - one row holds both, in either
 # cell: rows sharing a text fold into one, the text as its label
 function _hi_plugins_row_has() {
-  grep -F -- "$2" <<<"$1" | grep -qF -- "$3"
+  grep -F -- "$2" <<<"$1" | grep -F -- "$3" >/dev/null
 }
 
 # the variables section: a row a variable an `env` names, saying whether a

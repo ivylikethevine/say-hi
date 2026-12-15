@@ -43,7 +43,7 @@ function test_add_tag_writes_above_the_host() {
   local home
   home="$(_hi_addtag_fixture addtag-new)"
   _hi_addtag_run "$home" web2 lab >/dev/null || _hi_why home || return 1
-  grep -A1 -x '# Tags: lab' "$home/.ssh/config" | grep -qx 'Host web2' || _hi_why home
+  grep -A1 -x '# Tags: lab' "$home/.ssh/config" | grep -x 'Host web2' >/dev/null || _hi_why home
 }
 
 # a tag already there is replaced, not stacked - the walk reads only one
@@ -52,7 +52,7 @@ function test_add_tag_replaces_an_existing_tag() {
   home="$(_hi_addtag_fixture addtag-replace)"
   _hi_addtag_run "$home" web1 prod >/dev/null || _hi_why home || return 1
   got="$(grep -c '^# Tags:' "$home/.ssh/config")"
-  { [ "$got" -eq 1 ] && grep -A1 -x '# Tags: prod' "$home/.ssh/config" | grep -qx 'Host web1'; } || _hi_why got home
+  { [ "$got" -eq 1 ] && grep -A1 -x '# Tags: prod' "$home/.ssh/config" | grep -x 'Host web1' >/dev/null; } || _hi_why got home
 }
 
 # a host that lives in an Included file is tagged there
@@ -90,7 +90,7 @@ function test_add_tag_tags_a_pattern() {
   local home
   home="$(_hi_addtag_fixture addtag-pattern)"
   _hi_addtag_run "$home" '*.prod' prod >/dev/null || _hi_why home || return 1
-  grep -A1 -x '# Tags: prod' "$home/.ssh/config" | grep -qx 'Host \*.prod' || _hi_why home
+  grep -A1 -x '# Tags: prod' "$home/.ssh/config" | grep -x 'Host \*.prod' >/dev/null || _hi_why home
 }
 
 function test_add_tag_refuses_an_unknown_host_and_a_bad_tag() {
@@ -169,7 +169,7 @@ function test_add_tag_round_trips_through_preview_colors() {
   printf -v esc '%b' "$esc"
   [[ "$out" == *"${esc}web2"* ]] || _hi_because "web2 is not painted brred" || return 1
   out="$(_hi_strip_ansi "$out")"
-  printf '%s\n' "$out" | grep 'web2' | grep -q 'tag:lab' || _hi_why out
+  printf '%s\n' "$out" | grep 'web2' | grep 'tag:lab' >/dev/null || _hi_why out
 }
 
 # --remove-tag takes the line back out, and nothing else
@@ -223,7 +223,7 @@ function test_add_tag_says_when_the_block_carries_a_tag_line() {
   got="$(cat "$home/.ssh/config")"
   [[ "$out" == *"kw has no # Tags: line - its Tag line tags it native"* ]] && [ "$got" = "$before" ] || _hi_why out got home || return 1
   out="$(_hi_addtag_run "$home" kw lab)" || _hi_why home || return 1
-  { [[ "$out" == *"kw's block also carries Tag native"* ]] && grep -A1 -x '# Tags: lab' "$home/.ssh/config" | grep -qx 'Host kw' &&
+  { [[ "$out" == *"kw's block also carries Tag native"* ]] && grep -A1 -x '# Tags: lab' "$home/.ssh/config" | grep -x 'Host kw' >/dev/null &&
     grep -qx '  Tag native' "$home/.ssh/config"; } || _hi_why out home
 }
 

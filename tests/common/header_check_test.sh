@@ -25,7 +25,7 @@ _HI_FAKE_CMD=definitely-not-a-real-hi-test-command-xyz
 # The needle always comes from header.sh's own $_HI_MARK_* rather than a second
 # literal here, so this compares the shipped glyph against itself.
 function _hi_contains() {
-  printf '%s' "$1" | LC_ALL=C grep -qF -- "$2"
+  printf '%s' "$1" | LC_ALL=C grep -F -- "$2" >/dev/null
 }
 
 # The scaffold every check_line case shares: run one row (and optional tier)
@@ -121,7 +121,7 @@ function test_full_check_skips_comments_and_blanks() {
   (
     _HI_PACKAGES="$(_hi_pkg_one comments "# a comment\n$_HI_REAL_CMD = []\n")"
     full_check
-  ) | grep -qF "$_HI_REAL_CMD" || _hi_why _HI_REAL_CMD
+  ) | grep -F "$_HI_REAL_CMD" >/dev/null || _hi_why _HI_REAL_CMD
 }
 
 # the two rows with nothing to say - an absent `-` row, an installed `+` row -

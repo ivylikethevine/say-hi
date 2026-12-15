@@ -37,7 +37,7 @@ function _hi_gate() {
 function _hi_all_gated() {
   local out="$1" want="$2" v
   for v in "${_HI_GATED_VARS[@]}"; do
-    printf '%s\n' "$out" | grep -qxF "$v=$want" || _hi_because "$v is not $want: $(printf '%s\n' "$out" | grep "^$v=")" || return 1
+    printf '%s\n' "$out" | grep -xF "$v=$want" >/dev/null || _hi_because "$v is not $want: $(printf '%s\n' "$out" | grep "^$v=")" || return 1
   done
 }
 
@@ -144,7 +144,7 @@ function _hi_defaults_via() {
 function _hi_none_unset() {
   local out="$1" v
   for v in "${_HI_GATED_VARS[@]}" _HI_DISABLE_LOCAL _HI_REMOTE_SESSION; do
-    printf '%s\n' "$out" | grep -qxF "$v=UNSET" && {
+    printf '%s\n' "$out" | grep -xF "$v=UNSET" >/dev/null && {
       _hi_because "$v is still unset" || return 1
     }
   done

@@ -182,7 +182,7 @@ function test_default_source_still_resolves_to_a_palette_color() {
   local color got
   color="$(_hi_resolve_color hostname plain)"
   got="$(_hi_color_source hostname plain)"
-  { [ "$got" = hash ] && printf '%s\n' "${_HI_COLOR_NAMES[@]}" | grep -qxF "$color"; } || _hi_why got color _HI_COLOR_NAMES
+  { [ "$got" = hash ] && printf '%s\n' "${_HI_COLOR_NAMES[@]}" | grep -xF "$color" >/dev/null; } || _hi_why got color _HI_COLOR_NAMES
 }
 
 function test_colors_names_dedupes_and_skips() {
@@ -209,17 +209,17 @@ function test_colors_rows_are_scoped_to_their_section() {
 }
 
 function test_known_users_includes_the_current_user() {
-  _hi_known_users | grep -qxF "$(whoami)" || _hi_why
+  _hi_known_users | grep -xF "$(whoami)" >/dev/null || _hi_why
 }
 
 function test_known_users_includes_override_names() {
-  _hi_known_users | grep -qxF alice || _hi_why
+  _hi_known_users | grep -xF alice >/dev/null || _hi_why
 }
 
 # LOCALUSER is a placeholder for "whoever is running this", not a login name -
 # listing it verbatim would offer a user that doesn't exist
 function test_known_users_excludes_the_localuser_placeholder() {
-  ! _hi_known_users | grep -qxF LOCALUSER || _hi_why
+  ! _hi_known_users | grep -xF LOCALUSER >/dev/null || _hi_why
 }
 
 function test_known_users_are_deduplicated() {
@@ -231,13 +231,13 @@ function test_known_users_are_deduplicated() {
 function test_known_usertags_lists_only_usertags() {
   local out
   out="$(_hi_colors_names usertag)"
-  printf '%s\n' "$out" | grep -qxF ops || _hi_why out || return 1
+  printf '%s\n' "$out" | grep -xF ops >/dev/null || _hi_why out || return 1
   # work is a hosttag
-  ! printf '%s\n' "$out" | grep -qxF work || _hi_why out
+  ! printf '%s\n' "$out" | grep -xF work >/dev/null || _hi_why out
 }
 
 function test_preview_users_adds_a_row_per_usertag() {
-  _hi_preview_users | grep -qxF ops || _hi_why
+  _hi_preview_users | grep -xF ops >/dev/null || _hi_why
 }
 
 function test_preview_users_are_deduplicated() {
@@ -336,7 +336,7 @@ function test_users_table_renders_override_rows() {
 function test_users_table_lists_hashed_users() {
   _hi_users_out || _hi_why || return 1
   { [[ "$_HI_USERS_OUT" == *defaultuser* ]] &&
-    _hi_strip_ansi "$_HI_USERS_OUT" | grep -q 'defaultuser.*| hash'; } || _hi_why _HI_USERS_OUT
+    _hi_strip_ansi "$_HI_USERS_OUT" | grep 'defaultuser.*| hash' >/dev/null; } || _hi_why _HI_USERS_OUT
 }
 
 # LOCALUSER is a placeholder, not a login name, so its pin renders as its own
@@ -424,7 +424,7 @@ function test_hosts_table_paints_a_tag_behind_a_leading_wildcard() {
   out="$(_HI_SSH_CONFIG="$cfg" _hi_render_hosts_table)" || _hi_why cfg || return 1
   _hi_color_escape_var esc bryellow
   printf -v esc '%b' "$esc"
-  _hi_strip_ansi "$out" | grep -F '| starbehind ' | grep -qF 'tag:work' || _hi_why out || return 1
+  _hi_strip_ansi "$out" | grep -F '| starbehind ' | grep -F 'tag:work' >/dev/null || _hi_why out || return 1
   [[ "$out" == *"${esc}starbehind"* ]] || _hi_because "starbehind is not painted bryellow"
 }
 
@@ -438,9 +438,9 @@ function test_hosts_table_draws_a_usertag_row_only_under_its_tag() {
   _hi_color_escape_var esc brred
   printf -v esc '%b' "$esc"
   [[ "$out" == *"${esc}ops"* ]] || _hi_because "the ops row is not painted brred" || return 1
-  _hi_strip_ansi "$out" | grep -qF 'ops@opsbox' || _hi_why out || return 1
-  { ! _hi_strip_ansi "$out" | grep -qF 'ops@plainbox' &&
-    _hi_strip_ansi "$out" | grep -qF 'solo@plainbox' &&
+  _hi_strip_ansi "$out" | grep -F 'ops@opsbox' >/dev/null || _hi_why out || return 1
+  { ! _hi_strip_ansi "$out" | grep -F 'ops@plainbox' >/dev/null &&
+    _hi_strip_ansi "$out" | grep -F 'solo@plainbox' >/dev/null &&
     _hi_table_is_rectangular "$out"; } || _hi_why out
 }
 
@@ -523,15 +523,15 @@ function test_tables_label_hashed_hosts_hash() {
 # line a user reads to work out which config/colors entry to edit
 function test_tables_name_the_matching_tag() {
   _hi_colors_out || _hi_why || return 1
-  printf '%s\n' "$_HI_COLORS_OUT" | grep -q 'tag:work' || _hi_why _HI_COLORS_OUT
+  printf '%s\n' "$_HI_COLORS_OUT" | grep 'tag:work' >/dev/null || _hi_why _HI_COLORS_OUT
 }
 
 # a pattern pin gets an example row (its glob never appears in targets.sh's
 # list), and a real host it covers joins that same group
 function test_tables_show_a_pattern_pin_example_row() {
   _hi_colors_out || _hi_why || return 1
-  printf '%s\n' "$_HI_COLORS_OUT" | grep -q 'pattern:pat-\*' || _hi_why _HI_COLORS_OUT || return 1
-  printf '%s\n' "$_HI_COLORS_OUT" | grep -q 'pat-1' || _hi_why _HI_COLORS_OUT
+  printf '%s\n' "$_HI_COLORS_OUT" | grep 'pattern:pat-\*' >/dev/null || _hi_why _HI_COLORS_OUT || return 1
+  printf '%s\n' "$_HI_COLORS_OUT" | grep 'pat-1' >/dev/null || _hi_why _HI_COLORS_OUT
 }
 
 # the users table carries the LOCALUSER pin and every usertag pin as example
@@ -539,8 +539,8 @@ function test_tables_show_a_pattern_pin_example_row() {
 # targets.sh would list
 function test_tables_list_the_local_user_and_usertag_pins() {
   _hi_colors_out || _hi_why || return 1
-  printf '%s\n' "$_HI_COLORS_OUT" | grep -q 'LOCALUSER.*local:username' || _hi_why _HI_COLORS_OUT || return 1
-  printf '%s\n' "$_HI_COLORS_OUT" | grep -q 'ops.*usertag:ops' || _hi_why _HI_COLORS_OUT
+  printf '%s\n' "$_HI_COLORS_OUT" | grep 'LOCALUSER.*local:username' >/dev/null || _hi_why _HI_COLORS_OUT || return 1
+  printf '%s\n' "$_HI_COLORS_OUT" | grep 'ops.*usertag:ops' >/dev/null || _hi_why _HI_COLORS_OUT
 }
 
 function test_tables_are_rectangular() {
@@ -557,8 +557,8 @@ function test_tables_render_from_the_checkout() {
     _HI_LOCAL_USER=localdev _HI_LOCAL_HOSTNAME=localbox _HI_TARGETS_TTL=0 _HI_TRUECOLOR=0 \
     "$_HI_ROOT/scripts/preview.sh" colors 2>&1)" || _hi_why || return 1
   [[ "$out" == *"(no truecolor here"* ]] || _hi_why out || return 1
-  printf '%s\n' "$out" | grep -q 'LOCALUSER.*local:username' || _hi_why out || return 1
-  printf '%s\n' "$out" | grep -q 'usertag:' || _hi_why out
+  printf '%s\n' "$out" | grep 'LOCALUSER.*local:username' >/dev/null || _hi_why out || return 1
+  printf '%s\n' "$out" | grep 'usertag:' >/dev/null || _hi_why out
 }
 
 # --help answers before reading any config, prints the usage text, and exits 0

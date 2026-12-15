@@ -494,8 +494,8 @@ function test_fish_flag_completion_offers_hi_options() {
     source $_HI_HOME/say-hi/common/config.fish 2>/dev/null
     complete -C "hi --pl"
   ')"
-  printf '%s\n' "$out" | grep -q "^--plain$(printf '\t')a bare shell" || _hi_why out || return 1
-  if printf '%s\n' "$out" | grep -qv '^-'; then
+  printf '%s\n' "$out" | grep "^--plain$(printf '\t')a bare shell" >/dev/null || _hi_why out || return 1
+  if printf '%s\n' "$out" | grep -v '^-' >/dev/null; then
     _hi_because "a dash word also swept the targets" || return 1
   fi
   return 0
@@ -509,8 +509,8 @@ function test_fish_completes_the_word_after_preview() {
     source $_HI_HOME/say-hi/common/config.fish 2>/dev/null
     complete -C "hi --preview "
   ')"
-  printf '%s\n' "$out" | grep -q "^header"$'\t'"the connect header" || _hi_why out || return 1
-  printf '%s\n' "$out" | grep -q "^colors"$'\t' || _hi_why out || return 1
+  printf '%s\n' "$out" | grep "^header"$'\t'"the connect header" >/dev/null || _hi_why out || return 1
+  printf '%s\n' "$out" | grep "^colors"$'\t' >/dev/null || _hi_why out || return 1
   got="$(printf '%s\n' "$out" | grep -c .)"
   [ "$got" -eq 3 ] || _hi_why got out
 }
@@ -567,8 +567,8 @@ function test_fish_flag_completion_does_not_also_sweep_targets() {
   out="$(_hi_rc_shell xterm-256color fish \
     'source $_HI_HOME/say-hi/common/config.fish 2>/dev/null; complete -c hi')"
   # the bare-target line is guarded, and the flags line still is too
-  { printf '%s\n' "$out" | grep -qF 'not string match -q -- "-*"' &&
-    printf '%s\n' "$out" | grep -qF '$_HI_TARGETS flags'; } || _hi_why out
+  { printf '%s\n' "$out" | grep -F 'not string match -q -- "-*"' >/dev/null &&
+    printf '%s\n' "$out" | grep -F '$_HI_TARGETS flags' >/dev/null; } || _hi_why out
 }
 
 # _hi_prompt_ends <as_root> <shell> <want> [NAME=VALUE ...] - does the prompt

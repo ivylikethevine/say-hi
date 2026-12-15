@@ -805,7 +805,7 @@ function test_mkrepo_build_apt_offline() {
     _hi_because "Packages paragraph is missing fields: [$out]" || return 1
     ;;
   esac
-  printf '%s\n' "$out" | grep -qE '^SHA256: [0-9a-f]{64}$' || _hi_why out || return 1
+  printf '%s\n' "$out" | grep -E '^SHA256: [0-9a-f]{64}$' >/dev/null || _hi_why out || return 1
   out="$(cat "$d/repo/apt/dists/stable/Release")"
   case "$out" in
   *'Suite: stable'*'Architectures: amd64 arm64 all'*'MD5Sum:'*'SHA256:'*) ;;

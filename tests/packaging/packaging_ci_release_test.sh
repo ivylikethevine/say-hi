@@ -123,7 +123,7 @@ function test_release_gate_verifies_the_signed_tag() {
   # a shipped tree has no .github; a checkout must carry at least one key,
   # each scoped to git's signing namespace
   { grep -qE '^[^#[:space:]]+ namespaces="git" ssh-[a-z0-9-]+ [A-Za-z0-9+/=]+' "$signers" &&
-    ! grep -vE '^(#|$)' "$signers" | grep -vqE '^[^#[:space:]]+ namespaces="git" '; } || _hi_why signers
+    ! grep -vE '^(#|$)' "$signers" | grep -vE '^[^#[:space:]]+ namespaces="git" ' >/dev/null; } || _hi_why signers
 }
 
 # The two signing keys build reads live in the release environment, so build

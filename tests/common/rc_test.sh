@@ -111,7 +111,7 @@ function test_zsh_prompt_disabled_still_primes_color_variables() {
 function test_bash_registers_hi_completion() {
   _hi_rc_shell xterm-256color bash \
     'source "$_HI_HOME/say-hi/common/bash.sh" 2>/dev/null; complete -p hi' |
-    grep -qF '_hi_complete' || _hi_why
+    grep -F '_hi_complete' >/dev/null || _hi_why
 }
 
 # What this case is really for: common/bash.sh's `source "$_HI_ALIASES"` line
@@ -187,7 +187,7 @@ function test_rc_exports_nothing_for_other_tools() {
   out="$(_hi_rc_shell xterm-256color "$1" 'source "$_HI_HOME/say-hi/common/'"$(_hi_rc_of "$1")"'" >/dev/null 2>&1
     printf "%s|" "${NC+set}${RED+set}"
     for v in '"$_HI_FOREIGN_ENV"'; do
-      env | grep -q "^$v=" && printf "%s " "$v"
+      env | grep "^$v=" >/dev/null && printf "%s " "$v"
     done')"
   [ "$out" = "setset|" ] || _hi_because "$1: [$out]"
 }
@@ -673,8 +673,8 @@ function test_zsh_flag_completion_offers_hi_options() {
     words=(hi --c); CURRENT=2
     _hi
   ')"
-  { printf '%s\n' "$out" | grep -qx -- --doctor &&
-    printf '%s\n' "$out" | grep -qx -- --preview; } || _hi_why out
+  { printf '%s\n' "$out" | grep -x -- --doctor >/dev/null &&
+    printf '%s\n' "$out" | grep -x -- --preview >/dev/null; } || _hi_why out
 }
 
 # An rc that runs no compinit gets none from hi: no compinit, promptinit, or
@@ -716,8 +716,8 @@ function test_zsh_completes_the_word_after_preview() {
     words=(hi --preview ""); CURRENT=3
     _hi
   ')"
-  { printf '%s\n' "$out" | grep -qx header &&
-    printf '%s\n' "$out" | grep -qx packages; } || _hi_why out
+  { printf '%s\n' "$out" | grep -x header >/dev/null &&
+    printf '%s\n' "$out" | grep -x packages >/dev/null; } || _hi_why out
 }
 
 # The character each prompt ends with is a setting (core.sh's

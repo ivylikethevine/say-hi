@@ -181,7 +181,7 @@ function test_remote_middle_template_has_exactly_six_x() {
   *".hi.XXXXXX "*) ;;
   *) _hi_why -3 out || return 1 ;;
   esac
-  ! printf '%s\n' "$out" | grep -q 'XXXXXXX' || _hi_why out
+  ! printf '%s\n' "$out" | grep 'XXXXXXX' >/dev/null || _hi_why out
 }
 
 # the four names load.sh and everything under it resolve against
@@ -189,7 +189,7 @@ function test_remote_middle_exports_the_tree_variables() {
   local out name
   out="$(_hi_ds_middle)"
   for name in _HI_HOME _HI_ROOT _HI_CONFIG_DIR _HI_CLEANUP; do
-    printf '%s\n' "$out" | grep -q "export $name=" || _hi_why out name || return 1
+    printf '%s\n' "$out" | grep "export $name=" >/dev/null || _hi_why out name || return 1
   done
 }
 
@@ -201,10 +201,10 @@ function test_remote_middle_exports_the_tree_variables() {
 function test_remote_middle_traps_the_tree_removal_on_exit() {
   local out
   out="$(CMDARG="" KEEP="" _hi_ds_middle)"
-  printf '%s\n' "$out" | grep -qF "trap '[ ! -d \"\$_HI_CLEANUP\" ] || [ -e \"\$_HI_ROOT/hi.kept\" ] || [ -e \"\$_HI_ROOT/hi.hold\" ] || rm -rf \$_HI_CLEANUP' exit" ||
+  printf '%s\n' "$out" | grep -F "trap '[ ! -d \"\$_HI_CLEANUP\" ] || [ -e \"\$_HI_ROOT/hi.kept\" ] || [ -e \"\$_HI_ROOT/hi.hold\" ] || rm -rf \$_HI_CLEANUP' exit" >/dev/null ||
     _hi_because "a session's trap: $(printf '%s\n' "$out" | grep trap)" || return 1
   for out in "$(CMDARG="ls; exit" KEEP="" _hi_ds_middle)" "$(CMDARG="" KEEP=0 _hi_ds_middle)"; do
-    printf '%s\n' "$out" | grep -qF "trap '[ ! -d \"\$_HI_CLEANUP\" ] || rm -rf \$_HI_CLEANUP' exit" ||
+    printf '%s\n' "$out" | grep -F "trap '[ ! -d \"\$_HI_CLEANUP\" ] || rm -rf \$_HI_CLEANUP' exit" >/dev/null ||
       _hi_because "a command's or --no-keep's trap: $(printf '%s\n' "$out" | grep trap)" || return 1
   done
 }
@@ -213,8 +213,8 @@ function test_remote_middle_carries_the_overlay_line_when_there_is_one() {
   local with without
   with="$(_hi_ds_middle 'echo overlay | base64 -d | tar mxzf -')"
   without="$(_hi_ds_middle)"
-  printf '%s\n' "$with" | grep -q 'echo overlay' || _hi_why with || return 1
-  ! printf '%s\n' "$without" | grep -q 'echo overlay' || _hi_why without
+  printf '%s\n' "$with" | grep 'echo overlay' >/dev/null || _hi_why with || return 1
+  ! printf '%s\n' "$without" | grep 'echo overlay' >/dev/null || _hi_why without
 }
 
 # ---------------------------------------------------------------------------

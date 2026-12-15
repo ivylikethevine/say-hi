@@ -42,22 +42,22 @@ function _hi_completions_for() {
 function test_complete_offers_every_target() {
   local out
   out="$(_hi_completions_for "")"
-  { printf '%s\n' "$out" | grep -qx alpha &&
-    printf '%s\n' "$out" | grep -qx pod-one &&
-    printf '%s\n' "$out" | grep -qx abc12345; } || _hi_why out
+  { printf '%s\n' "$out" | grep -x alpha >/dev/null &&
+    printf '%s\n' "$out" | grep -x pod-one >/dev/null &&
+    printf '%s\n' "$out" | grep -x abc12345 >/dev/null; } || _hi_why out
 }
 
 function test_complete_filters_by_the_typed_prefix() {
   local out
   out="$(_hi_completions_for pod-)"
-  printf '%s\n' "$out" | grep -qx pod-one || _hi_why out || return 1
-  ! printf '%s\n' "$out" | grep -qx alpha || _hi_why out
+  printf '%s\n' "$out" | grep -x pod-one >/dev/null || _hi_why out || return 1
+  ! printf '%s\n' "$out" | grep -x alpha >/dev/null || _hi_why out
 }
 
 # targets.sh emits "<name>\t<kind>"; only the name is a completion, or every
 # suggestion would arrive with a literal tab and its backend glued on
 function test_complete_drops_the_kind_column() {
-  ! _hi_completions_for "" | grep -q $'\t' || _hi_why
+  ! _hi_completions_for "" | grep $'\t' >/dev/null || _hi_why
 }
 
 function test_complete_is_empty_for_an_unmatched_prefix() {
@@ -87,7 +87,7 @@ function _hi_complete_forks() {
 function test_complete_still_answers_from_the_cache() {
   local out
   out="$(_HI_TEST_TABS=2 _hi_completions_for "")"
-  printf '%s\n' "$out" | grep -qx alpha || _hi_why out
+  printf '%s\n' "$out" | grep -x alpha >/dev/null || _hi_why out
 }
 
 # The drift check the roster exists for. hi.sh's --help heredoc and docs/hi.1
@@ -205,8 +205,8 @@ function test_flags_drop_what_a_package_lacks() {
 function test_complete_offers_hi_flags_for_a_dash_word() {
   local out
   out="$(_hi_completions_for --)"
-  { printf '%s\n' "$out" | grep -qx -- --doctor &&
-    printf '%s\n' "$out" | grep -qx -- --preview; } || _hi_why out
+  { printf '%s\n' "$out" | grep -x -- --doctor >/dev/null &&
+    printf '%s\n' "$out" | grep -x -- --preview >/dev/null; } || _hi_why out
 }
 
 # behind a local command the roster is that command's own switches, read off
@@ -219,7 +219,7 @@ function test_flags_behind_a_local_command_are_its_switches() {
   [ "$got" = "--json --problems --text --use " ] || _hi_why got _HI_TARGETS || return 1
   # a row with no switches offers nothing; a connect flag or a target first
   # is not a local command, so the top-level roster stands
-  ! sh "$_HI_TARGETS" flags --update | grep -qv -- --dry-run || _hi_why _HI_TARGETS || return 1
+  ! sh "$_HI_TARGETS" flags --update | grep -v -- --dry-run >/dev/null || _hi_why _HI_TARGETS || return 1
   # --preview acts locally too, with --text its one switch: that, not hi's roster
   got="$(sh "$_HI_TARGETS" flags --preview | cut -f1 | tr '\n' ' ')"
   [ "$got" = "--text " ] || _hi_why got _HI_TARGETS || return 1
@@ -232,9 +232,9 @@ function test_flags_behind_a_local_command_are_its_switches() {
 function test_complete_offers_a_local_commands_switches() {
   local out
   out="$(_hi_completions_for --install --)"
-  { printf '%s\n' "$out" | grep -qx -- --dry-run &&
-    printf '%s\n' "$out" | grep -qx -- --link &&
-    ! printf '%s\n' "$out" | grep -qx -- --doctor; } || _hi_why out
+  { printf '%s\n' "$out" | grep -x -- --dry-run >/dev/null &&
+    printf '%s\n' "$out" | grep -x -- --link >/dev/null &&
+    ! printf '%s\n' "$out" | grep -x -- --doctor >/dev/null; } || _hi_why out
 }
 
 # the word after --preview or --use is that flag's own roster, prefix-filtered
@@ -242,16 +242,16 @@ function test_complete_offers_a_local_commands_switches() {
 function test_complete_the_word_after_preview_and_use() {
   local out
   out="$(_hi_completions_for --preview "")"
-  printf '%s\n' "$out" | grep -qx header || _hi_why out || return 1
-  printf '%s\n' "$out" | grep -qx colors || _hi_why out || return 1
-  if printf '%s\n' "$out" | grep -qx alpha; then
+  printf '%s\n' "$out" | grep -x header >/dev/null || _hi_why out || return 1
+  printf '%s\n' "$out" | grep -x colors >/dev/null || _hi_why out || return 1
+  if printf '%s\n' "$out" | grep -x alpha >/dev/null; then
     _hi_because "--preview's word reached the target list" || return 1
   fi
   out="$(_hi_completions_for --use "do")"
   [ "$out" = docker ] || _hi_because "--use do: $out" || return 1
   # ...and once the word is taken, the next one is a target again
   out="$(_hi_completions_for docker "")"
-  printf '%s\n' "$out" | grep -qx alpha || _hi_why out
+  printf '%s\n' "$out" | grep -x alpha >/dev/null || _hi_why out
 }
 
 # --link and --preset complete their values; --update the checkout's release
@@ -293,11 +293,11 @@ function test_preset_words_match_the_presets_table() {
 function test_complete_flags_filter_by_prefix_and_never_reach_targets() {
   local out
   out="$(_hi_completions_for --pl)"
-  printf '%s\n' "$out" | grep -qx -- --plain || _hi_why out || return 1
-  if printf '%s\n' "$out" | grep -qx -- --preview; then
+  printf '%s\n' "$out" | grep -x -- --plain >/dev/null || _hi_why out || return 1
+  if printf '%s\n' "$out" | grep -x -- --preview >/dev/null; then
     _hi_because "--pl also offered --preview" || return 1
   fi
-  if printf '%s\n' "$out" | grep -qx alpha; then
+  if printf '%s\n' "$out" | grep -x alpha >/dev/null; then
     _hi_because "a dash word reached the target list" || return 1
   fi
   return 0
@@ -347,7 +347,7 @@ function test_preview_subjects_agree_everywhere() {
   [ -n "$want" ] && [ "$got" = "$want" ] || _hi_because "targets.sh offers [$got], preview.sh's usage names [$want]" || return 1
   for subj in $want; do
     grep -q -- "^--preview|.*$subj" "$_HI_ROOT/common/flags" || bad="$bad common/flags:$subj"
-    grep -A1 -F '.B hi \-\-preview' "$_HI_ROOT/docs/hi.1" | grep -q "$subj" || bad="$bad hi.1:$subj"
+    grep -A1 -F '.B hi \-\-preview' "$_HI_ROOT/docs/hi.1" | grep "$subj" >/dev/null || bad="$bad hi.1:$subj"
   done
   [ -z "$bad" ] || _hi_because "--preview subjects missing:$bad"
 }

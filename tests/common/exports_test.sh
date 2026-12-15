@@ -50,7 +50,7 @@ function _hi_shell_keeps_values() { # <shell> <rc>
 function test_bash_child_still_sees_the_roster() {
   local out
   out="$(_hi_child_env bash "$_HI_BASHRC")"
-  if ! printf '%s\n' "$out" | grep -qx _HI_HOME || ! printf '%s\n' "$out" | grep -qx _HI_CONFIG_DIR; then
+  if ! printf '%s\n' "$out" | grep -x _HI_HOME >/dev/null || ! printf '%s\n' "$out" | grep -x _HI_CONFIG_DIR >/dev/null; then
     _hi_because "roster names missing from: ${out//$'\n'/ }"
   fi
 }

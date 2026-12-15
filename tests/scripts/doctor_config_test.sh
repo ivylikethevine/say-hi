@@ -503,7 +503,7 @@ function test_config_flags_a_value_the_code_would_ignore() {
   )"
   local n
   for n in _HI_MAX_WIDTH _HI_PACKAGES_GROUPS _HI_IP_HIDE _HI_HEADER_ORDER _HI_PROMPT_TOOL _HI_EDITOR _HI_TRUECOLOR _HI_KEEP; do
-    printf '%s\n' "$out" | grep -q "$n.*is ignored" || _hi_because "no row for $n" || return 1
+    printf '%s\n' "$out" | grep "$n.*is ignored" >/dev/null || _hi_because "no row for $n" || return 1
   done
   out="$(
     _HI_CONFIG_DIR="$dir"
