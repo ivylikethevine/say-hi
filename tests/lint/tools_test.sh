@@ -139,8 +139,8 @@ function _hi_md_files() {
   local f
   git -C "$_HI_ROOT" ls-files --cached --others --exclude-standard -- \
     '*.md' ':!:.claude/**' ':!:**/node_modules/**' | while IFS= read -r f; do
-    [ -f "$_HI_ROOT/$f" ] && printf '%s\n' "$f"
-  done | sort -u
+      [ -f "$_HI_ROOT/$f" ] && printf '%s\n' "$f"
+    done | sort -u
 }
 
 # _hi_node_tool <name> - the path of a .github/package.json tool, or nothing

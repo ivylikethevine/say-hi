@@ -493,7 +493,7 @@ jobs:
         run: |
           set -euo pipefail
           /bin/bash --version | head -1
-          /bin/bash --version | head -1 | grep -q 'version 3\.2'
+          /bin/bash --version | head -1 | grep 'version 3\.2' >/dev/null
 
       # the pty trick the e2e suites use: `ssh -t` needs a tty on our side.
       - name: Say hi to ourselves (one command, only its output back)

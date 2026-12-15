@@ -19,6 +19,19 @@ As of 2026-12-13, branch `dev`.
   [CHANGELOG.md](CHANGELOG.md); 14 is written, uncommitted, and waits on a
   real login. 2 and 4 to 6 wait on something outside this checkout: the
   1.0.0 tag (2), or an upstream account or review (4 to 6).
+- 16 (the pipes into `grep -q`, for shellcheck 0.12.0) and 17 (the tree in
+  shfmt 3.15.0's format) are done and in [CHANGELOG.md](CHANGELOG.md), both
+  pins in with the shared CI files' sync (pull request 309, merged into `dev`
+  with its lint group red on shfmt alone). With shellcheck 0.12.0 and shfmt
+  3.15.0 on `PATH`, here on 2026-12-15, `tests/check.sh --fast`, actionlint,
+  and the fast and ci groups, the lint group (383 checks) and the bench group
+  passed over all of it, none skipped; the e2e group passed before the
+  reformat and the two lines of `common/keep.sh`, which its `ssh_keep` suite
+  then passed over. Not run: the line of `.github/scripts/bsd_loopback.sh`,
+  which the BSD jobs alone run, and the e2e group over the reformat. shfmt
+  3.14.1 and 3.15.0 share no format for those eleven files
+  (`tests/scratch/shfmt_two_pins.sh`), so the next such bump lands with its
+  reformat too.
 - Over all three, here on 2026-12-13 (16CPU/60GB), `tests/check.sh --fast`,
   the fast and ci groups (64 suites, 2605 cases), the lint group (383 checks)
   and the bench group's 10 passed, none skipped.
@@ -47,8 +60,6 @@ As of 2026-12-13, branch `dev`.
 
 ## Order of work
 
-- 16, before the shared CI files' sync that brings shellcheck 0.12.0 is
-  marked ready.
 - 14, once a real login shows it.
 - 2, with the 1.0.0 tag.
 - 4, 5 and 6 after it, each when its upstream allows.
@@ -83,30 +94,6 @@ terminal opened.
   `docker-proxy.socket`, with this header, leaves `docker-proxy.service`
   inactive until docker is first used. The `header` suite passed over it on
   2026-12-13.
-
-### 16. The suites' pipes into `grep -q`, for shellcheck 0.12.0 (M)
-
-shellcheck 0.12.0 adds two warnings: SC2337, for a `grep -q` that reads a pipe
-under `pipefail`, and SC2336, for `cp -r`. Over this tree on 2026-12-15 it
-reported 135 of the first, all under `tests/` in 30 files, and 3 of the
-second, where 0.11.0, the pin, reports none of them; no other new check fired.
-The pin moves with the shared CI files' sync, and that pull request fails the
-lint group while any is left.
-
-Each of those pipes is now spelled as [SYNTAX.md](SYNTAX.md)'s row has it, and
-the three copies are `cp -R`; with shellcheck 0.12.0 on `PATH`, the fast, ci,
-lint and bench groups passed over that on 2026-12-15.
-
-Since that run, `drift`'s pipe check takes in `tests/`, so the 14 lines of
-quoted probes a target's shell runs are respelled too, in `packaging/repo`,
-`common/rc`, `config/alias_fallthrough`, `targets/framework` and
-`targets/ssh_keep`; and its case-reasons scan reads a dropped pipe into
-`grep pat >/dev/null` as it read one into `grep -q`.
-
-- **Left:** the lint group over the `drift` change, and the e2e group over
-  the three respelled suites it holds (`repo`, `framework`, `ssh_keep`).
-- **Ticks when:** the lint group passes with shellcheck 0.12.0 on `PATH`, and
-  each suite touched passes.
 
 ## On hold
 

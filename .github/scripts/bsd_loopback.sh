@@ -58,7 +58,7 @@ printf '%s\n' "$out"
 # clean. Both are checked, and the status after the output is printed rather
 # than thrown away with a `|| true` - a session that echoes and then exits
 # non-zero is exactly what a loopback exists to catch.
-printf '%s\n' "$out" | grep -q HI_BSD_LOOP_OK
+printf '%s\n' "$out" | grep HI_BSD_LOOP_OK >/dev/null
 [ "$rc" -eq 0 ] || {
   echo "hi exited $rc after a successful remote command" >&2
   exit "$rc"

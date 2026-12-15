@@ -306,7 +306,7 @@ function test_par_width_defaults_within_bounds() {
   w="$( (
     unset _HI_PAR_WIDTH _HI_PAR_LOCAL
     _hi_par_width
-  ))"
+  ) )"
   [ "$w" -ge 1 ] && [ "$w" -le 4 ] || _hi_why w
 }
 
@@ -318,7 +318,7 @@ function test_par_width_local_is_the_core_count() {
   w="$( (
     unset _HI_PAR_WIDTH
     _HI_PAR_LOCAL=1 _hi_par_width
-  ))"
+  ) )"
   [ "$w" -eq "$cpus" ] || _hi_why w cpus
 }
 

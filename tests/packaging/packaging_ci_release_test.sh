@@ -389,9 +389,9 @@ function test_ci_chained_workflows_carry_the_green_push_gate() {
     grep -qF 'workflows: [CI]' "$wf" || continue
     { grep -qF "conclusion == 'success'" "$wf" &&
       grep -qF "event == 'push'" "$wf"; } || {
-      _hi_cecho " | ${wf##*/} chains off CI without the green-push gate" "$RED"
-      bad=1
-    }
+        _hi_cecho " | ${wf##*/} chains off CI without the green-push gate" "$RED"
+        bad=1
+      }
   done
   [ "$bad" = 0 ] || _hi_why bad
 }
@@ -455,10 +455,10 @@ function test_tool_manifest_rows_are_wellformed() {
   while IFS='|' read -r tool version kind url verify check _ sha256 rest; do
     [ -n "$tool" ] && [ -n "$version" ] && [ -n "$url" ] &&
       [ -n "$verify" ] && [ -n "$check" ] && [ -n "$sha256" ] && [ -z "$rest" ] || {
-      _hi_cecho " | malformed row: $tool" "$RED"
-      bad=1
-      continue
-    }
+        _hi_cecho " | malformed row: $tool" "$RED"
+        bad=1
+        continue
+      }
     case "$kind" in
     raw | tar.gz | tar.xz | zip | cmake | make | cmake:?* | make:?*) ;;
     *)

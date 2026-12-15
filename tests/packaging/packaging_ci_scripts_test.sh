@@ -828,9 +828,9 @@ function test_mkrepo_gpg_setup_verdicts() {
   # ...the real key exports its public half beside the repo...
   _hi_in_mkrepo "$d" "$d/repo" _hi_with_gpg "$_HI_KEYS/main.key" "$_HI_KEYS/main.asc" \
     >/dev/null 2>"$err" && [ -s "$d/repo/say-hi.asc" ] || {
-    _hi_dump_log "the real key should have exported say-hi.asc" "$err"
-    return 1
-  }
+      _hi_dump_log "the real key should have exported say-hi.asc" "$err"
+      return 1
+    }
   # ...and a key that is not the one --public-key names is refused
   ! _hi_in_mkrepo "$d" "$d/repo" _hi_with_gpg "$_HI_KEYS/main.key" "$_HI_KEYS/other.asc" \
     >/dev/null 2>&1 || _hi_because "a mismatched --public-key should have been refused"

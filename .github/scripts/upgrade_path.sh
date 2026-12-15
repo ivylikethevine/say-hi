@@ -50,9 +50,9 @@ for row in bash=bash.sh zsh=zsh.zsh fish=config.fish; do
   env -i HOME="$base/home" TERM=dumb PATH="$PATH" XDG_CONFIG_HOME="$base/home/.config" \
     _HI_HOME="$base" _HI_CONFIG_DIR="$base/cfg" _HI_PROMPT_TOOL=hi HI_NEW="$new" \
     "$shell" -c "$script" </dev/null >"$base.out" 2>"$base.err" || {
-    echo "::error::upgrade: $shell exited $? across the swap"
-    bad=1
-  }
+      echo "::error::upgrade: $shell exited $? across the swap"
+      bad=1
+    }
   if [ -s "$base.err" ]; then
     echo "::error::upgrade: $shell wrote to stderr across the swap:"
     sed 's/^/    /' "$base.err"
