@@ -259,7 +259,9 @@ order for when you turn it back on.
   are [header cells](INTEGRATIONS.md#header-cells-of-your-own).
 - `containers`, `jobs`, and `pods` ask docker, podman, nerdctl, finch, nomad,
   and kubectl on every header, each capped by `_HI_PROBE_TIMEOUT`. Leave them
-  out and none is started.
+  out and none is started. A container socket that systemd holds for a daemon
+  not yet started is not asked, so a header never starts the daemon; its cell
+  is left out until something else has.
 - No two cells side by side share a color
   ([HI.48](GLOSSARY.md#hi48-header-cell-hue-resolution)).
 - A line too long for `_HI_MAX_WIDTH` continues on the next, until the

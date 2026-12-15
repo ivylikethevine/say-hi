@@ -650,13 +650,57 @@ function _hi_probe_launch() {
   _HI_PROBE_LAUNCHED=1
   _hi_probe true # settled once here, not once per lane
   for cli in $clis; do
-    _hi_probe_start "$_HI_PROBE_DIR/containers.$cli" _hi_probe "$cli" container ls -q
+    _hi_probe_start /dev/null _hi_container_lane "$_HI_PROBE_DIR/containers.$cli" "$cli"
   done
   ((nomad)) && _hi_probe_start "$_HI_PROBE_DIR/nomad" _hi_probe nomad job status
   # kube counts through targets.sh, whose list_kube owns the "which pods count
   # as reachable" rule; docker/nomad counts answer a different question
   ((kube)) && _hi_probe_start "$_HI_PROBE_DIR/kube" sh "$_HI_TARGETS" kube
   return 0
+}
+
+# _hi_container_lane <out> <cli> - <cli>'s container IDs into <out>, a lane of
+# _hi_probe_launch's. Where its daemon sleeps behind its socket, no <out> at
+# all, so the cell stays out as for a backend never found.
+function _hi_container_lane() {
+  _hi_socket_asleep "$2" || _hi_probe "$2" container ls -q >"$1"
+}
+
+# _hi_socket_asleep <cli> - true where <cli>'s endpoint is a unix socket a
+# systemd socket unit listens on for a service not yet started: there the
+# probe's connect is what would start the daemon. Whatever this cannot read
+# (no systemctl, a TCP or ssh endpoint, a docker context, a socket no unit
+# holds) is awake and probed. podman with no CONTAINER_HOST runs no daemon.
+function _hi_socket_asleep() {
+  local sock="" scope=--system cfg listen svc=""
+  case "$1" in
+  docker)
+    [ -z "${DOCKER_CONTEXT:-}" ] || return 1
+    sock="${DOCKER_HOST:-}"
+    if [ -z "$sock" ]; then
+      cfg="${DOCKER_CONFIG:-$HOME/.docker}/config.json"
+      [ ! -r "$cfg" ] || cfg="$(<"$cfg")"
+      case "$cfg" in
+      *'"currentContext": "default"'* | *'"currentContext":"default"'*) ;;
+      *'"currentContext"'*) return 1 ;;
+      esac
+      sock=unix:///var/run/docker.sock
+    fi
+    ;;
+  podman) sock="${CONTAINER_HOST:-}" ;;
+  nerdctl) sock="${CONTAINERD_ADDRESS:-/run/containerd/containerd.sock}" sock="unix://${sock#unix://}" ;;
+  esac
+  case "$sock" in unix://*) sock="${sock#unix://}" ;; *) return 1 ;; esac
+  command -v systemctl >/dev/null 2>&1 || return 1
+  # systemd lists the path it bound, /run where the endpoint says /var/run
+  [ ! -d "${sock%/*}" ] || sock="$(cd -P "${sock%/*}" && pwd -P)/${sock##*/}"
+  case "$sock" in "${XDG_RUNTIME_DIR:-/nonexistent}"/*) scope=--user ;; esac
+  while read -r listen _ svc; do
+    [ "$listen" = "$sock" ] && break
+    svc=""
+  done < <(_hi_probe systemctl "$scope" --no-pager --no-legend --plain list-sockets 2>/dev/null)
+  svc="${svc%%[ ,]*}"
+  [ -n "$svc" ] && ! _hi_probe systemctl "$scope" --quiet is-active "$svc" 2>/dev/null
 }
 
 # git identity (domain masked) and ssh key counts - the detection the

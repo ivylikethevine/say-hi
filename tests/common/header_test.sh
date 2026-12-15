@@ -559,6 +559,26 @@ function test_identity_shows_count() {
   [[ "$got" == *"$3: $2"* ]] || _hi_why got shim
 }
 
+# A container socket systemd holds for a service not yet started is left
+# alone, since the probe's connect would start the daemon. The stub systemctl
+# lists the docker endpoint's socket and answers is-active with
+# $HI_TEST_ACTIVE; the stub docker leaves a mark if it runs at all.
+# shellcheck disable=SC2016 # the stubs' own variables, expanded when they run
+function test_identity_leaves_a_sleeping_socket_unconnected() {
+  local dir="$_HI_WORKDIR/asleep" path got ran=no
+  _hi_script "$dir/docker" '#!/bin/sh' ': >"$HI_TEST_MARK"; echo line0'
+  _hi_script "$dir/systemctl" '#!/bin/sh' 'case "$*" in
+*list-sockets*) echo "/hi-test/docker.sock hi-test.socket hi-test.service" ;;
+*is-active*) exit "$HI_TEST_ACTIVE" ;;
+esac'
+  path="$dir:$(_hi_identity_path)"
+  got="$(DOCKER_HOST=unix:///hi-test/docker.sock DOCKER_CONTEXT='' HI_TEST_ACTIVE=3 HI_TEST_MARK="$dir/mark" _hi_identity_with "$path")"
+  [ ! -e "$dir/mark" ] || ran=yes
+  [[ "$got" != *Containers:* && "$ran" = no ]] || _hi_because "service inactive, yet docker ran: $ran; the row: $got"
+  got="$(DOCKER_HOST=unix:///hi-test/docker.sock DOCKER_CONTEXT='' HI_TEST_ACTIVE=0 HI_TEST_MARK="$dir/mark" _hi_identity_with "$path")"
+  [[ "$got" == *"Containers: 1"* ]] || _hi_because "service active, yet no count: $got"
+}
+
 # shellcheck disable=SC2209 # the literal command name "sh" is intentional, not a botched `sh` invocation
 _HI_REAL_CMD=sh
 
@@ -779,6 +799,7 @@ function run_header_tests() {
   _hi_check "No cells at all when no backend is found" test_identity_hides_all_backend_cells_when_none_found
   _hi_check "Containers: 0 when docker is found but empty" test_identity_shows_count docker 0 Containers
   _hi_check "Containers count when docker is found" test_identity_shows_count docker 3 Containers
+  _hi_check "...but a socket whose daemon is not started is not connected" test_identity_leaves_a_sleeping_socket_unconnected
   _hi_check "Jobs: 0 when nomad is found but idle" test_identity_shows_count nomad 0 Jobs
   _hi_check "Jobs count excludes nomad's header row" test_identity_shows_count nomad 2 Jobs
   _hi_check "Pods: 0 when kube is found but empty" test_identity_shows_count kube 0 Pods
