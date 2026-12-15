@@ -243,13 +243,13 @@ function _hi_run_overlay_case() {
   wins)
     line='alias ls="$_HI_LS_BIN $_HI_LS_OPTS --overlay-marker"' want=WINS-OK
     envs=(_HI_ROOT="$_HI_ROOT" _HI_TOOL_ALIASES=1)
-    posix="alias ls 2>/dev/null | grep -q -- '--overlay-marker' && echo $want"
+    posix="alias ls 2>/dev/null | grep -- '--overlay-marker' >/dev/null && echo $want"
     fish="functions ls | string match -q -- '*$_HI_LS_BIN*--overlay-marker*'; and echo $want"
     ;;
   drops)
     line='alias cat=cat' want=DROP-OK
     envs=(_HI_ROOT="$_HI_ROOT" _HI_TOOL_ALIASES=1)
-    posix="{ alias cat 2>/dev/null | grep -q bat && echo DROP-BAD || echo DROP-OK; }"
+    posix="{ alias cat 2>/dev/null | grep bat >/dev/null && echo DROP-BAD || echo DROP-OK; }"
     # the header line is metadata (fish keeps the shipped definition's
     # --wraps bat after the overlay's replaces the body), so only the body
     fish="functions cat | string match -v -r '^(#|function |end\$)' | string match -q '*bat*'; and echo DROP-BAD; or echo DROP-OK"

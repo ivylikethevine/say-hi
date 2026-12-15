@@ -173,7 +173,7 @@ function test_an_empty_shard_is_an_error() {
 }
 
 function test_shard_is_listed_in_help() {
-  printf '%s\n' "$_HI_HELP_OUT" | grep -q -- '--shard' || _hi_why _HI_HELP_OUT
+  printf '%s\n' "$_HI_HELP_OUT" | grep -- '--shard' >/dev/null || _hi_why _HI_HELP_OUT
 }
 
 function test_all_passing_exits_zero_with_a_green_summary() {
@@ -195,7 +195,7 @@ function test_a_failure_does_not_stop_later_suites() {
   _hi_run_runner $'a:red.sh\nb:green.sh'
   # the passing suite's body is collapsed, so its status line is the evidence
   { [[ "$_HI_RUN_OUT" == *"ran:red"* ]] &&
-    printf '%s\n' "$_HI_RUN_OUT" | grep -qE 'b +PASS \('; } || _hi_why _HI_RUN_OUT
+    printf '%s\n' "$_HI_RUN_OUT" | grep -E 'b +PASS \(' >/dev/null; } || _hi_why _HI_RUN_OUT
 }
 
 function test_failure_summary_counts_failed_over_total() {
@@ -215,14 +215,14 @@ function test_a_missing_script_counts_as_a_failed_suite() {
 
 function test_a_missing_script_does_not_stop_the_run() {
   _hi_run_runner $'gone:not-a-real-fixture.sh\nok:green.sh'
-  printf '%s\n' "$_HI_RUN_OUT" | grep -qE 'ok +PASS \(' || _hi_why _HI_RUN_OUT
+  printf '%s\n' "$_HI_RUN_OUT" | grep -E 'ok +PASS \(' >/dev/null || _hi_why _HI_RUN_OUT
 }
 
 function test_summary_lists_every_suite_with_a_duration() {
   _hi_run_runner $'alpha:green.sh\nbeta:red.sh'
   { [[ "$_HI_RUN_OUT" == *"Summary"* ]] &&
-    printf '%s\n' "$_HI_RUN_OUT" | grep -qE 'alpha .*PASS .*[0-9]+\.[0-9]+s' &&
-    printf '%s\n' "$_HI_RUN_OUT" | grep -qE 'beta .*FAILED \(3\)'; } || _hi_why _HI_RUN_OUT
+    printf '%s\n' "$_HI_RUN_OUT" | grep -E 'alpha .*PASS .*[0-9]+\.[0-9]+s' >/dev/null &&
+    printf '%s\n' "$_HI_RUN_OUT" | grep -E 'beta .*FAILED \(3\)' >/dev/null; } || _hi_why _HI_RUN_OUT
 }
 
 # _hi_run_row <var> <name> <len|col> [ere] - the first row of the last run
@@ -278,7 +278,7 @@ function test_status_lines_align_verdicts_in_one_column() {
 # it, the same rule the summary table's name column follows
 function test_status_line_narrow_width_keeps_the_verdict() {
   _HI_RUN_WITH="_HI_MAX_WIDTH=20" _hi_run_runner $'averylongsuitename:green.sh'
-  printf '%s\n' "$_HI_RUN_OUT" | grep -qE 'averylongsuitename +PASS \(' || _hi_why _HI_RUN_OUT
+  printf '%s\n' "$_HI_RUN_OUT" | grep -E 'averylongsuitename +PASS \(' >/dev/null || _hi_why _HI_RUN_OUT
 }
 
 # the table is sized like every other banner hi prints - see common/core.sh's
@@ -310,7 +310,7 @@ function test_summary_narrow_width_does_not_truncate_names() {
 
 function test_summary_has_a_column_header() {
   _hi_run_runner $'a:green.sh'
-  printf '%s\n' "$_HI_RUN_OUT" | grep -qE 'SUITE .*STATUS .*PASS .*FAIL .*SKIP .*TIME' || _hi_why _HI_RUN_OUT
+  printf '%s\n' "$_HI_RUN_OUT" | grep -E 'SUITE .*STATUS .*PASS .*FAIL .*SKIP .*TIME' >/dev/null || _hi_why _HI_RUN_OUT
 }
 
 # a suite's yellow in-suite skips land in their own column, so a non-run can
@@ -318,28 +318,28 @@ function test_summary_has_a_column_header() {
 function test_summary_shows_suite_skip_counts() {
   _hi_counting_fixture skippy 6 1 2
   _hi_run_runner $'skippy:skippy.sh'
-  printf '%s\n' "$_HI_RUN_OUT" | grep -qE 'skippy +FAILED \(1\) +5 +1 +2 ' || _hi_why _HI_RUN_OUT
+  printf '%s\n' "$_HI_RUN_OUT" | grep -E 'skippy +FAILED \(1\) +5 +1 +2 ' >/dev/null || _hi_why _HI_RUN_OUT
 }
 
 function test_summary_totals_sum_skip_counts() {
   _hi_counting_fixture skippy2 6 0 2
   _hi_counting_fixture skippy3 4 0 1
   _hi_run_runner $'skippy2:skippy2.sh\nskippy3:skippy3.sh'
-  printf '%s\n' "$_HI_RUN_OUT" | grep -qE 'TOTAL +2 suite\(s\) +10 +0 +3 ' || _hi_why _HI_RUN_OUT
+  printf '%s\n' "$_HI_RUN_OUT" | grep -E 'TOTAL +2 suite\(s\) +10 +0 +3 ' >/dev/null || _hi_why _HI_RUN_OUT
 }
 
 # 7 cases, 2 of them failing, must render as 5 passed / 2 failed
 function test_summary_shows_each_suites_case_counts() {
   _hi_counting_fixture counted 7 2
   _hi_run_runner $'counted:counted.sh'
-  printf '%s\n' "$_HI_RUN_OUT" | grep -qE 'counted .*FAILED \(2\) +5 +2 ' || _hi_why _HI_RUN_OUT
+  printf '%s\n' "$_HI_RUN_OUT" | grep -E 'counted .*FAILED \(2\) +5 +2 ' >/dev/null || _hi_why _HI_RUN_OUT
 }
 
 # a suite that never reported (no _hi_suite_end - a backend skip, or a bare
 # script) must read as "-", not as a silent 0
 function test_summary_shows_dashes_when_no_counts_were_reported() {
   _hi_run_runner $'a:green.sh'
-  printf '%s\n' "$_HI_RUN_OUT" | grep -qE 'a +PASS +- +- ' || _hi_why _HI_RUN_OUT
+  printf '%s\n' "$_HI_RUN_OUT" | grep -E 'a +PASS +- +- ' >/dev/null || _hi_why _HI_RUN_OUT
 }
 
 # the totals row sums subtests across suites: (6-1) + (4-0) passed, 1 + 0 failed
@@ -347,7 +347,7 @@ function test_summary_totals_sum_every_suites_cases() {
   _hi_counting_fixture six 6 1
   _hi_counting_fixture four 4 0
   _hi_run_runner $'six:six.sh\nfour:four.sh'
-  printf '%s\n' "$_HI_RUN_OUT" | grep -qE 'TOTAL +2 suite\(s\) +9 +1 ' || _hi_why _HI_RUN_OUT
+  printf '%s\n' "$_HI_RUN_OUT" | grep -E 'TOTAL +2 suite\(s\) +9 +1 ' >/dev/null || _hi_why _HI_RUN_OUT
 }
 
 # --totals-file is what CI reads to keep README's tests badge honest, so the
@@ -374,7 +374,7 @@ function test_totals_file_is_written_only_when_asked() {
 function test_summary_totals_ignore_suites_without_counts() {
   _hi_counting_fixture three 3 0
   _hi_run_runner $'three:three.sh\nplain:green.sh'
-  printf '%s\n' "$_HI_RUN_OUT" | grep -qE 'TOTAL +2 suite\(s\) +3 +0 ' || _hi_why _HI_RUN_OUT
+  printf '%s\n' "$_HI_RUN_OUT" | grep -E 'TOTAL +2 suite\(s\) +3 +0 ' >/dev/null || _hi_why _HI_RUN_OUT
 }
 
 # The honest half of the summary: a suite that ran nothing exits 0, so
@@ -404,7 +404,7 @@ function test_summary_lists_the_slowest_cases() {
 function test_a_skipping_suite_is_reported_as_skipped() {
   _hi_skipping_fixture stood_down "no docker"
   _hi_run_runner $'stood_down:stood_down.sh\nok:green.sh'
-  [ "$_HI_RUN_EXIT" -eq 0 ] && printf '%s\n' "$_HI_RUN_OUT" | grep -qE 'stood_down +SKIPPED' &&
+  [ "$_HI_RUN_EXIT" -eq 0 ] && printf '%s\n' "$_HI_RUN_OUT" | grep -E 'stood_down +SKIPPED' >/dev/null &&
     [[ "$_HI_RUN_OUT" == *"1/2 test suites passed"* && "$_HI_RUN_OUT" == *"1 skipped"* ]] || _hi_why _HI_RUN_EXIT _HI_RUN_OUT
 }
 
@@ -446,7 +446,7 @@ function test_case_skips_are_not_failures_by_default() {
 }
 
 function test_require_run_is_listed_in_help() {
-  printf '%s\n' "$_HI_HELP_OUT" | grep -q -- '--require-run' || _hi_why _HI_HELP_OUT
+  printf '%s\n' "$_HI_HELP_OUT" | grep -- '--require-run' >/dev/null || _hi_why _HI_HELP_OUT
 }
 
 # The block itself is test_lib.sh's, and lib_test.sh pins its contents; these
@@ -483,7 +483,7 @@ function test_host_report_prints_once_per_run() {
 }
 
 function test_host_report_is_listed_in_help() {
-  printf '%s\n' "$_HI_HELP_OUT" | grep -q -- '--host-report' || _hi_why _HI_HELP_OUT
+  printf '%s\n' "$_HI_HELP_OUT" | grep -- '--host-report' >/dev/null || _hi_why _HI_HELP_OUT
 }
 
 # The tree check rides every run, flagged or not - but it says nothing when
@@ -498,15 +498,15 @@ function test_a_skipping_suite_contributes_no_cases() {
   _hi_counting_fixture five 5 0
   _hi_skipping_fixture stood_down4
   _hi_run_runner $'five:five.sh\nstood_down4:stood_down4.sh'
-  { printf '%s\n' "$_HI_RUN_OUT" | grep -qE 'TOTAL +2 suite\(s\) +5 +0 ' &&
-    printf '%s\n' "$_HI_RUN_OUT" | grep -qE 'stood_down4 +SKIPPED +- +- '; } || _hi_why _HI_RUN_OUT
+  { printf '%s\n' "$_HI_RUN_OUT" | grep -E 'TOTAL +2 suite\(s\) +5 +0 ' >/dev/null &&
+    printf '%s\n' "$_HI_RUN_OUT" | grep -E 'stood_down4 +SKIPPED +- +- ' >/dev/null; } || _hi_why _HI_RUN_OUT
 }
 
 # a passing suite's transcript collapses to one status line...
 function test_passing_suite_output_is_collapsed() {
   _hi_run_runner $'a:green.sh'
   { [[ "$_HI_RUN_OUT" != *"ran:green"* ]] &&
-    printf '%s\n' "$_HI_RUN_OUT" | grep -qE 'a +PASS \('; } || _hi_why _HI_RUN_OUT
+    printf '%s\n' "$_HI_RUN_OUT" | grep -E 'a +PASS \(' >/dev/null; } || _hi_why _HI_RUN_OUT
 }
 
 # ...a failing suite's replays in full, so its context is never the thing lost

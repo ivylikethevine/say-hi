@@ -552,7 +552,7 @@ function _hi_cfg_pty() {
 # only - a pty writes CR-LF, so nothing here anchors a line; the menu paints
 # inside a row, so its escapes come out first), the tail line's fields
 # through the same CR normalisation the groups loop's readers use
-function _hi_cfg_has() { _hi_strip_ansi "$(<"$_HI_WORKDIR/$1.cfg.out")" | grep -qF "$2"; }
+function _hi_cfg_has() { _hi_strip_ansi "$(<"$_HI_WORKDIR/$1.cfg.out")" | grep -F "$2" >/dev/null; }
 
 function _hi_cfg_rc() { _hi_pty_field "$1" 'CFGRC=' '[0-9]*'; }
 

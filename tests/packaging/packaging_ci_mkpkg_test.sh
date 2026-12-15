@@ -412,10 +412,10 @@ function test_mkpkg_without_git_history_stamps_now_and_warns() {
   _hi_script "$dir/git" '#!/bin/sh' 'exit 128'
   out="$(env -u SOURCE_DATE_EPOCH PATH="$dir:$PATH" "$_HI_PKG_DIR/mkpkg.sh" --stage-only \
     --version 9.9.9 --outdir="$_HI_WORKDIR/nogit-dist" 2>&1)" || {
-    printf '%s\n' "$out" >"$_HI_WORKDIR/nogit-dist.log"
-    _hi_dump_log "mkpkg.sh --stage-only without git" "$_HI_WORKDIR/nogit-dist.log"
-    return 1
-  }
+      printf '%s\n' "$out" >"$_HI_WORKDIR/nogit-dist.log"
+      _hi_dump_log "mkpkg.sh --stage-only without git" "$_HI_WORKDIR/nogit-dist.log"
+      return 1
+    }
   [[ "$out" == *"no git history - SOURCE_DATE_EPOCH stamps 'now'"* ]] &&
     [ -f "$_HI_WORKDIR/nogit-dist/staging/usr/share/say-hi/hi.sh" ] || _hi_why out
 }
@@ -442,10 +442,10 @@ printf '%s\n' "say-hi $HI_VERSION $p" >"$t/say-hi-$HI_VERSION.$p"
 EOF
   out="$(PATH="$bin:$PATH" "$_HI_PKG_DIR/mkpkg.sh" --version 9.9.9 --outdir "$dist" \
     --source-tarball="$_HI_WORKDIR/say-hi-9.9.9.tar.gz" 2>&1)" || {
-    printf '%s\n' "$out" >"$dist.log"
-    _hi_dump_log "mkpkg.sh with a stand-in nfpm" "$dist.log"
-    return 1
-  }
+      printf '%s\n' "$out" >"$dist.log"
+      _hi_dump_log "mkpkg.sh with a stand-in nfpm" "$dist.log"
+      return 1
+    }
   got="$(cat "$dist.calls")"
   got2="$(printf '%s 9.9.9\n' deb rpm apk)"
   { [[ "$out" == *"Packaged!"* ]] &&

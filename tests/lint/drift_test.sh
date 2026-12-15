@@ -185,9 +185,8 @@ function lint_portable() {
 # again further down (`set +euo pipefail` or `_hi_opts_restore`), or the user's
 # shell dies on its next non-zero status (GLOSSARY: HI.15). And a pipe into
 # `grep -q` is fine until the file sets pipefail: then grep's early exit
-# SIGPIPEs the writer and the pipeline reads 141. Shipped files and scripts
-# only - the suites' probes are short strings, and their 170-odd pipes are
-# tests/' own to clean.
+# SIGPIPEs the writer and the pipeline reads 141. The suites too, and the
+# probes they hand a target's shell: the match is on the text.
 function lint_portable_pairs() {
   local f hits bad=0
   _hi_h2 "Checking the paired spellings (docs/SYNTAX.md)"
@@ -216,7 +215,7 @@ function lint_portable_pairs() {
   # before the grep is an alternative, not a pipe, so the bar wants a
   # non-bar before it
   hits="$(cd "$_HI_ROOT" && grep -rlE --include='*.sh' 'set -(euo|o) pipefail' . "${_HI_LINT_NOT_OUTPUT[@]}" \
-    --exclude-dir=node_modules --exclude-dir=tests 2>/dev/null |
+    --exclude-dir=node_modules 2>/dev/null |
     xargs grep -nHE '[^|]\|[[:space:]]*grep[[:space:]]+(-[A-Za-z]+[[:space:]]+)*-[A-Za-z]*q[A-Za-z]*([[:space:]]|$)' 2>/dev/null |
     grep -v ':[[:space:]]*#' | sed 's|^\./||' || true)"
   if [ -z "$hits" ]; then
@@ -747,6 +746,7 @@ function hit(kind, i) { printf "%s:%d|%s|%s|%s\n", FILENAME, ln[i], fn, kind, su
 function dropped(s,   t) {
   t = bare(s)
   if (t ~ /\|\||&&|_hi_because|_hi_why|^(if|elif|while|until) /) return 0
+  if (t ~ /\|[ \t]*([A-Z_]+=[^ \t]+[ \t]+)*grep[ \t].*[ \t]>[ \t]*\/dev\/null([ \t]+2>&1)?$/) return 1
   return t ~ /\|[ \t]*(grep[ \t]+-[A-Za-z]*q|python3[ \t]+-c)/ || t ~ /^(\[\[? |! |grep -[A-Za-z]*q |cmp |diff )/
 }
 function flush(   last, i) {
@@ -880,7 +880,7 @@ function lint_case_reasons() {
     'function test_fixture_returns_silently() {' '  true || return 1' '  [ -n "$a" ] || _hi_why a' '}' \
     'function test_fixture_says_why() {' '  true || _hi_because "it was false" || return 1' '  [ -n "$a" ] || _hi_why a' '}' \
     'function test_fixture_compares_a_substitution() {' '  [ "$(cat "$a")" = x ] || _hi_why a' '}' \
-    'function test_fixture_drops_a_check() {' '  printf x | grep -q y' '  [ -n "$a" ] || _hi_why a' '}' \
+    'function test_fixture_drops_a_check() {' '  printf x | grep y >/dev/null' '  [ -n "$a" ] || _hi_why a' '}' \
     >"$dir/fixture_test.sh"
   _HI_LINT_TOTAL=$((_HI_LINT_TOTAL + 1))
   rows="$(awk "$(_hi_reasons_awk)" "$dir/fixture_test.sh" | sed "s|^$dir/||")"
@@ -888,7 +888,7 @@ function lint_case_reasons() {
   if [ "$rows" = 'fixture_test.sh:3|test_fixture_ends_bare|last|[ "$a" = "$b" ]
 fixture_test.sh:6|test_fixture_returns_silently|return|true || return 1
 fixture_test.sh:14|test_fixture_compares_a_substitution|subst|[ "$(cat "$a")" = x ] || _hi_why a
-fixture_test.sh:17|test_fixture_drops_a_check|dropped|printf x | grep -q y' ]; then
+fixture_test.sh:17|test_fixture_drops_a_check|dropped|printf x | grep y >/dev/null' ]; then
     _hi_align " | the scan names a bare last line, a silent return 1, a compared substitution, and a dropped check" "OK" "$GREEN"
   else
     _hi_lint_fail " | the scan read its own fixture as: $rows" "case reasons: the scan no longer sees its fixture"

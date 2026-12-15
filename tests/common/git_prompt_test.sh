@@ -30,7 +30,7 @@ function test_prompt_ascii_fallback_renders_ok() {
     _hi_choose_glyphs
     _hi_git_prompt
   )"
-  { [[ "$out" == *"ok"* ]] && ! printf '%s' "$out" | LC_ALL=C grep -qF "✔"; } || _hi_why out
+  { [[ "$out" == *"ok"* ]] && ! printf '%s' "$out" | LC_ALL=C grep -F "✔" >/dev/null; } || _hi_why out
 }
 
 # Every case starts from test_lib.sh's _hi_git_fixture: a fresh copy of the

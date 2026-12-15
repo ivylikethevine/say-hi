@@ -271,7 +271,7 @@ function test_session_env_tags_a_user_at_host_target() {
   local cfg="$_HI_WORKDIR/ssh_config.userhost"
   printf 'Host *\n  AddKeysToAgent yes\n\n# Tags: prod\nHost taggedbox\n' >"$cfg"
   unset _HI_TAG_NAME
-  DOMAIN=deploy@taggedbox _HI_SSH_CONFIG="$cfg" _hi_session_env | grep -qx "$(printf '_HI_TARGET_TAG\tprod')" || _hi_why cfg
+  DOMAIN=deploy@taggedbox _HI_SSH_CONFIG="$cfg" _hi_session_env | grep -x "$(printf '_HI_TARGET_TAG\tprod')" >/dev/null || _hi_why cfg
 }
 
 # the client's $EDITOR and $VISUAL ride by command name alone: no path, no
@@ -279,14 +279,14 @@ function test_session_env_tags_a_user_at_host_target() {
 function test_session_env_carries_the_editor_names() {
   local out
   out="$(DOMAIN=host EDITOR='/usr/bin/nvim -p' VISUAL='hx' _hi_session_env)"
-  printf '%s\n' "$out" | grep -qx "$(printf '_HI_CLIENT_EDITOR\tnvim')" &&
-    printf '%s\n' "$out" | grep -qx "$(printf '_HI_CLIENT_VISUAL\thx')" || _hi_why out || return 1
+  printf '%s\n' "$out" | grep -x "$(printf '_HI_CLIENT_EDITOR\tnvim')" >/dev/null &&
+    printf '%s\n' "$out" | grep -x "$(printf '_HI_CLIENT_VISUAL\thx')" >/dev/null || _hi_why out || return 1
   # shellcheck disable=SC2016 # the literal text is the point
   out="$(DOMAIN=host EDITOR='$(true)' VISUAL='' _hi_session_env)"
   [[ "$out" != *_HI_CLIENT_EDITOR* && "$out" != *_HI_CLIENT_VISUAL* ]] || _hi_why out || return 1
   # ...and the client's locale, a UTF-8 one alone, for the target's probe
   out="$(DOMAIN=host LC_ALL='' LC_CTYPE='' LANG=de_DE.UTF-8 _hi_session_env)"
-  printf '%s\n' "$out" | grep -qx "$(printf '_HI_CLIENT_LOCALE\tde_DE.UTF-8')" || _hi_why out || return 1
+  printf '%s\n' "$out" | grep -x "$(printf '_HI_CLIENT_LOCALE\tde_DE.UTF-8')" >/dev/null || _hi_why out || return 1
   out="$(DOMAIN=host LC_ALL='' LC_CTYPE='' LANG=C _hi_session_env)"
   [[ "$out" != *_HI_CLIENT_LOCALE* ]] || _hi_why out
 }

@@ -19,6 +19,8 @@ in the list below, and nothing else is ever done to this file.
 
 From the roadmap:
 
+- The tree is in shfmt 3.15.0's format, the pin the shared CI files brought: eleven files re-indent the lines under a `\`, a `|` or a `|| {`, whitespace alone.
+- No pipe ends in `grep -q` any more, in the suites, the workflows' `run:` blocks or the two lines `hi --keep` sends a target: each reads `grep … >/dev/null`, as shellcheck 0.12.0 asks under `pipefail`, and `drift` holds the suites to it as it held the shipped tree.
 - Under `_HI_SUDO_ALIAS=1`, fish's `sudo` runs a function as root with sudo's reset environment, as bash's and zsh's alias do, and no longer with every variable of the session.
 - The harden-runner check of the workflows takes no step before harden-runner, now that the shared CI files carry none.
 - CI no longer reruns a run whose job hit a time limit: `rerun-timeouts.yml` is gone, and a slow job is fixed in code.

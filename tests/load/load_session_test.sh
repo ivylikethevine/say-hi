@@ -478,7 +478,7 @@ function test_keep_attached_reads_zellij_s_client_list() {
     printf '%s\n' "${v%%:*}" >"$flag"
     got=0
     PATH="$(_hi_keep_tmux):$PATH" _HI_TEST_LOG=/dev/null _HI_TEST_ATTACHED="$flag" \
-    _HI_KEEP_MUX=zellij _HI_KEEP_NAME=hi-box _hi_keep_attached || got=$?
+      _HI_KEEP_MUX=zellij _HI_KEEP_NAME=hi-box _hi_keep_attached || got=$?
     [ "$got" = "${v##*:}" ] || _hi_because "${v%%:*}: _hi_keep_attached answered $got" || return 1
   done
 }
@@ -604,14 +604,14 @@ function test_clean_all_leaves_a_shared_tree_to_the_last_one_out() {
   [ -d "$t/say-hi" ] || _hi_because "the outer session took a tree a kept one holds" || return 1
   t="$(_hi_shared_tree shared-owner marker)"
   (PATH="$(_hi_keep_tmux):$PATH" _HI_TEST_LOG="$log" _HI_CLEANUP="$t" _HI_ROOT="$t/say-hi" _HI_SESSION_RC_DIR="" \
-  _HI_KEEP_OUTER="$$" _HI_KEEP_MUX=tmux _HI_KEEP_NAME=hi-box clean_all)
+    _HI_KEEP_OUTER="$$" _HI_KEEP_MUX=tmux _HI_KEEP_NAME=hi-box clean_all)
   [ -d "$t/say-hi" ] && [ ! -e "$t/say-hi/hi.kept" ] ||
     _hi_because "the kept session took the tree from under a live shell, or kept its claim" || return 1
   # ...and with that shell gone, or with no claim, the tree goes
   sleep 0 &
   wait "$!"
   (PATH="$(_hi_keep_tmux):$PATH" _HI_TEST_LOG="$log" _HI_CLEANUP="$t" _HI_ROOT="$t/say-hi" _HI_SESSION_RC_DIR="" \
-  _HI_KEEP_OUTER="$!" _HI_KEEP_MUX=tmux _HI_KEEP_NAME=hi-box clean_all)
+    _HI_KEEP_OUTER="$!" _HI_KEEP_MUX=tmux _HI_KEEP_NAME=hi-box clean_all)
   [ ! -e "$t" ] || _hi_because "the last one out left the tree" || return 1
   t="$(_hi_shared_tree shared-plain)"
   (_HI_CLEANUP="$t" _HI_ROOT="$t/say-hi" _HI_SESSION_RC_DIR="" _HI_KEEP_OUTER="" _HI_KEEP_MUX="" clean_all)
@@ -680,12 +680,12 @@ function test_clean_all_ends_the_session_an_owner_pane_holds() {
   : >"$log"
   t="$(_hi_shared_tree endall-owner marker)"
   (PATH="$(_hi_keep_tmux):$PATH" _HI_TEST_LOG="$log" _HI_CLEANUP="$t" _HI_ROOT="$t/say-hi" _HI_SESSION_RC_DIR="" \
-  _HI_KEEP_OUTER="" _HI_KEEP_MUX=tmux _HI_KEEP_NAME=hi-box clean_all)
+    _HI_KEEP_OUTER="" _HI_KEEP_MUX=tmux _HI_KEEP_NAME=hi-box clean_all)
   [ ! -e "$t" ] && grep -qx 'kill-session -t =hi-box' "$log" || _hi_because "an owner pane: $(cat "$log")" || return 1
   : >"$log"
   t="$(_hi_shared_tree endall-plain)"
   (PATH="$(_hi_keep_tmux):$PATH" _HI_TEST_LOG="$log" _HI_CLEANUP="$t" _HI_ROOT="$t/say-hi" _HI_SESSION_RC_DIR="" \
-  _HI_KEEP_OUTER="" _HI_KEEP_MUX="" clean_all)
+    _HI_KEEP_OUTER="" _HI_KEEP_MUX="" clean_all)
   [ ! -s "$log" ] || _hi_because "an ordinary session told a multiplexer: $(cat "$log")"
 }
 

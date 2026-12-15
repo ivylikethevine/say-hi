@@ -90,7 +90,7 @@ function test_release_body_links_the_tap_pr_and_embeds_the_demo() {
   [[ "$tap" == *'release_slot.sh "$GITHUB_REPOSITORY" "$TAG" tap'* && "$tap" == *"contents: write"* &&
     "$tap" == *"$group"* && "$tap" == *"GH_TOKEN: \${{ github.token }}"* &&
     "$tap" == *"RELEASE_SLOT_PREFIX: hi"* ]] || _hi_why tap group || return 1
-  ! sed -n '/^on:/,/^[a-z]/p' "$_HI_DEMOS_WF" | grep -qE '^  push:' || _hi_why _HI_DEMOS_WF
+  ! sed -n '/^on:/,/^[a-z]/p' "$_HI_DEMOS_WF" | grep -E '^  push:' >/dev/null || _hi_why _HI_DEMOS_WF
 }
 
 # RELEASE_SLOT_PREFIX as both workflow writers set it, to match publish's

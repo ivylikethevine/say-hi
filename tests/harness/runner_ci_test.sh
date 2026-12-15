@@ -146,7 +146,7 @@ function test_coverage_untested_lists_changed_lines_the_sweep_missed() {
   local home tree out rc=0
   home="$(_hi_scratch_tree covdiff link:common link:tests)"
   tree="$home/say-hi"
-  cp -r "$(_hi_git_fixture)/.git" "$tree/.git"
+  cp -R "$(_hi_git_fixture)/.git" "$tree/.git"
   printf '%s\n' a b c d e f >"$tree/x.sh"
   git -C "$tree" add x.sh && git -C "$tree" commit -q -m x || _hi_why tree || return 1
   printf '%s\n' a B C d E F G 'v=(1' '  2)' '  y) ;;' 'true &&' '  z' >"$tree/x.sh"
@@ -179,8 +179,8 @@ function test_coverage_pr_runs_are_same_repo_only() {
     [ "$job" = reuse ] && continue
     block="$(printf '%s\n' "$jobs" | _hi_job_block "$job")"
     seen=$((seen + 1))
-    printf '%s\n' "$block" | grep -q 'needs\.reuse\.outputs\.sweep' && continue
-    printf '%s\n' "$block" | grep -qE "head\.repo\.full_name == github\.repository|event_name != 'pull_request'" ||
+    printf '%s\n' "$block" | grep 'needs\.reuse\.outputs\.sweep' >/dev/null && continue
+    printf '%s\n' "$block" | grep -E "head\.repo\.full_name == github\.repository|event_name != 'pull_request'" >/dev/null ||
       bad="$bad $job"
   done < <(printf '%s\n' "$jobs" | sed -n 's/^  \([a-zA-Z][a-zA-Z0-9_-]*\):$/\1/p')
   [ "$seen" -gt 0 ] || _hi_because "no jobs read out of coverage.yml - has the file moved?" || return 1

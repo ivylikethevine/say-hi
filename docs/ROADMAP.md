@@ -19,6 +19,19 @@ As of 2026-12-13, branch `dev`.
   [CHANGELOG.md](CHANGELOG.md); 14 is written, uncommitted, and waits on a
   real login. 2 and 4 to 6 wait on something outside this checkout: the
   1.0.0 tag (2), or an upstream account or review (4 to 6).
+- 16 (the pipes into `grep -q`, for shellcheck 0.12.0) and 17 (the tree in
+  shfmt 3.15.0's format) are done and in [CHANGELOG.md](CHANGELOG.md), both
+  pins in with the shared CI files' sync (pull request 309, merged into `dev`
+  with its lint group red on shfmt alone). With shellcheck 0.12.0 and shfmt
+  3.15.0 on `PATH`, here on 2026-12-15, `tests/check.sh --fast`, actionlint,
+  and the fast and ci groups, the lint group (383 checks) and the bench group
+  passed over all of it, none skipped; the e2e group passed before the
+  reformat and the two lines of `common/keep.sh`, which its `ssh_keep` suite
+  then passed over. Not run: the line of `.github/scripts/bsd_loopback.sh`,
+  which the BSD jobs alone run, and the e2e group over the reformat. shfmt
+  3.14.1 and 3.15.0 share no format for those eleven files
+  (`tests/scratch/shfmt_two_pins.sh`), so the next such bump lands with its
+  reformat too.
 - Over all three, here on 2026-12-13 (16CPU/60GB), `tests/check.sh --fast`,
   the fast and ci groups (64 suites, 2605 cases), the lint group (383 checks)
   and the bench group's 10 passed, none skipped.

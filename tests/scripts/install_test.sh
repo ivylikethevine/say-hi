@@ -184,7 +184,7 @@ function test_config_hi_no_link_skips_the_symlink() {
     _HI_LINK="$link"
     _HI_LINK_MODE=none
     config_hi
-  ) | grep -q "leaving $link alone" || _hi_because "config_hi did not say it left $link alone" || return 1
+  ) | grep "leaving $link alone" >/dev/null || _hi_because "config_hi did not say it left $link alone" || return 1
   [ ! -e "$link" ] || _hi_why link
 }
 
@@ -205,7 +205,7 @@ function test_unlink_hi_skips_when_link_missing() {
   (
     _HI_LINK="$link"
     unlink_hi
-  ) | grep -q "no $link to remove" || _hi_why link
+  ) | grep "no $link to remove" >/dev/null || _hi_why link
 }
 
 # --link system on an uninstall names /usr/bin/hi once, not never: the
@@ -227,7 +227,7 @@ function test_unlink_hi_skips_when_link_points_elsewhere() {
   (
     _HI_LINK="$link"
     unlink_hi
-  ) | grep -q "leaving it alone" || _hi_why link
+  ) | grep "leaving it alone" >/dev/null || _hi_why link
 }
 
 # The real-run half: the flag errors, the mode banners, and the locator walk
@@ -250,7 +250,7 @@ function test_unlink_hi_removes_its_own_link() {
   (
     _HI_LINK="$dir/hi"
     unlink_hi
-  ) | grep -q "removed $dir/hi" &&
+  ) | grep "removed $dir/hi" >/dev/null &&
     [ ! -e "$dir/hi" ] || _hi_why dir
 }
 

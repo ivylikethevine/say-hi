@@ -162,7 +162,7 @@ function test_home_manager_block_matches_rc_lines() {
 # GPG key the package repository is signed with
 # shellcheck disable=SC2016 # ${HI_GPG_KEY} is nfpm's to expand, quoted as literal text
 function test_nfpm_declares_the_rpm_signature() {
-  sed -n '/^rpm:/,/^[a-z]/p' "$_HI_NFPM" | grep -qF 'key_file: ${HI_GPG_KEY}' || _hi_why _HI_NFPM
+  sed -n '/^rpm:/,/^[a-z]/p' "$_HI_NFPM" | grep -F 'key_file: ${HI_GPG_KEY}' >/dev/null || _hi_why _HI_NFPM
 }
 
 # Nothing under packaging/ may be a private key: the public halves live there

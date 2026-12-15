@@ -368,7 +368,7 @@ function _hi_git_fixture() {
     git -C "$template" commit -q -m initial
   fi
   dir="$(mktemp -d "$_HI_WORKDIR/repo.XXXXXX")"
-  cp -r "$template/." "$dir/"
+  cp -R "$template/." "$dir/"
   printf '%s' "$dir"
 }
 
@@ -417,7 +417,7 @@ function _hi_scratch_tree() {
   for dir in "$@"; do
     case "$dir" in
     link:*) ln -sfn "$_HI_ROOT/${dir#link:}" "$root/${dir#link:}" ;;
-    *) cp -r "$_HI_ROOT/$dir" "$root/" ;;
+    *) cp -R "$_HI_ROOT/$dir" "$root/" ;;
     esac
   done
   printf '%s' "$_HI_WORKDIR/$name"

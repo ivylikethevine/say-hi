@@ -163,7 +163,7 @@ function test_apt_client_installs_from_the_repository() {
     echo "deb [signed-by=/etc/apt/keyrings/say-hi.asc] file:///repo/apt stable main" >/etc/apt/sources.list.d/say-hi.list
     apt-get -qq update
     DEBIAN_FRONTEND=noninteractive apt-get -qq install -y say-hi >/dev/null
-    dpkg -s say-hi | grep -q "^Status: install ok installed"
+    dpkg -s say-hi | grep "^Status: install ok installed" >/dev/null
     bash -lc "hi --version"' || _hi_why _HI_APT_IMAGE
 }
 
@@ -174,7 +174,7 @@ function test_dnf_client_installs_from_the_repository() {
     printf "[say-hi]\nname=say-hi\nbaseurl=file:///repo/rpm\nenabled=1\ngpgcheck=1\nrepo_gpgcheck=1\ngpgkey=file:///repo/say-hi.asc\n" >/etc/yum.repos.d/say-hi.repo
     dnf -y -q install say-hi >/dev/null
     rpm -q say-hi >/dev/null
-    rpm -K /repo/rpm/*.rpm | grep -q "signatures OK"
+    rpm -K /repo/rpm/*.rpm | grep "signatures OK" >/dev/null
     bash -lc "hi --version"' || _hi_why _HI_DNF_PIN
 }
 
@@ -215,7 +215,7 @@ function test_apt_client_upgrades_in_place() {
     echo "deb [signed-by=/etc/apt/keyrings/say-hi.asc] file:///repo/apt stable main" >/etc/apt/sources.list.d/say-hi.list
     apt-get -qq update
     DEBIAN_FRONTEND=noninteractive apt-get -qq install -y say-hi >/dev/null
-    dpkg -s say-hi | grep -q "^Status: install ok installed"'"$_HI_UPGRADE_ASSERT"'
+    dpkg -s say-hi | grep "^Status: install ok installed" >/dev/null'"$_HI_UPGRADE_ASSERT"'
     bash -lc "hi --version"' || _hi_why _HI_APT_IMAGE _HI_PREV_VERSION _HI_UPGRADE_CONFIG _HI_UPGRADE_ASSERT
 }
 

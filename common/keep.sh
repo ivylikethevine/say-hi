@@ -81,7 +81,7 @@ function _hi_keep_find() {
         _hi_k=tmux
         tmux has-session -t "=\$_hi_kn" 2>/dev/null && return
         _hi_k=zellij
-        zellij ls -n 2>/dev/null | grep -v '(EXITED' | grep -q "^\$_hi_kn " && return
+        zellij ls -n 2>/dev/null | grep -v '(EXITED' | grep "^\$_hi_kn " >/dev/null && return
         _hi_k=screen
         _hi_ks=\$(screen -ls 2>/dev/null | sed -n "/Dead/d; s/^[[:space:]]*\\([0-9][0-9]*[.]\$_hi_kn\\)[[:space:]].*/\\1/p")
         [ -n "\$_hi_ks" ] && return
@@ -160,7 +160,7 @@ function _hi_keep_start() {
               } >"\$_hi_kc"
               set -- -s "\$_hi_kn" -n "\$_hi_kc" options --session-serialization false --on-force-close detach --default-shell "\$_hi_rc_dir/hi.pane"
               for _hi_s in startup-tips release-notes; do
-                ! zellij options --help 2>/dev/null | grep -q -- "--show-\$_hi_s" || set -- "\$@" "--show-\$_hi_s" false
+                ! zellij options --help 2>/dev/null | grep -- "--show-\$_hi_s" >/dev/null || set -- "\$@" "--show-\$_hi_s" false
               done
               ;;
             screen) set -- -S "\$_hi_kn" "\$@" ;;

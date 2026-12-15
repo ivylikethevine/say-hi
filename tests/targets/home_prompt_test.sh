@@ -44,9 +44,9 @@ function _hi_hp_read() {
   local out err="$_HI_WORKDIR/$1.$2.err"
   out="$(timeout 300 docker exec -e TERM=xterm-256color "hi-homeprompt-$1-$$" \
     bash /opt/hi/say-hi/tests/dockerfiles/home-prompt.sh "${@:2}" 2>"$err")" || {
-    _hi_dump_log "home-prompt.sh $2 failed:" "$err"
-    return 1
-  }
+      _hi_dump_log "home-prompt.sh $2 failed:" "$err"
+      return 1
+    }
   case "$out" in
   *'HIPS1<'*'>HIEND'*) ;;
   *)

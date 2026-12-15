@@ -51,13 +51,13 @@ function test_case_keeps_running_after_a_failure() {
 function test_assert_passes_through_arguments() {
   local out
   out="$(_hi_strip_ansi "$(_hi_assert "with args" test 1 -eq 1)")"
-  printf '%s\n' "$out" | grep -qE 'with args +OK$' || _hi_why out
+  printf '%s\n' "$out" | grep -E 'with args +OK$' >/dev/null || _hi_why out
 }
 
 function test_assert_reports_ok_and_returns_zero() {
   local out
   out="$(_hi_strip_ansi "$(_hi_assert "some label" _hi_true)")"
-  printf '%s\n' "$out" | grep -qE 'some label +OK$' || _hi_why out
+  printf '%s\n' "$out" | grep -E 'some label +OK$' >/dev/null || _hi_why out
 }
 
 # ...and says where: a failed case is run once more under `set -x`, the
@@ -320,7 +320,7 @@ function test_assert_reports_failed_and_returns_nonzero() {
   # the capture stays on _hi_assert itself: wrapping it in _hi_strip_ansi would
   # report the stripper's exit status, which is 0 whatever _hi_assert returned
   out="$(_hi_assert "some label" _hi_false)" || rc=$?
-  { [ "$rc" -ne 0 ] && printf '%s\n' "$(_hi_strip_ansi "$out")" | grep -qE 'some label +FAILED$'; } || _hi_why rc out
+  { [ "$rc" -ne 0 ] && printf '%s\n' "$(_hi_strip_ansi "$out")" | grep -E 'some label +FAILED$' >/dev/null; } || _hi_why rc out
 }
 
 function test_check_counts_and_labels_in_one_call() {
@@ -601,7 +601,7 @@ function test_dump_log_indents_the_text_it_dumps() {
   printf 'a failure\n' >"$log"
   out="$(_hi_dump_log_out "it broke:" "$log")"
   # six spaces, the indent _hi_case_result already dumps transcripts at
-  printf '%s\n' "$out" | grep -qx '      a failure' || _hi_why out
+  printf '%s\n' "$out" | grep -x '      a failure' >/dev/null || _hi_why out
 }
 
 function test_dump_log_prints_its_message() {

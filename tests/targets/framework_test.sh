@@ -107,11 +107,11 @@ _HI_PROMPT_PER_SHELL=(
 # chained onto the framework's PROMPT_COMMAND rather than replacing it.
 function _hi_framework_probe() {
   case "$1" in
-  zsh) printf '%s\n' "setopt | grep -q ksharrays && printf 'HI_FW-%s\\n' LEAKED || printf 'HI_FW-%s\\n' CLEAN" ;;
+  zsh) printf '%s\n' "setopt | grep ksharrays >/dev/null && printf 'HI_FW-%s\\n' LEAKED || printf 'HI_FW-%s\\n' CLEAN" ;;
   bash) printf '%s\n' "[[ \$PROMPT_COMMAND == *__hi_ps1* ]] && printf 'HI_FW-%s\\n' CLEAN || printf 'HI_FW-%s\\n' LOST" ;;
   # the tool's Ctrl-R must still be its own after hi loads - `bind -X` lists
   # the bind -x bindings, and the handlers carry their tool's name
-  bind:*) printf '%s\n' "bind -X 2>/dev/null | grep -q ${1#bind:} && printf 'HI_FW-%s\\n' CLEAN || printf 'HI_FW-%s\\n' LOST" ;;
+  bind:*) printf '%s\n' "bind -X 2>/dev/null | grep ${1#bind:} >/dev/null && printf 'HI_FW-%s\\n' CLEAN || printf 'HI_FW-%s\\n' LOST" ;;
   # both hooks in one PROMPT_COMMAND: the tool's (by its hook's name) still
   # there, and hi's __hi_ps1 *chained* on rather than having replaced it. The [*]
   # expansion reads the whole thing whether the tool appended to it as a
@@ -120,7 +120,7 @@ function _hi_framework_probe() {
   hook:*) printf '%s\n' "[[ \${PROMPT_COMMAND[*]} == *${1#hook:}* && \${PROMPT_COMMAND[*]} == *__hi_ps1* ]] && printf 'HI_FW-%s\\n' CLEAN || printf 'HI_FW-%s\\n' LOST" ;;
   # the program's prompt and not hi's, with the client home's marker config
   # in force (_hi_prompt_client_home); p10k keeps zsh's array base check
-  prompt:powerlevel10k) printf '%s\n' "setopt | grep -q ksharrays && printf 'HI_FW-%s\\n' LEAKED || { (( \$+functions[p10k] && POWERLEVEL9K_HI_MARK )) && [[ \$PROMPT != *__hi_env_info* ]] && printf 'HI_FW-%s\\n' CLEAN || printf 'HI_FW-%s\\n' LOST; }" ;;
+  prompt:powerlevel10k) printf '%s\n' "setopt | grep ksharrays >/dev/null && printf 'HI_FW-%s\\n' LEAKED || { (( \$+functions[p10k] && POWERLEVEL9K_HI_MARK )) && [[ \$PROMPT != *__hi_env_info* ]] && printf 'HI_FW-%s\\n' CLEAN || printf 'HI_FW-%s\\n' LOST; }" ;;
   prompt:oh-my-bash) printf '%s\n' "[[ \$PS1 == OMBHOME* && \$PROMPT_COMMAND != __hi_ps1* ]] && printf 'HI_FW-%s\\n' CLEAN || printf 'HI_FW-%s\\n' LOST" ;;
   # bash-it's own hook, direct-assigned by its theme (the shape most bundled
   # themes, including the marker one below, use) rather than started through
@@ -132,7 +132,7 @@ function _hi_framework_probe() {
   # common/bash.sh) cleared its hook, and hi's own prompt drew - the list is
   # `hi`, so _hi_overlay_src packs no prompt config member (p10k only: the
   # client home's p10k.zsh never rode the overlay either)
-  prompt:hi:powerlevel10k) printf '%s\n' "setopt | grep -q ksharrays && printf 'HI_FW-%s\\n' LEAKED || { (( \$+functions[p10k] )) && (( \${precmd_functions[(I)_p9k_precmd]} == 0 )) && [[ \$PROMPT == *__hi_env_info* && -z \$POWERLEVEL9K_HI_MARK ]] && printf 'HI_FW-%s\\n' CLEAN || printf 'HI_FW-%s\\n' LOST; }" ;;
+  prompt:hi:powerlevel10k) printf '%s\n' "setopt | grep ksharrays >/dev/null && printf 'HI_FW-%s\\n' LEAKED || { (( \$+functions[p10k] )) && (( \${precmd_functions[(I)_p9k_precmd]} == 0 )) && [[ \$PROMPT == *__hi_env_info* && -z \$POWERLEVEL9K_HI_MARK ]] && printf 'HI_FW-%s\\n' CLEAN || printf 'HI_FW-%s\\n' LOST; }" ;;
   prompt:hi:starship) printf '%s\n' "command -v starship >/dev/null && [[ \${PROMPT_COMMAND[*]} == *__hi_ps1* && \${PROMPT_COMMAND[*]} != *starship_precmd* ]] && printf 'HI_FW-%s\\n' CLEAN || printf 'HI_FW-%s\\n' LOST" ;;
   # bash-it's real hook lives in the precmd_functions array bash-preexec
   # keeps (bobby, the theme the target installs, calls
@@ -147,12 +147,12 @@ function _hi_framework_probe() {
   # rg leaves out what the ignore file under the ripgreprc's hi-carry names,
   # and says nothing on stderr about a file it could not read;
   # fzf filters with the client's --exact, so only the exact match comes back
-  config) printf '%s\n' "tmux -L hi new-session -d 'sleep 60' \\; show-options -gv @hi_mark | grep -qx HITMUX && tmux -L hi show-options -gv @hi_carried | grep -qx HICARRY && grep -qs 7 \"\$_HI_CONFIG_DIR/micro/settings.json\" && grep -qs '^include \"/usr/share/nano/\*\.nanorc\"\$' \"\$_HI_NANORC\" && printf '# a note\\nexit 0\\n' >/tmp/hiprobe.sh && (sleep 2; printf '\\030') | TERM=xterm script -qec \"stty rows 24 cols 80; nano --rcfile \$_HI_NANORC /tmp/hiprobe.sh\" /dev/null | grep -Eq \"\$(printf '\\033')\\[(3[0-7]|9[0-7]|38;)\" && rg --type-list | grep -q '^hitest:' && mkdir -p /tmp/hirg && printf 'HIRGWORD\\n' >/tmp/hirg/a.hiskip && printf 'HIRGWORD\\n' >/tmp/hirg/b.txt && test \"\$(rg -l HIRGWORD /tmp/hirg 2>&1)\" = /tmp/hirg/b.txt && test \"\$(printf 'axb\\nab\\n' | fzf --filter ab)\" = ab && printf 'HI_FW-%s\\n' CLEAN || printf 'HI_FW-%s\\n' LOST" ;;
+  config) printf '%s\n' "tmux -L hi new-session -d 'sleep 60' \\; show-options -gv @hi_mark | grep -x HITMUX >/dev/null && tmux -L hi show-options -gv @hi_carried | grep -x HICARRY >/dev/null && grep -qs 7 \"\$_HI_CONFIG_DIR/micro/settings.json\" && grep -qs '^include \"/usr/share/nano/\*\.nanorc\"\$' \"\$_HI_NANORC\" && printf '# a note\\nexit 0\\n' >/tmp/hiprobe.sh && (sleep 2; printf '\\030') | TERM=xterm script -qec \"stty rows 24 cols 80; nano --rcfile \$_HI_NANORC /tmp/hiprobe.sh\" /dev/null | grep -E \"\$(printf '\\033')\\[(3[0-7]|9[0-7]|38;)\" >/dev/null && rg --type-list | grep '^hitest:' >/dev/null && mkdir -p /tmp/hirg && printf 'HIRGWORD\\n' >/tmp/hirg/a.hiskip && printf 'HIRGWORD\\n' >/tmp/hirg/b.txt && test \"\$(rg -l HIRGWORD /tmp/hirg 2>&1)\" = /tmp/hirg/b.txt && test \"\$(printf 'axb\\nab\\n' | fzf --filter ab)\" = ab && printf 'HI_FW-%s\\n' CLEAN || printf 'HI_FW-%s\\n' LOST" ;;
   # the tools case: hx names the language server the carried languages.toml
   # configures, kak's own colorscheme sets its option, lazygit draws in the
   # language its carried config asks for (U+6587, spelled in octal so the pty
   # carries ASCII), and git reads the overlay's own row
-  tools) printf '%s\n' "hx --health toml 2>&1 | grep -q hitest-ls && timeout 20 kak -ui dummy -e 'echo -to-file /tmp/hikak %opt{hi_scheme}; kill' && grep -q HITHEME /tmp/hikak && git init -q /tmp/hilg && (sleep 5; printf q) | TERM=xterm timeout 30 script -qec 'stty rows 30 cols 100; lazygit -p /tmp/hilg' /dev/null | grep -q \"\$(printf '\\346\\226\\207')\" && git config --global --get hi.mark | grep -qx HIGIT && printf 'HI_FW-%s\\n' CLEAN || printf 'HI_FW-%s\\n' LOST" ;;
+  tools) printf '%s\n' "hx --health toml 2>&1 | grep hitest-ls >/dev/null && timeout 20 kak -ui dummy -e 'echo -to-file /tmp/hikak %opt{hi_scheme}; kill' && grep -q HITHEME /tmp/hikak && git init -q /tmp/hilg && (sleep 5; printf q) | TERM=xterm timeout 30 script -qec 'stty rows 30 cols 100; lazygit -p /tmp/hilg' /dev/null | grep \"\$(printf '\\346\\226\\207')\" >/dev/null && git config --global --get hi.mark | grep -x HIGIT >/dev/null && printf 'HI_FW-%s\\n' CLEAN || printf 'HI_FW-%s\\n' LOST" ;;
   # `bash:starship hi`: bash hands its prompt to starship, started by hi or
   # by the rc, with no __hi_ps1 of hi's; zsh and fish read past bash's entry
   # to `hi` and draw hi's own
@@ -193,7 +193,7 @@ function _hi_framework_probe() {
   # config lost its default_shell and every file: plugin, the layout's bar is
   # compact-bar, and a zellij session started on them is there to list. Each
   # step that fails is named after LOST
-  nofish) printf '%s\n' "f=; tmux -L hi new-session -d 'sleep 60' \\; show-options -gv @hi_mark | grep -qx HITMUX || f=\"\$f tmux-mark\"; tmux -L hi show-options -gv default-shell | grep -q fish && f=\"\$f tmux-shell\"; tmux -L hi kill-server 2>/dev/null; grep -q 'hi dropped: default_shell' \"\$_HI_CONFIG_DIR/zellij/config.kdl\" || f=\"\$f kdl-shell\"; grep -hv '^//' \"\$_HI_CONFIG_DIR/zellij/config.kdl\" \"\$_HI_CONFIG_DIR/zellij/layouts/default.kdl\" | grep -q 'file:' && f=\"\$f kdl-file\"; grep -q 'zellij:compact-bar' \"\$_HI_CONFIG_DIR/zellij/layouts/default.kdl\" || f=\"\$f kdl-bar\"; zellij attach --create-background hizj >/dev/null 2>&1; sleep 2; zellij ls -n 2>/dev/null | grep -v '(EXITED' | grep -q '^hizj ' || f=\"\$f zellij\"; zellij kill-session hizj >/dev/null 2>&1; test -z \"\$f\" && printf 'HI_FW-%s\\n' CLEAN || printf 'HI_FW-%s\\n' \"LOST:\$f\"" ;;
+  nofish) printf '%s\n' "f=; tmux -L hi new-session -d 'sleep 60' \\; show-options -gv @hi_mark | grep -x HITMUX >/dev/null || f=\"\$f tmux-mark\"; tmux -L hi show-options -gv default-shell | grep fish >/dev/null && f=\"\$f tmux-shell\"; tmux -L hi kill-server 2>/dev/null; grep -q 'hi dropped: default_shell' \"\$_HI_CONFIG_DIR/zellij/config.kdl\" || f=\"\$f kdl-shell\"; grep -hv '^//' \"\$_HI_CONFIG_DIR/zellij/config.kdl\" \"\$_HI_CONFIG_DIR/zellij/layouts/default.kdl\" | grep 'file:' >/dev/null && f=\"\$f kdl-file\"; grep -q 'zellij:compact-bar' \"\$_HI_CONFIG_DIR/zellij/layouts/default.kdl\" || f=\"\$f kdl-bar\"; zellij attach --create-background hizj >/dev/null 2>&1; sleep 2; zellij ls -n 2>/dev/null | grep -v '(EXITED' | grep '^hizj ' >/dev/null || f=\"\$f zellij\"; zellij kill-session hizj >/dev/null 2>&1; test -z \"\$f\" && printf 'HI_FW-%s\\n' CLEAN || printf 'HI_FW-%s\\n' \"LOST:\$f\"" ;;
   esac
 }
 

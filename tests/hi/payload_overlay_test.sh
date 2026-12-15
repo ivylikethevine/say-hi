@@ -45,7 +45,7 @@ function test_overlay_dereferences_symlinks() {
     out="$(_HI_CONFIG_DIR="$shape" _hi_overlay_tar | _hi_tar_cat settings.sh 2>/dev/null)"
     [ "$out" = "export _HI_MAX_WIDTH=72" ] || _hi_because "${shape##*/}: symlinked overlay did not arrive as content: [$out]" || return 1
     # and as a regular file, not a link the target cannot resolve
-    _HI_CONFIG_DIR="$shape" _hi_overlay_tar | tar tvzf - 2>/dev/null | grep -q '^-' || _hi_because "${shape##*/}: overlay member is not a regular file" || return 1
+    _HI_CONFIG_DIR="$shape" _hi_overlay_tar | tar tvzf - 2>/dev/null | grep '^-' >/dev/null || _hi_because "${shape##*/}: overlay member is not a regular file" || return 1
   done
   return 0
 }

@@ -174,11 +174,11 @@ if [ "$kind" = words ]; then
     for line in settings.sh colors packages plugins; do printf '%s\thi reads it\n' "$line"; done
     [ -d "${_HI_CONFIG_DIR:-}" ] && find "$_HI_CONFIG_DIR" -type f 2>/dev/null |
       cut -c"$((${#_HI_CONFIG_DIR} + 2))-" | sort | while IFS= read -r line; do
-      case "$line" in
-      settings.sh | colors | packages | plugins) ;;
-      *) printf '%s\ta file of your overlay\n' "$line" ;;
-      esac
-    done
+        case "$line" in
+        settings.sh | colors | packages | plugins) ;;
+        *) printf '%s\ta file of your overlay\n' "$line" ;;
+        esac
+      done
     ;;
   --use)
     printf 'ssh\tssh, no probing (a container of the same name loses)\n'

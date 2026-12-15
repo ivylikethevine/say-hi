@@ -290,7 +290,7 @@ function test_config_hi_skips_when_already_linked() {
   (
     _HI_LINK="$link"
     config_hi
-  ) | grep -q "already points at" || _hi_why link
+  ) | grep "already points at" >/dev/null || _hi_why link
 }
 
 # A packaged tree is root-owned and hi.sh already has its mode from the
@@ -310,7 +310,7 @@ function test_config_hi_survives_an_unwritable_launcher() {
     _HI_LAUNCHER="$dir/hi.sh"
     _HI_LINK="$link"
     config_hi
-  ) | grep -q "couldn't make" || _hi_why dir link
+  ) | grep "couldn't make" >/dev/null || _hi_why dir link
 }
 
 # the packaged case proper: hi.sh arrives executable, so no chmod is attempted

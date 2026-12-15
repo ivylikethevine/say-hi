@@ -120,7 +120,7 @@ jobs:
           code=true
           if files="$(git diff --name-only HEAD^ HEAD 2>/dev/null)" && [ -n "$files" ]; then
             printf '%s\n' "$files" |
-              grep -qvE '^\.github/workflows/|\.md$' || code=false
+              grep -vE '^\.github/workflows/|\.md$' >/dev/null || code=false
           fi
           echo "code=$code" >>"$GITHUB_OUTPUT"
 
@@ -441,7 +441,7 @@ jobs:
             run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=1" \
               --jq '.workflow_runs[0].id // empty')"
             if [ -n "$run" ] && gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?name=tests" \
-              --jq '.artifacts[] | select(.expired | not) | .id' | grep -q .; then
+              --jq '.artifacts[] | select(.expired | not) | .id' | grep . >/dev/null; then
               echo "run=$run" >>"$GITHUB_OUTPUT"
               echo "this PR's case count from CI run $run"
               exit 0

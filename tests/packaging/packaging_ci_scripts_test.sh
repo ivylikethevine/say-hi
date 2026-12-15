@@ -805,7 +805,7 @@ function test_mkrepo_build_apt_offline() {
     _hi_because "Packages paragraph is missing fields: [$out]" || return 1
     ;;
   esac
-  printf '%s\n' "$out" | grep -qE '^SHA256: [0-9a-f]{64}$' || _hi_why out || return 1
+  printf '%s\n' "$out" | grep -E '^SHA256: [0-9a-f]{64}$' >/dev/null || _hi_why out || return 1
   out="$(cat "$d/repo/apt/dists/stable/Release")"
   case "$out" in
   *'Suite: stable'*'Architectures: amd64 arm64 all'*'MD5Sum:'*'SHA256:'*) ;;
@@ -828,9 +828,9 @@ function test_mkrepo_gpg_setup_verdicts() {
   # ...the real key exports its public half beside the repo...
   _hi_in_mkrepo "$d" "$d/repo" _hi_with_gpg "$_HI_KEYS/main.key" "$_HI_KEYS/main.asc" \
     >/dev/null 2>"$err" && [ -s "$d/repo/say-hi.asc" ] || {
-    _hi_dump_log "the real key should have exported say-hi.asc" "$err"
-    return 1
-  }
+      _hi_dump_log "the real key should have exported say-hi.asc" "$err"
+      return 1
+    }
   # ...and a key that is not the one --public-key names is refused
   ! _hi_in_mkrepo "$d" "$d/repo" _hi_with_gpg "$_HI_KEYS/main.key" "$_HI_KEYS/other.asc" \
     >/dev/null 2>&1 || _hi_because "a mismatched --public-key should have been refused"

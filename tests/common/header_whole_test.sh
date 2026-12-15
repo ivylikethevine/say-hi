@@ -379,7 +379,7 @@ function test_hi_header_order_setting_reorders_and_can_omit() {
   local _HI_HEADER_VERSION=orderprobe out
   local ck up si
   out="$(_HI_PACKAGES="$(_hi_pkg_one order-custom "$_HI_REAL_CMD = []\n")" \
-  _HI_HEADER_ORDER="check uptime cores" hi_header Connected)"
+    _HI_HEADER_ORDER="check uptime cores" hi_header Connected)"
   ck="$(_hi_pos "$out" "$_HI_REAL_CMD")"
   up="$(_hi_pos "$out" "Up:")"
   si="$(_hi_pos "$out" "Cores:")"
@@ -428,7 +428,7 @@ function test_hi_header_cascades_identity_overflow_into_check() {
   mkdir -p "$cfg"
   printf '%s = []\n' "$_HI_REAL_CMD" >"$cfg/packages"
   out="$(PATH="$(_hi_identity_path)" _HI_TARGETS_TTL=0 _HI_CONFIG_DIR="$cfg" \
-  _HI_MAX_WIDTH=25 _HI_HEADER_ORDER="gitid auth pub uptime check" \
+    _HI_MAX_WIDTH=25 _HI_HEADER_ORDER="gitid auth pub uptime check" \
     bash -c 'source "$_HI_HEADER"; hi_header Connected' 2>&1)"
   [[ "$out" == *"Up:"* && "$out" == *"$_HI_REAL_CMD"* ]] || _hi_why out _HI_REAL_CMD || return 1
   while IFS= read -r line; do
@@ -443,7 +443,7 @@ function test_hi_header_cascades_identity_overflow_into_check() {
 function test_hi_header_flushes_leftover_when_check_is_absent() {
   local out
   out="$(PATH="$(_hi_identity_path)" _HI_TARGETS_TTL=0 \
-  _HI_MAX_WIDTH=20 _HI_HEADER_ORDER="gitid auth pub uptime" \
+    _HI_MAX_WIDTH=20 _HI_HEADER_ORDER="gitid auth pub uptime" \
     bash -c 'source "$_HI_HEADER"; hi_header Connected' 2>&1)"
   [[ "$out" == *"Auth:"* && "$out" == *"Up:"* ]] || _hi_why out
 }

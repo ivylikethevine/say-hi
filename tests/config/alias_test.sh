@@ -235,7 +235,7 @@ function run_alias_test() {
   local nvim=no vim=no nano_fake
   nano_fake="$(_hi_fake_path nanofake nano)"
   command -v nvim >/dev/null 2>&1 && nvim=yes
-  vim --version 2>/dev/null | grep -q '+persistent_undo' && vim=yes
+  vim --version 2>/dev/null | grep '+persistent_undo' >/dev/null && vim=yes
   for _hi_shell in dash bash zsh fish; do
     if ! command -v "$_hi_shell" >/dev/null 2>&1; then
       # counted, not silently dropped: an uninstalled shell has to show up in
