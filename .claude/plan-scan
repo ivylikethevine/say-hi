@@ -3,7 +3,8 @@
 # for data about a developer, their machines or their file systems, and for
 # secrets, since they may be published. With no FILE, every file in the
 # current repo's scope. Prints FILE:LINE: CATEGORY: MATCH for each finding and
-# exits 1 when there is one, 2 when the scan cannot run.
+# exits 1 when there is one, 2 when the scan cannot run or a search of it,
+# gitleaks' included, failed.
 #   --hook   reads a PostToolUse payload on stdin and scans its file_path when
 #            it lies in scope; findings go to stderr with exit 2, which hands
 #            them back to the session to reword. A copy in the project's
@@ -218,14 +219,27 @@ allow_words=$nl$(cat "$tmp/allow")$nl
 [ -s "$tmp/denylist" ] || [ -s "$tmp/folders" ] ||
   printf 'plan-scan: nothing in %s; machine and folder names are not checked\n' "$data" >&2
 
-# Fixed patterns: CATEGORY, a tab, a PCRE.
+# abs: where an absolute path starts, then the folders before the one a
+# pattern names. Its first "/" follows nothing a path segment could end in,
+# or a one-letter option (-I/home/...).
+IFS= read -r abs <<'EOF'
+(?:(?<![\w.~*$})-])|(?<=(?<![\w-])-[A-Za-z]))(?:/[^/\s'"`)\]>;,]+)*?\K
+EOF
+
+# Fixed patterns: CATEGORY, a tab, a PCRE; {abs} at the start of one stands
+# for abs. A home, temp, mounted volume or tool prefix path is an absolute
+# path that passes through such a folder, reported from that folder on. A
+# folder of that name inside a relative path (infra/root/main.tf,
+# assets/media/logo.png) is not one. A Windows home path counts with its
+# backslashes single or doubled.
 cat >"$tmp/patterns" <<'EOF'
-home path	(?:/home/|/Users/|/var/root/|/root/|[A-Za-z]:\\\\Users\\\\)[^\s'"`)\]>;,]*
+home path	{abs}(?:/home/|/Users/|/var/root/|/root/)[^\s'"`)\]>;,]*
+home path	[A-Za-z]:\\{1,2}Users\\{1,2}[^\s'"`)\]>;,]*
 home-relative path	(?<![\w/.~])~/[^\s'"`)\]>;,]*
 home variable	\$HOME\b|\$\{HOME\}|%USERPROFILE%|\$env:USERPROFILE
-temp path	(?:/tmp/claude-|/private/var/folders/|/var/folders/)[^\s'"`)\]>;,]*
-mounted volume path	(?:/run/media/|/media/|/mnt/|/Volumes/)[^\s'"`)\]>;,]*
-tool prefix path	(?:/opt/homebrew/|/usr/local/Cellar/|/nix/store/)[^\s'"`)\]>;,]*
+temp path	{abs}(?:/tmp/claude-|/private/var/folders/|/var/folders/)[^\s'"`)\]>;,]*
+mounted volume path	{abs}(?:/run/media/|/media/|/mnt/|/Volumes/)[^\s'"`)\]>;,]*
+tool prefix path	{abs}(?:/opt/homebrew/|/usr/local/Cellar/|/nix/store/)[^\s'"`)\]>;,]*
 Claude Code state path	\.claude/(?:projects|shell-snapshots|session-env|todos|plans|jobs)/[^\s'"`)\]>;,]*
 email	[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}
 IPv4 address	(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.])
@@ -281,8 +295,18 @@ report() {
   done
 }
 
-# rgt ARG...: rg's matches as FILE<TAB>LINE<TAB>MATCH
-rgt() { rg -n -o --with-filename --field-match-separator="$tab" "$@"; }
+# search CATEGORY ARG...: reports rg's matches for ARG under CATEGORY. A
+# search rg could not make (a pattern that does not compile, a file it cannot
+# read) ends the scan with 2: a scan that did not look never passes.
+search() {
+  local category=$1 status
+  shift
+  rg -n -o --with-filename --field-match-separator="$tab" "$@" >"$tmp/matches" 2>"$tmp/rg.err"
+  status=$?
+  [ "$status" -le 1 ] ||
+    die "rg failed on the $category check, so the scan did not run: $(head -n 1 "$tmp/rg.err")"
+  report "$category" <"$tmp/matches"
+}
 
 # names LIST CATEGORY FILE...: whole-word matches of LIST's names in the
 # FILEs, less the allowed words and the names in $tmp/skip
@@ -292,7 +316,7 @@ names() {
   [ -s "$list" ] || return 0
   grep -v -x -i -F -f "$tmp/skip" "$list" >"$tmp/names" || :
   [ -s "$tmp/names" ] || return 0
-  rgt -i -w -F -f "$tmp/names" -- "$@" | report "$category"
+  search "$category" -i -w -F -f "$tmp/names" -- "$@"
 }
 
 # siblings: the names of the git repos beside $own, when the folder holding
@@ -343,7 +367,8 @@ allow_lines=$nl$(awk 'FNR == 1 { prev = "" }
 # each pattern over every file at once
 while IFS=$tab read -r category re; do
   [ -n "$re" ] || continue
-  rgt -P -e "$re" -- "$@" | report "$category"
+  case $re in '{abs}'*) re=$abs${re#'{abs}'} ;; esac
+  search "$category" -P -e "$re" -- "$@"
 done <"$tmp/patterns"
 
 # the name lists once per repo, over its files together, a run of files in one
@@ -364,11 +389,17 @@ done
 repo_names "${batch[@]}"
 
 if command -v gitleaks >/dev/null; then
+  # A gitleaks that failed, wrote no report or wrote one jq cannot read did
+  # not look, so it ends the scan with 2 as a failed search does.
   for file; do
     rm -f "$tmp/leaks.json"
-    gitleaks dir --no-banner --redact -l error -f json -r "$tmp/leaks.json" --exit-code 0 -- "$file" >/dev/null 2>&1
-    [ -s "$tmp/leaks.json" ] && jq -r --arg f "$file" '.[] | "\($f)\t\(.StartLine)\t\(.RuleID)"' "$tmp/leaks.json" |
-      report "secret (gitleaks)"
+    gitleaks dir --no-banner --redact -l error -f json -r "$tmp/leaks.json" --exit-code 0 -- "$file" >/dev/null 2>"$tmp/gitleaks.err" ||
+      die "gitleaks failed on $file, so secrets were not checked: $(head -n 1 "$tmp/gitleaks.err")"
+    [ -s "$tmp/leaks.json" ] ||
+      die "gitleaks wrote no report on $file, so secrets were not checked"
+    jq -r --arg f "$file" '.[] | "\($f)\t\(.StartLine)\t\(.RuleID)"' "$tmp/leaks.json" >"$tmp/leaks" 2>/dev/null ||
+      die "gitleaks' report on $file is not one jq reads, so secrets were not checked"
+    report "secret (gitleaks)" <"$tmp/leaks"
   done
 else
   printf 'plan-scan: gitleaks is not installed; secrets are not checked\n' >&2
