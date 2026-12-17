@@ -172,7 +172,9 @@ function run_nomad_test() {
   # its own. Take three consecutive free ports instead - dev mode needs http,
   # rpc, and serf - the same way the ssh fixtures let docker pick an ephemeral
   # one. NOMAD_ADDR is exported so every nomad call in this suite, hi.sh's
-  # backend probe included, reaches this agent and not another.
+  # backend probe included, reaches this agent and not another. The cloud
+  # fingerprinters are denied: on an AWS-hosted CI runner env_aws waits out
+  # the metadata service and the agent exits before it ever answers.
   local port_base
   port_base="$(_hi_free_port_base 3)" ||
     _hi_stand_down "no free ports" "couldn't find three free ports for the dev agent, skipping"
@@ -181,6 +183,11 @@ ports {
   http = $port_base
   rpc  = $((port_base + 1))
   serf = $((port_base + 2))
+}
+client {
+  options = {
+    "fingerprint.denylist" = "env_aws,env_gce,env_azure,env_digitalocean"
+  }
 }
 EOF
 

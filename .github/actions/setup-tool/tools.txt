@@ -43,7 +43,9 @@
 #               ...-%a.tar.gz|...|linux-x86_64:x86_64-unknown-linux-gnu=<hex>,linux-aarch64:aarch64-unknown-linux-gnu=<hex>
 #             Compute each with `curl -sSfL <url> | sha256sum` (real %v/%a
 #             substituted). It changes only in the commit that bumps `pin`; a
-#             bumped pin with an unchanged sha256 is a red flag.
+#             bumped pin with an unchanged sha256 is a red flag when the url
+#             has no %v (the old file fetched again), and upstream shipping
+#             the same file at the new tag when it has one.
 #
 # Bumping a pin is a hand edit to one row: pin and sha256 together.
 #
