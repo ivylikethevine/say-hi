@@ -1123,6 +1123,8 @@ jobs:
           # kube rows came from a cold run: on the run this list was first built
           # from, kind-action restored kind from actions/cache and never fetched
           # kubectl, so dl.k8s.io was missing and its shard went red on it.
+          # A row whose name stops resolving comes out: the agent exits at
+          # startup on it ("Reverted changes") and the job runs unfiltered.
           allowed-endpoints: >
             github.com:443
             results-receiver.actions.githubusercontent.com:443
@@ -1138,7 +1140,6 @@ jobs:
             release-assets.githubusercontent.com:443
             objects.githubusercontent.com:443
             dl.k8s.io:443
-            cdn.dl.k8s.io:443
             dl-cdn.alpinelinux.org:443
             checkpoint-api.hashicorp.com:443
             docker-images-prod.6aa30f8b08e16409b46e0173d6de2f56.r2.cloudflarestorage.com:443
