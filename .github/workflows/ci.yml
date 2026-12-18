@@ -245,7 +245,9 @@ jobs:
           # the mirrors are named rather than hidden behind a cache hit: the
           # checkout, the cache receiver, and what `apt-get update` plus the
           # zsh/fish install reach. azure.archive.ubuntu.com is port 80, not
-          # 443. dl.google.com is there because ../apt/lib.sh drops only
+          # 443; a runner on AWS takes <region>.ec2.archive.ubuntu.com on 80
+          # and archive and security on 443 instead, every apt job's list
+          # carrying both sets. dl.google.com is there because ../apt/lib.sh drops only
           # sources.list.d/*.list and the image now ships Chrome as a deb822
           # .sources, so the index is still fetched - and `apt-get update`
           # exits 100 when any index fails, which is the whole thing that
@@ -254,6 +256,9 @@ jobs:
             github.com:443
             results-receiver.actions.githubusercontent.com:443
             azure.archive.ubuntu.com:80
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            security.ubuntu.com:443
             esm.ubuntu.com:443
             motd.ubuntu.com:443
             dl.google.com:443
@@ -347,6 +352,9 @@ jobs:
             api.osv.dev:443
             registry.npmjs.org:443
             azure.archive.ubuntu.com:80
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            security.ubuntu.com:443
             archive.ubuntu.com:80
             security.ubuntu.com:80
             esm.ubuntu.com:443
@@ -1135,6 +1143,9 @@ jobs:
             github.com:443
             results-receiver.actions.githubusercontent.com:443
             azure.archive.ubuntu.com:80
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            security.ubuntu.com:443
             esm.ubuntu.com:443
             motd.ubuntu.com:443
             dl.google.com:443

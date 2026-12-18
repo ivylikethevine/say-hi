@@ -462,15 +462,21 @@ function _hi_restore_tty() {
 # another group in front, and stops itself with SIGTTIN - state T until the
 # guard ends the suite ten minutes on. So where this run has a controlling
 # terminal, each watched suite starts a session of its own, which has none:
-# through setsid, or perl's POSIX::setsid where no setsid is installed. CI has
+# through setsid, else perl's POSIX::setsid, else python3's os.setsid. CI has
 # no controlling terminal, and its suites start as they always did.
 _HI_DETACH_BY=""
 if { : </dev/tty; } 2>/dev/null; then
-  # -w is util-linux's, and an older busybox setsid lacks it
+  # -w is util-linux's. busybox's setsid (Alpine) has none, and needs none
+  # here: it forks only in a group leader, which the suite's launcher, a child
+  # of the suite's group leader, never is.
   if setsid -w true >/dev/null 2>&1; then
+    _HI_DETACH_BY=setsid-w
+  elif command -v setsid >/dev/null 2>&1; then
     _HI_DETACH_BY=setsid
   elif command -v perl >/dev/null 2>&1; then
     _HI_DETACH_BY=perl
+  elif command -v python3 >/dev/null 2>&1; then
+    _HI_DETACH_BY=python3
   fi
 fi
 
@@ -683,13 +689,17 @@ function _hi_run_suite() {
 # _hi_detached_launch <pgid-file> - into _hi_launch, the words that start the
 # suite in a session of its own (_HI_DETACH_BY), its group's id written to
 # <pgid-file> for the guard's kill; none when there is no terminal to leave.
-# setsid -w waits where it has to fork, and perl always forks and waits, so
-# the suite's status comes back either way.
+# setsid -w waits where it has to fork and perl always forks and waits; plain
+# setsid and python3 never fork here. The suite's status comes back each way.
 function _hi_detached_launch() {
   # shellcheck disable=SC2016 # the session's own shell expands these
   local record='printf "%s\n" "$$" >"$1" && shift && exec "$@"'
   case "$_HI_DETACH_BY" in
-  setsid) _hi_launch=(setsid -w sh -c "$record" sh "$1") ;;
+  setsid-w) _hi_launch=(setsid -w sh -c "$record" sh "$1") ;;
+  setsid) _hi_launch=(setsid sh -c "$record" sh "$1") ;;
+  python3)
+    _hi_launch=(python3 -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' sh -c "$record" sh "$1")
+    ;;
   perl)
     # shellcheck disable=SC2016 # perl's variables, not the shell's
     _hi_launch=(perl -MPOSIX -e 'my $p = fork; die "fork: $!\n" unless defined $p;
