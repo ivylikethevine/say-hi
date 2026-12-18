@@ -1,39 +1,128 @@
 name: Setup tools
-# Pinned CI tools from ../setup-tool/tools.txt: resolved, cached, downloaded,
-# sha256-verified, installed. The roster lives in tools.txt rather than in
-# per-tool actions or `run:` lines, so .github/scripts/check_tool_versions.sh
-# reads the same rows and no pin goes undrift-checked. One actions/cache round
-# trip covers every tool named; editing one tool's row redownloads the others
-# in the same call, which is cheap since rows move rarely.
-description: Install pinned CI tools from ../setup-tool/tools.txt, sha256-verified, with one shared cache round trip
+# The pinned CI tools: those ../../../.config/mise/conf.d/ci-tools.toml lists,
+# installed by a pinned mise at the versions, download URLs and checksums
+# ../../../.config/mise/mise.lock holds, and those its `apt:` line names, from
+# apt. One actions/cache round trip holds mise and the tools, keyed on mise's
+# version, the lock and the names asked for. mise itself stays on PATH, its
+# data directory in the environment, for a later step that runs it (`mise
+# which`, `mise lock`).
+description: Install pinned CI tools with mise from .config/mise/mise.lock, with one shared cache round trip
 
 inputs:
   tools:
-    description: space-separated tool names - each the first column of a ../setup-tool/tools.txt row
-    required: true
+    description: space-separated tool names - each a ci-tools.toml key, or its last path segment, or a name on its apt line; empty for mise alone
+    required: false
+    default: ""
 
 runs:
   using: composite
   steps:
-    # one row lookup per tool (no network), so the key hashes every row
-    # together; an unknown tool or an unsupported platform fails here
-    - name: Resolve every pin in ${{ inputs.tools }}
+    # each name to its key in the list (`freeze` is
+    # "aqua:charmbracelet/freeze") or to apt; an unknown name fails here
+    - name: Resolve ${{ inputs.tools }}
       id: resolve
       shell: bash
       env:
         CI_TOOLS: ${{ inputs.tools }}
-      run: '"$GITHUB_ACTION_PATH/resolve.sh"'
+        CI_LIST: .config/mise/conf.d/ci-tools.toml
+        # bumped by hand, the sha256 with it: mise's release asset for
+        # linux-x64, GitHub's digest of it
+        MISE_VERSION: 2026.12.9
+      run: |
+        set -euo pipefail
+        [ "$RUNNER_OS-$RUNNER_ARCH" = Linux-X64 ] || {
+          echo "::error::setup-tools installs on Linux x64 alone, not $RUNNER_OS $RUNNER_ARCH"
+          exit 1
+        }
+        keys="" apt=""
+        for t in $CI_TOOLS; do
+          if grep -qE "^#.*apt:(.*[[:space:]])?$t([[:space:]]|\$)" "$CI_LIST"; then
+            apt="$apt $t"
+            continue
+          fi
+          k="$(awk -v t="$t" '
+            /^\[tools\]/ { on = 1; next }
+            /^\[tools\./ { k = $0; sub(/^\[tools\./, "", k); sub(/\].*/, "", k); on = 0 }
+            /^\[/ && !k { on = 0; next }
+            on && /^[^#[:space:]][^=]*=/ { k = $0; sub(/[[:space:]]*=.*/, "", k) }
+            k { gsub(/"/, "", k); last = k; sub(/.*[\/:]/, "", last); if (k == t || last == t) print k; k = "" }
+          ' "$CI_LIST")"
+          [ -n "$k" ] || {
+            echo "::error::$t is neither a tool of $CI_LIST nor on its apt: line"
+            exit 1
+          }
+          keys="$keys $k"
+        done
+        {
+          echo "mise=$MISE_VERSION"
+          echo "keys=${keys# }"
+          echo "apt=${apt# }"
+          # shellcheck disable=SC2086 # one name per word, on purpose
+          echo "names=$(printf '%s\n' $keys | LC_ALL=C sort | sha256sum | cut -c1-16)"
+        } >>"$GITHUB_OUTPUT"
 
-    - name: Cache ${{ inputs.tools }}
-      id: cache
+    - name: Cache mise and ${{ inputs.tools }}
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ steps.resolve.outputs.paths }}
-        key: setup-tools-${{ runner.os }}-${{ runner.arch }}-${{ steps.resolve.outputs.key }}
+        path: ${{ runner.temp }}/mise
+        key: setup-tools-${{ runner.os }}-${{ runner.arch }}-mise-${{ steps.resolve.outputs.mise }}-${{ hashFiles('.config/mise/mise.lock') }}-${{ steps.resolve.outputs.names }}
 
-    - name: Install whatever missed the cache
-      if: steps.cache.outputs.cache-hit != 'true'
+    # --locked: every version, URL and checksum comes from the lock, and a tool
+    # it lacks fails rather than resolving. PATH takes the tools' own bin
+    # directories, not mise's shims, which would resolve each tool against the
+    # checkout's whole config. Those directories are mise's own, under
+    # RUNNER_TEMP, named by the lock's versions, and GITHUB_ENV takes fixed
+    # paths: no input reaches either file.
+    - name: Install mise ${{ steps.resolve.outputs.mise }} and ${{ steps.resolve.outputs.keys }}
       shell: bash
       env:
-        CI_TOOLS: ${{ inputs.tools }}
-      run: '"$GITHUB_ACTION_PATH/install-missing.sh"'
+        CI_KEYS: ${{ steps.resolve.outputs.keys }}
+        MISE_VERSION: ${{ steps.resolve.outputs.mise }}
+        MISE_SHA256: 3112ee794a9dcd23749df068b95acae96f4fb8380a0469f47aa7b2adcf8fac25
+      run: | # zizmor: ignore[github-env]
+        set -euo pipefail
+        home="$RUNNER_TEMP/mise"
+        # the list and the lock alone, copied out of the checkout: run there,
+        # mise never reads the repository's own configs (a root mise.toml, a
+        # .tool-versions), whose tools it would look up online behind the
+        # job's egress policy
+        work="$RUNNER_TEMP/setup-tools"
+        mkdir -p "$work/.config/mise/conf.d"
+        cp .config/mise/conf.d/ci-tools.toml "$work/.config/mise/conf.d/"
+        cp .config/mise/mise.lock "$work/.config/mise/"
+        export MISE_DATA_DIR="$home/data" MISE_CACHE_DIR="$RUNNER_TEMP/mise-cache"
+        export MISE_TRUSTED_CONFIG_PATHS="$GITHUB_WORKSPACE" MISE_YES=1
+        {
+          echo "MISE_DATA_DIR=$MISE_DATA_DIR"
+          echo "MISE_CACHE_DIR=$MISE_CACHE_DIR"
+          echo "MISE_TRUSTED_CONFIG_PATHS=$MISE_TRUSTED_CONFIG_PATHS"
+          echo "MISE_YES=1"
+        } >>"$GITHUB_ENV"
+        if [ ! -x "$home/bin/mise" ]; then
+          tarball="$RUNNER_TEMP/mise.tar.gz"
+          curl -fsSL --retry 3 -o "$tarball" \
+            "https://github.com/jdx/mise/releases/download/v$MISE_VERSION/mise-v$MISE_VERSION-linux-x64.tar.gz"
+          printf '%s  %s\n' "$MISE_SHA256" "$tarball" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/mise-unpack" "$home/bin"
+          tar -x -z -f "$tarball" -C "$RUNNER_TEMP/mise-unpack"
+          install -m 755 "$RUNNER_TEMP/mise-unpack/mise/bin/mise" "$home/bin/mise"
+        fi
+        echo "$home/bin" >>"$GITHUB_PATH"
+        [ -n "$CI_KEYS" ] || exit 0
+        cd "$work"
+        # shellcheck disable=SC2086 # one key per word, on purpose
+        MISE_TRUSTED_CONFIG_PATHS="$work" MISE_LOCKED=1 "$home/bin/mise" install --locked $CI_KEYS
+        # shellcheck disable=SC2086
+        MISE_TRUSTED_CONFIG_PATHS="$work" "$home/bin/mise" bin-paths $CI_KEYS >>"$GITHUB_PATH"
+
+    - name: Install ${{ steps.resolve.outputs.apt }} from apt
+      if: steps.resolve.outputs.apt != ''
+      shell: bash
+      env:
+        CI_APT: ${{ steps.resolve.outputs.apt }}
+      run: |
+        set -euo pipefail
+        # shellcheck source=../apt/lib.sh
+        source "$GITHUB_ACTION_PATH/../apt/lib.sh"
+        # shellcheck disable=SC2086 # one package per word, on purpose
+        _ci_apt_install $CI_APT

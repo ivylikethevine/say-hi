@@ -51,8 +51,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # the tools.txt pin (sha256-verified, drift-checked), the same binary
-      # ci.yml's offline check runs
+      # the mise lock's version (checksum-verified, bumped weekly), the same
+      # binary ci.yml's offline check runs
       - uses: ./.github/actions/setup-tools
         with:
           tools: lychee
