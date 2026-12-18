@@ -456,6 +456,24 @@ function _hi_restore_tty() {
   stty "$_HI_TTY_STATE" </dev/tty 2>/dev/null || true
 }
 
+# A suite the stall guard watches runs in a process group of its own, which
+# the terminal does not hold in its foreground. An interactive bash in it
+# (`bash -i` with stderr on a file) opens /dev/tty for job control, finds
+# another group in front, and stops itself with SIGTTIN - state T until the
+# guard ends the suite ten minutes on. So where this run has a controlling
+# terminal, each watched suite starts a session of its own, which has none:
+# through setsid, or perl's POSIX::setsid where no setsid is installed. CI has
+# no controlling terminal, and its suites start as they always did.
+_HI_DETACH_BY=""
+if { : </dev/tty; } 2>/dev/null; then
+  # -w is util-linux's, and an older busybox setsid lacks it
+  if setsid -w true >/dev/null 2>&1; then
+    _HI_DETACH_BY=setsid
+  elif command -v perl >/dev/null 2>&1; then
+    _HI_DETACH_BY=perl
+  fi
+fi
+
 # Each suite reports through per-suite files under one directory: its tally
 # ($_HI_COUNTS_FILE), failing labels ($_HI_FAILS_FILE), and transcript.
 # $_HI_REQUIRE_RUN goes the other way. Always assigned, so a nested runner
@@ -659,7 +677,34 @@ done
 # current $_hi_counts/$_hi_fails/$_hi_path
 function _hi_run_suite() {
   _HI_COUNTS_FILE="$_hi_counts" _HI_FAILS_FILE="$_hi_fails" _HI_PROGRESS_FILE="${_hi_progress:-}" \
-    _HI_REQUIRE_RUN="$_HI_REQUIRE_RUN" "$_hi_path"
+    _HI_REQUIRE_RUN="$_HI_REQUIRE_RUN" ${_hi_launch[@]+"${_hi_launch[@]}"} "$_hi_path"
+}
+
+# _hi_detached_launch <pgid-file> - into _hi_launch, the words that start the
+# suite in a session of its own (_HI_DETACH_BY), its group's id written to
+# <pgid-file> for the guard's kill; none when there is no terminal to leave.
+# setsid -w waits where it has to fork, and perl always forks and waits, so
+# the suite's status comes back either way.
+function _hi_detached_launch() {
+  # shellcheck disable=SC2016 # the session's own shell expands these
+  local record='printf "%s\n" "$$" >"$1" && shift && exec "$@"'
+  case "$_HI_DETACH_BY" in
+  setsid) _hi_launch=(setsid -w sh -c "$record" sh "$1") ;;
+  perl)
+    _hi_launch=(perl -MPOSIX -e 'my $p = fork; die "fork: $!\n" unless defined $p;
+      if ($p) { waitpid($p, 0); exit($? & 127 ? 128 + ($? & 127) : $? >> 8) }
+      POSIX::setsid(); exec { $ARGV[0] } @ARGV or die "exec: $!\n"' sh -c "$record" sh "$1")
+    ;;
+  esac
+}
+
+# _hi_kill_suite <signal> <pid> - the watched suite's group, and the group of
+# the session it was detached into, when it was
+function _hi_kill_suite() {
+  local g=""
+  kill "-$1" -- "-$2" 2>/dev/null || kill "-$1" "$2" 2>/dev/null || :
+  [ ! -s "$_hi_progress.pgid" ] || read -r g <"$_hi_progress.pgid" || :
+  [ -z "$g" ] || kill "-$1" -- "-$g" 2>/dev/null || :
 }
 
 # _hi_suite_procs <pid> - the suite's processes, ps's header first, for the
@@ -683,7 +728,7 @@ function _hi_run_suite_watched() {
     return
   fi
   (
-    rm -f "$_hi_progress.hung" "$_hi_progress.deadline"
+    rm -f "$_hi_progress.hung" "$_hi_progress.deadline" "$_hi_progress.pgid"
     # the suite a process group of its own, which the stall below ends
     # whole; job control off again inside it, or a tracer exporting
     # SHELLOPTS hands it to every shell under it, each background job then a
@@ -691,11 +736,12 @@ function _hi_run_suite_watched() {
     set -m
     {
       set +m
+      _hi_detached_launch "$_hi_progress.pgid"
       _hi_run_suite
     } </dev/null &
     pid=$!
     set +m
-    trap 'kill -TERM -- "-$pid" 2>/dev/null; exit 130' INT TERM HUP
+    trap '_hi_kill_suite TERM "$pid"; exit 130' INT TERM HUP
     (
       seen="" last=$SECONDS
       while kill -0 "$pid" 2>/dev/null; do
@@ -718,9 +764,9 @@ function _hi_run_suite_watched() {
           printf ' | %s: the suite is ended here, in: %s; its processes then:\n' "$why" "${label:-a case it never named}"
           _hi_suite_procs "$pid"
           printf '%s in: %s\n' "$short" "${label:-a case it never named}" >>"$_hi_fails"
-          kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null
+          _hi_kill_suite TERM "$pid"
           sleep 2 >/dev/null 2>&1
-          kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null
+          _hi_kill_suite KILL "$pid"
           exit 0
         fi
       done

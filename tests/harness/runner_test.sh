@@ -586,6 +586,24 @@ function test_a_hung_suite_is_ended_and_named_by_its_case() {
     "$_HI_RUN_OUT" == *"stall_ok "*"PASS (2 passed"* ]] || _hi_why _HI_RUN_EXIT _HI_RUN_OUT
 }
 
+# Run from a terminal, a watched suite sits in a process group the terminal
+# does not hold in front, and an interactive bash in it (stderr on a file)
+# opens /dev/tty for job control and stops itself with SIGTTIN, until the
+# guard ends the suite. A runner under a pty of its own: the suite's `bash -i`
+# finishes, and the guard, at 15s, ends nothing.
+function test_an_interactive_bash_in_a_watched_suite_does_not_stop() {
+  local dir="${_HI_SUITE_WORKDIR:-$_HI_WORKDIR}/ttystop" out rc=0
+  mkdir -p "$dir"
+  # shellcheck disable=SC2016 # resolves when the fixture runs
+  _hi_script "$dir/interactive.sh" '#!/usr/bin/env bash' \
+    'bash --norc -i -c "printf \"ran:interactive\\n\"" 2>/dev/null' 'printf "1 0\n" >"$_HI_COUNTS_FILE"'
+  _hi_script "$dir/driver.sh" '#!/usr/bin/env bash' '_HI_TESTS=("fast:interactive:interactive.sh")' \
+    "export _HI_TESTS_DIR='$dir'" "source '$_HI_TEST_RUN'"
+  out="$(env -u GITHUB_ACTIONS -u _HI_RUN_DEADLINE -u _HI_PROGRESS -u _HI_VERBOSE _HI_USAGE=0 _HI_SUITE_STALL=15 \
+    "${_HI_PTY_FORCED[@]}" bash "$dir/driver.sh" 2>&1)" || rc=$?
+  [[ "$rc" == 0 && "$out" == *"interactive "*PASS* && "$out" != *hung* ]] || _hi_why rc out
+}
+
 # Past $_HI_RUN_DEADLINE the run ends itself, so a job's own limit never ends
 # it with no log: each suite still running is ended, named by its case, with
 # the processes it left, and the one still queued is never started. The
@@ -760,6 +778,8 @@ function run_runner_tests() {
   _hi_check "CI turns it on" test_ci_turns_the_progress_line_on
   _hi_check "Names the case a running suite is in" test_progress_line_names_the_running_case
   _hi_check "A hung suite is ended and named by its case" test_a_hung_suite_is_ended_and_named_by_its_case
+  _hi_check_capable pty "...and a watched interactive bash does not stop on the terminal" \
+    test_an_interactive_bash_in_a_watched_suite_does_not_stop
   _hi_check "The deadline ends the run with its evidence" test_the_deadline_ends_the_run_with_its_evidence
   _hi_check "Machine use is reported" test_machine_use_is_reported
   _hi_check "_HI_E2E_WIDTH runs e2e side by side" test_e2e_width_runs_e2e_side_by_side
