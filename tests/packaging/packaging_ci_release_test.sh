@@ -441,16 +441,10 @@ function test_publish_job_signs_the_sums() {
 }
 
 # release.yml's offline verification leans on the minisign that signs being
-# the one the lock pins, checksum and all, for the runner that signs. Before
-# the lock arrives, tools.txt's row is the pin.
+# the one the lock pins, checksum and all, for the runner that signs.
 function test_minisign_is_locked_with_a_checksum() {
-  local entry re='checksum = "sha256:[0-9a-f]{64}"' row='[|][0-9a-f]{64}$'
+  local entry re='checksum = "sha256:[0-9a-f]{64}"'
   grep -qE '^minisign = ' "$_HI_CI_TOOLS" || _hi_because "ci-tools.toml does not list minisign" || return 1
-  if [ ! -f "$_HI_MISE_LOCK" ]; then
-    entry="$(grep '^minisign|' "$_HI_ROOT/.github/actions/setup-tool/tools.txt" || true)"
-    [[ "$entry" =~ $row ]] || _hi_why entry
-    return
-  fi
   entry="$(sed -n '/^\[tools\.minisign\."platforms\.linux-x64"\]$/,/^$/p' "$_HI_MISE_LOCK")"
   [[ "$entry" =~ $re ]] || _hi_why entry
 }

@@ -271,9 +271,9 @@ jobs:
           # and the job goes back to audit rather than growing a row that
           # rotates. tuf-repo-cdn.sigstore.dev is belt and braces: the run read
           # here signed off an embedded TUF root, and a cold one would not.
-          # salsa.debian.org and mandoc.bsd.lv are checkbashisms' and mandoc's
-          # download hosts from setup-tool/tools.txt, for a tag whose pins no
-          # run on main has cached. api.osv.dev is osv-scanner's advisory
+          # salsa.debian.org is checkbashisms' download host in the mise lock,
+          # for a tag whose pins no run on main has cached (mandoc comes from
+          # apt). api.osv.dev is osv-scanner's advisory
           # lookup in the lint group.
           allowed-endpoints: >
             github.com:443
@@ -282,7 +282,6 @@ jobs:
             release-assets.githubusercontent.com:443
             objects.githubusercontent.com:443
             salsa.debian.org:443
-            mandoc.bsd.lv:443
             api.osv.dev:443
             token.actions.githubusercontent.com:443
             results-receiver.actions.githubusercontent.com:443

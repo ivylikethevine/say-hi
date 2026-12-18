@@ -337,8 +337,8 @@ jobs:
           # The longest list here, and mostly off this job's own audit log: the
           # checkout, the cache, setup-shells' apt, and an image pull. Four are
           # added for a cold run the log could not show - it hit every cache.
-          # salsa.debian.org and mandoc.bsd.lv are checkbashisms' and mandoc's
-          # own download hosts from setup-tool/tools.txt; registry.npmjs.org is
+          # salsa.debian.org is checkbashisms' download host in the mise lock
+          # (mandoc comes from apt); registry.npmjs.org is
           # `npm ci --prefix .github`; the release hosts are the other pinned
           # tools; api.osv.dev is osv-scanner's advisory lookup. lychee's
           # blocking pass is --offline, so no linked host belongs here.
@@ -348,7 +348,6 @@ jobs:
             release-assets.githubusercontent.com:443
             objects.githubusercontent.com:443
             salsa.debian.org:443
-            mandoc.bsd.lv:443
             api.osv.dev:443
             registry.npmjs.org:443
             azure.archive.ubuntu.com:80
