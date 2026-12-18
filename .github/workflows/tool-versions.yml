@@ -1,7 +1,7 @@
 name: Tool versions
 
-# Drift check over every pin: the CI tools in
-# .github/actions/setup-tool/tools.txt where a repo has one, the inline pins
+# Drift check over every pin but the CI tools of .config/mise/mise.lock, which
+# ci-shared's weekly bump moves: the inline pins
 # and local checks in .github/scripts/check_tool_versions.local.sh, the action
 # SHAs, any image digests, and the dependency manifests. Dependabot opens no version-update
 # pull request (.github/dependabot.yml), so this is the one report of an
@@ -109,8 +109,7 @@ jobs:
           preamble: |-
             ${{ steps.check.outputs.problems }} row(s) marked fix below: a pin behind a release past the cooldown, or a
             check that could not run. Ages are days since release; a release still inside the
-            cooldown is not offered yet. Bump each fix row where it points: tools.txt (pin and
-            sha256 together) where a repo has one, the file an inline, dependency or local row
-            names, or every use of an action SHA or image digest - such a row ends with the
-            value to pin.
+            cooldown is not offered yet. Bump each fix row where it points: the file an inline,
+            dependency or local row names, or every use of an action SHA or image digest - such
+            a row ends with the value to pin.
           report-file: ${{ runner.temp }}/tool-versions.txt

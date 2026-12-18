@@ -4,8 +4,9 @@
 #
 # What this file cannot cover, and what covers it instead:
 #
-#   * The CI tools in .github/actions/setup-tool/tools.txt and the inline pins
-#     in .github/scripts/check_tool_versions.local.sh (bashcov, vhs, the
+#   * The CI tools in .config/mise/mise.lock: ci-shared's weekly bump moves
+#     them, with the same 7-day cooldown.
+#   * The inline pins in .github/scripts/check_tool_versions.local.sh (bashcov, vhs, the
 #     just-the-docs theme): tool-versions.yml reports their drift in the same
 #     tracking issue, with the same 7-day cooldown.
 #   * The same base images run outside a Dockerfile (packaging/mkrepo.sh,
