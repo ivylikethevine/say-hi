@@ -681,9 +681,9 @@ jobs:
           disable-sudo: true
           # The union of the four jobs' lists this replaced: the checkout and
           # the cache, github.com and api.github.com from zizmor, which resolves
-          # the actions it audits online, and setup-tools' download path for a
-          # cold run (release.yml's allowlist records it). The rest of the render
-          # is local.
+          # the actions it audits online, and the release-asset download path
+          # mise takes on a cold cache, as setup-tools did (release.yml's
+          # allowlist records it). The rest of the render is local.
           allowed-endpoints: >
             github.com:443
             api.github.com:443
@@ -699,11 +699,45 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      # actionlint shells out to shellcheck for run: blocks when it is on
-      # PATH - pin it so both tools lint shell with the same version
-      - uses: ./.github/actions/setup-tools
+      # A trial of mise in place of setup-tools, on this job alone: the same
+      # pins, from .github/mise/quick-lint/'s mise.toml and mise.lock. mise and
+      # the tools it installs share one cache entry, keyed on mise's version and
+      # the lock. actionlint shells out to shellcheck for run: blocks when it is
+      # on PATH, so both lint shell with the pinned shellcheck.
+      - name: Cache mise and the quick lint tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          tools: shellcheck actionlint zizmor gitleaks rg hadolint freeze
+          path: ${{ runner.temp }}/mise
+          key: mise-${{ runner.os }}-${{ runner.arch }}-2026.12.9-${{ hashFiles('.github/mise/quick-lint/mise.lock') }}
+
+      # mise reads config from its working directory upwards, so the pair is
+      # copied out of the checkout, away from the developer's root mise.toml.
+      # Its PATH entries are the tools' own bin directories, not mise's shims,
+      # which would resolve each tool against the checkout's config instead.
+      - name: Install mise and the quick lint tools
+        env:
+          MISE_VERSION: 2026.12.9
+          MISE_SHA256: 3112ee794a9dcd23749df068b95acae96f4fb8380a0469f47aa7b2adcf8fac25
+        run: |
+          set -euo pipefail
+          home="$RUNNER_TEMP/mise"
+          work="$RUNNER_TEMP/mise-quick-lint"
+          export MISE_DATA_DIR="$home/data" MISE_CACHE_DIR="$RUNNER_TEMP/mise-cache"
+          export MISE_TRUSTED_CONFIG_PATHS="$work" MISE_YES=1
+          if [ ! -x "$home/bin/mise" ]; then
+            tarball="$RUNNER_TEMP/mise.tar.gz"
+            curl -fsSL --retry 3 -o "$tarball" \
+              "https://github.com/jdx/mise/releases/download/v$MISE_VERSION/mise-v$MISE_VERSION-linux-x64.tar.gz"
+            printf '%s  %s\n' "$MISE_SHA256" "$tarball" | sha256sum -c -
+            mkdir -p "$RUNNER_TEMP/mise-unpack" "$home/bin"
+            tar -x -z -f "$tarball" -C "$RUNNER_TEMP/mise-unpack"
+            install -m 755 "$RUNNER_TEMP/mise-unpack/mise/bin/mise" "$home/bin/mise"
+          fi
+          mkdir -p "$work"
+          cp .github/mise/quick-lint/mise.toml .github/mise/quick-lint/mise.lock "$work/"
+          cd "$work"
+          "$home/bin/mise" install --locked
+          "$home/bin/mise" bin-paths >>"$GITHUB_PATH"
 
       - id: actionlint
         name: Lint the workflows
