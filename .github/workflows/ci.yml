@@ -355,6 +355,7 @@ jobs:
             registry-1.docker.io:443
             auth.docker.io:443
             production.cloudflare.docker.com:443
+            docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
             production.cloudfront.docker.com:443
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -625,12 +626,14 @@ jobs:
           # shells from Alpine's mirror. GitHub's own meta domains - github.com,
           # *.github.com, ghcr.io and the productionresultssa* blobs the cache
           # and artifacts use - are allowed by harden-runner itself and need no
-          # row here. Both Docker CDNs are listed because a run gets one or the
-          # other; release.yml's recorded list has the same pair.
+          # row here. Every Docker Hub blob host is listed because a run gets
+          # any one of them, its S3 bucket included; release.yml's recorded
+          # list has the same set.
           allowed-endpoints: >
             registry-1.docker.io:443
             auth.docker.io:443
             production.cloudflare.docker.com:443
+            docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
             production.cloudfront.docker.com:443
             docker-images-prod.6aa30f8b08e16409b46e0173d6de2f56.r2.cloudflarestorage.com:443
             dl-cdn.alpinelinux.org:443
@@ -876,6 +879,7 @@ jobs:
             registry-1.docker.io:443
             auth.docker.io:443
             production.cloudflare.docker.com:443
+            docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
             production.cloudfront.docker.com:443
             deb.debian.org:80
 
@@ -922,6 +926,7 @@ jobs:
             registry-1.docker.io:443
             auth.docker.io:443
             production.cloudflare.docker.com:443
+            docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
             production.cloudfront.docker.com:443
             docker-images-prod.6aa30f8b08e16409b46e0173d6de2f56.r2.cloudflarestorage.com:443
             deb.debian.org:80
@@ -1085,6 +1090,7 @@ jobs:
             auth.docker.io:443
             production.cloudfront.docker.com:443
             production.cloudflare.docker.com:443
+            docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
             docker-images-prod.6aa30f8b08e16409b46e0173d6de2f56.r2.cloudflarestorage.com:443
             deb.debian.org:80
             archive.ubuntu.com:80
@@ -1170,6 +1176,7 @@ jobs:
             registry-1.docker.io:443
             auth.docker.io:443
             production.cloudflare.docker.com:443
+            docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
             production.cloudfront.docker.com:443
             release-assets.githubusercontent.com:443
             objects.githubusercontent.com:443

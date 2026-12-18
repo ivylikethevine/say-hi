@@ -45,13 +45,14 @@ shellcheck from mise's `mise-versions` service.
 | Run         | Date       | Cache | Restore (seconds) | Install step (seconds) | Save (seconds) | Job (seconds) |
 | ----------- | ---------- | ----- | ----------------- | ---------------------- | -------------- | ------------- |
 | 50201923818 | 2026-12-18 | cold  | 0                 | 3                      | 3              | 38            |
+| 50204387423 | 2026-12-18 | warm  | 1                 | 0                      | 1              | 31            |
 
-Run 50201923818 is a pull request into `main`, so it renders the usage images
-(10 seconds), as run 50171438674 above did. A cold cache downloads mise and
-all seven tools in the install step and saves them at the job's end; the
-save is the one cost a warm run does not pay.
+Both runs are pull requests into `main`, so they render the usage images (10
+and 8 seconds), as run 50171438674 above did. A cold cache downloads mise and
+all seven tools in the install step and saves them at the job's end; a warm
+one restores them and the install step finds every tool in place.
 
-**Hosts**: harden-runner, at `egress-policy: block`, blocked nothing in run
-50201923818 (no annotation on the job), so the mise install reached only the
-job's allowed endpoints, which are unchanged. Which of them it called is on
+**Hosts**: harden-runner, at `egress-policy: block`, blocked nothing in either
+run (no annotation on the job), so the mise install reached only the job's
+allowed endpoints, which are unchanged. Which of them it called is on
 the run's StepSecurity insights page, not in the job's annotations.
