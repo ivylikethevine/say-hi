@@ -531,7 +531,7 @@ packaging/mkpkg.sh && mv dist dist.first
 packaging/mkpkg.sh && diff dist.first/SHA256SUMS dist/SHA256SUMS
 ```
 
-CI pins nfpm in `.github/actions/setup-tool/tools.txt`; `mkpkg.sh` takes
+CI pins nfpm in `.config/mise/mise.lock`; `mkpkg.sh` takes
 whatever nfpm is on PATH, so a different local nfpm can produce different
 (still internally reproducible) bytes.
 

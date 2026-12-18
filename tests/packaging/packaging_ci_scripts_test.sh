@@ -269,25 +269,20 @@ EOF
 
 # check_tool_versions.sh, copied into a fixture tree of its own (it reads the
 # tree it sits in) with a stand-in curl for every upstream: each row's verdict
-# and the exit status, which is the number of problems
+# and the exit status, which is the number of problems. The inline pins under
+# tools/ take each check kind: a release behind, one cooling down, a pin
+# ahead, a gitlab tag with a prefix, an npm registry that does not answer, no
+# check at all, and a kind nobody reads.
 function test_tool_versions_reports_each_pin() {
   local got
-  local dir="$_HI_WORKDIR/toolversions" out rc=0 line a b c h
+  local dir="$_HI_WORKDIR/toolversions" out rc=0 line a b c h row
   a="$_HI_SUM_1" b="$_HI_SUM_2" c="$_HI_SUM_3"
   printf -v h '%040d' 1
-  mkdir -p "$dir/bin" "$dir/.github/scripts" "$dir/.github/actions/setup-tool" "$dir/.github/workflows" \
-    "$dir/pins" "$dir/split"
+  mkdir -p "$dir/bin" "$dir/.github/scripts" "$dir/.github/workflows" "$dir/pins" "$dir/split" "$dir/tools"
   cp "$_HI_ROOT/.github/scripts/check_tool_versions.sh" "$_HI_ROOT/.github/scripts/lib.sh" "$dir/.github/scripts/"
-  cp "$_HI_ROOT/.github/actions/setup-tool/lib.sh" "$dir/.github/actions/setup-tool/"
-  printf '%s\n' '# name|pin|kind|url|verify|check|tag-prefix|sha256' \
-    "old|1.2.0|raw|https://x/%v||github:o/old||$a" \
-    "fresh|2.0.0|raw|https://x/%v||github:o/fresh||$a" \
-    "ahead|9.0.0|raw|https://x/%v||github:o/old||linux-x86_64=$a,darwin-aarch64:arm=$b" \
-    "glab|1.0.0|raw|https://x/%v||gitlab:g%2Fn|rel-|$a" \
-    "pkg|1.0.0|raw|https://x/%v||npm:@s/pkg||$a" \
-    "float|3|raw|https://x/%v||-||$a" \
-    "odd|1|raw|https://x/%v||svn:x||$a" \
-    'broken|1|raw|https://x/%v||github:o/old||nothex' >"$dir/.github/actions/setup-tool/tools.txt"
+  for row in old:1.2.0 fresh:2.0.0 ahead:9.0.0 glab:1.0.0 pkg:1.0.0 float:3 odd:1; do
+    printf 'ver: %s\n' "${row#*:}" >"$dir/tools/${row%%:*}.yml"
+  done
   printf 'ver: 3.0.0\n' >"$dir/pins/a.yml"
   printf 'ver: 1.2.0\n' >"$dir/split/a.yml"
   printf 'ver: 1.3.0\n' >"$dir/split/b.yml"
@@ -295,7 +290,7 @@ function test_tool_versions_reports_each_pin() {
     "$h" "$h" "$h" "$h" >"$dir/.github/workflows/w.yml"
   printf 'FROM busybox:1.36@sha256:%s\nFROM --platform=linux/amd64 postgres:16@sha256:%s AS base\nFROM ghcr.io/o/i:1@sha256:%s\nFROM redis:7@sha256:%s\nFROM base\n' \
     "$a" "$b" "$a" "$a" >"$dir/a.Dockerfile"
-  git -C "$dir" init -q >/dev/null 2>&1 && git -C "$dir" add a.Dockerfile pins split >/dev/null 2>&1 || _hi_why dir || return 1
+  git -C "$dir" init -q >/dev/null 2>&1 && git -C "$dir" add a.Dockerfile pins split tools >/dev/null 2>&1 || _hi_why dir || return 1
   _hi_script "$dir/bin/curl" <<EOF
 #!/usr/bin/env bash
 for u; do :; done
@@ -314,7 +309,14 @@ https://gitlab.com/api/v4/projects/g%2Fn/repository/tags*) echo '[{"name":"rel-1
 esac
 EOF
   out="$(env -u TOOL_COOLDOWN_DAYS GITHUB_ACTIONS=true CI_IMAGE_GLOBS='*.Dockerfile' PATH="$dir/bin:$PATH" \
-    CI_WORKFLOW_ROSTER='held|pins/*.yml|ver: \([0-9.]*\)|github:o/held||3.1.0
+    CI_WORKFLOW_ROSTER='old|tools/old.yml|ver: \([0-9.]*\)|github:o/old||
+fresh|tools/fresh.yml|ver: \([0-9.]*\)|github:o/fresh||
+ahead|tools/ahead.yml|ver: \([0-9.]*\)|github:o/old||
+glab|tools/glab.yml|ver: \([0-9.]*\)|gitlab:g%2Fn|rel-|
+pkg|tools/pkg.yml|ver: \([0-9.]*\)|npm:@s/pkg||
+float|tools/float.yml|ver: \([0-9.]*\)|-||
+odd|tools/odd.yml|ver: \([0-9.]*\)|svn:x||
+held|pins/*.yml|ver: \([0-9.]*\)|github:o/held||3.1.0
 gone|pins/*.yml|nope: \([0-9]*\)|github:o/old||
 split|split/*.yml|ver: \([0-9.]*\)|github:o/old||' \
     bash "$dir/.github/scripts/check_tool_versions.sh" 2>&1)" || rc=$?
@@ -327,9 +329,8 @@ split|split/*.yml|ver: \([0-9.]*\)|github:o/old||' \
     '^ahead +9\.0\.0$' \
     '^glab +1\.0\.0 +[0-9]+d$' \
     '^pkg +1\.0\.0 +could not read upstream releases$' \
-    '^float +3 +not drift-checked - see ' \
+    '^float +3 +not drift-checked - see tools/float\.yml$' \
     '^odd +fix +1 +error: unknown check kind: svn:x$' \
-    '^broken +fix +1 +error: malformed row ' \
     '^held +3\.0\.0 +3\.1\.0 +[0-9]+d held: 3\.1\.0 is known broken - see pins/\*\.yml$' \
     '^gone +fix +- +error: no pin matched in pins/\*\.yml$' \
     '^split +fix +- +error: pins disagree: 1\.2\.0 1\.3\.0$' \
@@ -347,7 +348,7 @@ split|split/*.yml|ver: \([0-9.]*\)|github:o/old||' \
   [[ "$out" != *"o/moving"* ]] || _hi_because "a moving alias was compared: $out" || return 1
   got="$(printf '%s\n' "$out" | grep -c '^github/codeql-action ')"
   [ "$got" -eq 1 ] || _hi_because "codeql-action is not one row" || return 1
-  [ "$rc" -eq 8 ] || _hi_because "exit $rc, with 8 problems: $out"
+  [ "$rc" -eq 7 ] || _hi_because "exit $rc, with 7 problems: $out"
 }
 
 # _hi_scan_fixture - a tree holding scan_pinned_images.sh and a stand-in
@@ -477,12 +478,12 @@ function test_image_scan_exits_by_what_it_found() {
 # problem, and the status stops at 255 however many there are
 function test_tool_versions_reads_compose_runs_the_hook_and_caps_the_status() {
   local got
-  local dir="$_HI_WORKDIR/toolhook" out rc=0 i a b c line
+  local dir="$_HI_WORKDIR/toolhook" out rc=0 i a b c line roster=""
   a="$_HI_SUM_1" b="$_HI_SUM_2" c="$_HI_SUM_3"
-  mkdir -p "$dir/bin" "$dir/.github/scripts" "$dir/.github/actions/setup-tool" "$dir/deploy"
+  mkdir -p "$dir/bin" "$dir/.github/scripts" "$dir/deploy"
   cp "$_HI_ROOT/.github/scripts/check_tool_versions.sh" "$_HI_ROOT/.github/scripts/lib.sh" "$dir/.github/scripts/"
-  cp "$_HI_ROOT/.github/actions/setup-tool/lib.sh" "$dir/.github/actions/setup-tool/"
-  for ((i = 0; i < 300; i++)); do printf 't%s|1|raw|https://x||-||nothex\n' "$i"; done >"$dir/.github/actions/setup-tool/tools.txt"
+  # 300 inline pins that match nothing, a problem each
+  for ((i = 0; i < 300; i++)); do roster="${roster}t$i|none/*.yml|v: \\([0-9]*\\)|-||"$'\n'; done
   printf '%s\n' 'services:' '  web:' "    image: \"nginx:1.27@sha256:$a\"" '  cache:' "    image: redis:7@sha256:$a # the cache" \
     "  - image: postgres:16@sha256:$b" '  built:' '    image: local-build' >"$dir/deploy/compose.yml"
   # shellcheck disable=SC2016 # the hook's own text
@@ -497,7 +498,7 @@ case "\$u" in
 *) exit 22 ;;
 esac
 EOF
-  out="$(env -u TOOL_COOLDOWN_DAYS -u CI_WORKFLOW_ROSTER -u CI_IMAGE_GLOBS GITHUB_ACTIONS=true PATH="$dir/bin:$PATH" \
+  out="$(env -u TOOL_COOLDOWN_DAYS -u CI_IMAGE_GLOBS CI_WORKFLOW_ROSTER="$roster" GITHUB_ACTIONS=true PATH="$dir/bin:$PATH" \
     bash "$dir/.github/scripts/check_tool_versions.sh" 2>&1)" || rc=$?
   for line in \
     '^nginx:1\.27 +0{12}\.\.\.$' \
@@ -508,11 +509,11 @@ EOF
     grep -qE -- "$line" <<<"$out" || _hi_because "no line /$line/ in: $(printf '%s\n' "$out" | grep -vE '^t[0-9]|title=t[0-9]')" || return 1
   done
   [[ "$out" != *"local-build"* && "$out" != *"unread:"* ]] || _hi_because "a tagless image, or a host read as unread" || return 1
-  got="$(printf '%s\n' "$out" | grep -c 'error: malformed row')"
+  got="$(printf '%s\n' "$out" | grep -c 'error: no pin matched in none/')"
   [ "$got" -eq 300 ] && [ "$rc" -eq 255 ] || _hi_because "exit $rc"
 }
 
-# check_tool_versions.sh in a tree with no setup-tool, its hook naming one
+# check_tool_versions.sh with no inline pins, its hook naming one
 # manifest of each kind: each direct dependency is read at its lock's version,
 # a hold keeps a later major out, a requirement is met by a longer version, a
 # manifest that reads nothing is an error, and an outdated action's row ends
@@ -563,7 +564,7 @@ esac
 EOF
   out="$(env -u TOOL_COOLDOWN_DAYS -u CI_WORKFLOW_ROSTER -u GH_TOKEN GITHUB_ACTIONS=true PATH="$dir/bin:$PATH" \
     bash "$dir/.github/scripts/check_tool_versions.sh" 2>&1)" || rc=$?
-  [[ "$out" == "## GitHub Actions (uses: SHAs)"* ]] || _hi_because "a tree with no setup-tool does not open on the actions: $out" || return 1
+  [[ "$out" == "## GitHub Actions (uses: SHAs)"* ]] || _hi_because "a run with no inline pins does not open on the actions: $out" || return 1
   for line in \
     '^actions/checkout +fix +4\.1\.0 +4\.2\.0 +[0-9]+d @0{39}7 # v4\.2\.0$' \
     '^prettier +fix +3\.0\.0 +[0-9]+d +3\.1\.0 +[0-9]+d$' \

@@ -17,7 +17,7 @@ _HI_PACKAGING_PART=ci
 # shellcheck source=./packaging_test.sh
 source "${BASH_SOURCE[0]%/*}/packaging_test.sh"
 
-# Fake sums a fixture's tools.txt can name
+# Fake sums a fixture's image digests can name
 printf -v _HI_SUM_1 '%064d' 1
 printf -v _HI_SUM_2 '%064d' 2
 printf -v _HI_SUM_3 '%064d' 3

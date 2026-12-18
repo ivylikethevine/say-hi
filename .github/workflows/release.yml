@@ -329,8 +329,8 @@ jobs:
       # them the tag build's "Run the lint group" below runs shellcheck alone,
       # with shfmt, checkbashisms, mandoc, typos, and osv-scanner skipping for want
       # of a binary.
-      # lychee too, though nothing here runs it: the list is the cache key, so
-      # keeping it identical (same order) to ci.yml's reuses that job's cache
+      # lychee too, though nothing here runs it: the list is part of the cache
+      # key, so keeping it identical to ci.yml's reuses that job's cache
       - uses: ./.github/actions/setup-tools
         with:
           tools: shellcheck shfmt checkbashisms mandoc typos lychee osv-scanner

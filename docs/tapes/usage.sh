@@ -22,7 +22,7 @@ _HI_USAGE_OUT="${1:-$_HI_USAGE_ROOT/docs/tapes}"
 _HI_USAGE_SHOWN=/home/you
 
 if ! command -v freeze >/dev/null 2>&1; then
-  echo "usage.sh: freeze is not installed (.github/actions/setup-tool/tools.txt pins it)" >&2
+  echo "usage.sh: freeze is not installed (mise install fetches it at .config/mise/mise.lock's pin)" >&2
   exit 1
 fi
 mkdir -p "$_HI_USAGE_OUT"

@@ -34,7 +34,8 @@ _HI_DEMOS_WF="$_HI_ROOT/.github/workflows/demos.yml"
 _HI_CI_WF="$_HI_ROOT/.github/workflows/ci.yml"
 _HI_PR_TEMPLATE="$_HI_ROOT/.github/pull_request_template.md"
 _HI_MKREPO="$_HI_PKG_DIR/mkrepo.sh"
-_HI_TOOLS_TXT="$_HI_ROOT/.github/actions/setup-tool/tools.txt"
+_HI_CI_TOOLS="$_HI_ROOT/.config/mise/conf.d/ci-tools.toml"
+_HI_MISE_LOCK="$_HI_ROOT/.config/mise/mise.lock"
 
 # The awk every reader of a workflow's jobs: map starts with: it skips what
 # comes before `jobs:` and exits (END still runs) at the next top-level key,

@@ -167,7 +167,8 @@ are all machine-read by a suite, and `README.md`'s payload badge by
   [CONTRIBUTING.md's _What CI runs_](docs/CONTRIBUTING.md#what-ci-runs).
 - **A pushed, signed `v*` tag is a release**: `release.yml` runs unattended
   behind its `gate` job ([docs/RELEASING.md](docs/RELEASING.md)).
-- **Tool pins** move in `.github/actions/setup-tool/tools.txt`, pin and sha256
-  together, never in a workflow; markdownlint-cli2 and prettier are
+- **Tool pins** are `.config/mise/mise.lock`'s, synced in with
+  `.config/mise/conf.d/ci-tools.toml`: neither is edited here, and no pin
+  goes in a workflow; markdownlint-cli2 and prettier are
   `.github/package-lock.json`'s
   ([docs/TESTING.md's _The lint gate_](docs/TESTING.md#the-lint-gate)).

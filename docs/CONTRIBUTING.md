@@ -53,7 +53,8 @@ mise run gate             # the fast and lint groups, inherited _HI_* cleared
 ```
 
 `mise install` reads `mise.toml`, and `.config/mise/conf.d/ci-tools.toml` for
-`tools.txt`'s, whose header names the two it leaves to apt. Without mise, the
+the CI tools at `.config/mise/mise.lock`'s versions; its header names the one
+it leaves to apt. Without mise, the
 gate is `tests/test_runner.sh --group fast`, then `--group lint`.
 
 Both should be green before you open the pull request. If your change touches an ssh or container path, run the `e2e` or

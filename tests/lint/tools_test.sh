@@ -4,7 +4,8 @@
 # gate, checkbashisms over the #!/bin/sh files, mandoc over the man page, vim
 # over the editors demo's vimrc, typos over the whole tree, osv-scanner over
 # the lockfiles, and markdownlint and prettier over the Markdown. CI always
-# has them (setup-tools pins each binary; `npm ci --prefix .github` the two
+# has them (setup-tools installs each from the mise lock, mandoc from apt;
+# `npm ci --prefix .github` the two
 # node tools), so a local skip here is a local-only gap, never a green run
 # that CI would have failed.
 set -euo pipefail
@@ -59,7 +60,7 @@ function lint_checkbashisms() {
 # parser - a macro typo renders as garbage on `man hi` and fails nothing.
 # `mandoc -T lint` at warning level: a warning is a page that renders wrong
 # somewhere (an unparseable .TH date, say), which is the whole point. Skips
-# yellow when mandoc is absent; CI pins one via tools.txt.
+# yellow when mandoc is absent; CI installs Ubuntu's via setup-tools.
 function lint_manpage() {
   _hi_h2 "Checking the man page (mandoc -T lint)"
   _hi_lint_has mandoc || return 0
@@ -99,7 +100,7 @@ function lint_vim_rc() {
 # Spelling, over everything git tracks (typos honours .gitignore, so dist/ and
 # the like stay out). The allowlist is .typos.toml at the root - a term it
 # reads wrong goes there with a word on what it is, not into a wider ignore.
-# Skips yellow when typos is absent; CI pins one via tools.txt.
+# Skips yellow when typos is absent; CI pins one via setup-tools.
 function lint_typos() {
   _hi_h2 "Checking spelling (typos, allowlist in .typos.toml)"
   _hi_lint_has typos || return 0
@@ -114,7 +115,7 @@ function lint_typos() {
 # Advisory: a finding, or a scan that could not reach api.osv.dev, prints
 # yellow and never fails the gate, since SECURITY.md's scanning policy gives a
 # moderate or low advisory until the next routine bump. Skips yellow when
-# osv-scanner is absent; CI pins one via tools.txt.
+# osv-scanner is absent; CI pins one via setup-tools.
 function lint_osv() {
   local out
   _hi_h2 "Checking the lockfiles for known advisories (osv-scanner, advisory)"

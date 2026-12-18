@@ -1,14 +1,13 @@
 # The development tools for this checkout: `mise trust && mise install`, then
-# `mise run setup` once. The binaries .github/actions/setup-tool/tools.txt pins
-# are in .config/mise/conf.d/ci-tools.toml, which mise reads beside this file
-# and which changes with tools.txt. Every version below is a copy of a pin
-# whose home is elsewhere - ci.yml's `node-version`, coverage.yml's
-# BASHCOV_VERSION, demos.yml's vhs `version:` - and the lint group's `mise`
-# drift check fails a copy that parts from it. Bump the home; this file
-# follows.
+# `mise run setup` once. The CI tools are in .config/mise/conf.d/ci-tools.toml,
+# which mise reads beside this file, at the versions .config/mise/mise.lock
+# holds. Every version below is a copy of a pin whose home is elsewhere -
+# ci.yml's `node-version`, coverage.yml's BASHCOV_VERSION, demos.yml's vhs
+# `version:` - and the lint group's `mise` drift check fails a copy that parts
+# from it. Bump the home; this file follows.
 #
-# zsh, fish, docker, and podman float for the reasons tools.txt gives, and the
-# suites skip yellow where one is missing.
+# zsh, fish, docker, and podman float with the runner image, and the suites
+# skip yellow where one is missing.
 
 [tools]
 vhs = "0.12.1"

@@ -528,16 +528,16 @@ with its own tally in the summary table, so a failure in one never hides what th
 found.
 
 CI's `lint suites` job passes `--require-run`, so a check that skips yellow
-locally for want of a tool fails there. Its binaries are pinned in
-`.github/actions/setup-tool/tools.txt`: eight columns,
-`name|pin|kind|url|verify|check|tag-prefix|sha256` (the file's header
-documents each), the last a sha256 of the download, one for every platform or
-one per platform (`linux-x86_64=<hex>,darwin-aarch64=<hex>`), so a pin moves
-only with its checksum. `tool-versions.yml` drift-checks every row weekly,
-with every action SHA, image digest and npm pin beside them: Dependabot opens
-no version-update pull request, so its one tracking issue is where a bump
-starts. `.github/scripts/check_tool_versions.local.sh` adds this repo's
-inline pins and image checks. markdownlint-cli2 and prettier are pinned in
+locally for want of a tool fails there. Its binaries are listed in
+`.config/mise/conf.d/ci-tools.toml` and pinned in `.config/mise/mise.lock`,
+which holds each tool's version, download URL and checksum per platform;
+`.github/actions/setup-tools` installs them with `mise install --locked`, and
+mandoc from apt. Both files are synced in and never edited here: a bump is a
+new lock, which skips any release younger than seven days.
+`tool-versions.yml` drift-checks every action SHA, image digest and npm pin
+weekly: Dependabot opens no version-update pull request, so its one tracking
+issue is where such a bump starts. `.github/scripts/check_tool_versions.local.sh`
+adds this repo's inline pins and image checks. markdownlint-cli2 and prettier are pinned in
 `.github/package-lock.json` instead, installed by `npm ci --prefix .github`
 and run from `.github/node_modules/.bin`. After the group, the same job runs
 lychee (settings in `lychee.toml`) offline over the tracked Markdown, so a
@@ -682,11 +682,9 @@ checking that something written down elsewhere still agrees with the tree:
   count of its kin (a `source` of a path in a variable, a shell's `-c`, a
   recursive `rm`) matches its row; a row nothing matches fails too, so the
   roster only counts down.
-- **32. mise.toml**: every `[tools]` version in `mise.toml` and
-  `.config/mise/conf.d/*.toml` is its home's pin (`tools.txt`'s row, `ci.yml`'s
-  `node-version`, `coverage.yml`'s `BASHCOV_VERSION`, `demos.yml`'s vhs
-  `version:`), and every `tools.txt` row is a `[tools]` key or named on an
-  `apt:` line.
+- **32. mise.toml**: node, bashcov and vhs in `mise.toml` are at their homes'
+  pins (`ci.yml`'s `node-version`, `coverage.yml`'s `BASHCOV_VERSION`,
+  `demos.yml`'s vhs `version:`).
 - **33. Case reasons**: no suite's case fails on a bare last-line assertion, a
   silent `|| return 1`, or a compared substitution with nothing saying why;
   the scan first runs on a case written to fail it.

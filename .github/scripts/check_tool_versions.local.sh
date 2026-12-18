@@ -2,8 +2,8 @@
 # This repo's half of ./check_tool_versions.sh, which sources it before any
 # section runs (its header has the contract). Not run on its own.
 
-# Pins that live inline rather than in tools.txt, one row each:
-#   bashcov        a rubygem, and no tools.txt kind fetches one
+# Pins that live inline rather than in the mise lock, one row each:
+#   bashcov        a rubygem, which coverage.yml installs with gem
 #   vhs            vhs-action's `version:` input - the action's SHA does not
 #                  cover the binary it downloads
 #   just-the-docs  the Pages theme, fetched by jekyll-build-pages at deploy

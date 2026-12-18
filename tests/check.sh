@@ -14,7 +14,7 @@
 # does not run, and one whose tool is not installed is a skip. Prints a row
 # per check and a failed check's output; exits 1 when one failed. The tools are
 # the ones on PATH, at whatever version: a finding CI does not repeat is the
-# version's (.github/actions/setup-tool/tools.txt has the pins).
+# version's (.config/mise/mise.lock has the pins; `mise install` fetches them).
 #
 # Under -x, shellcheck follows a `source` of the config directory into the
 # sourcing file itself until memory runs out (tests/lint/shellcheck_test.sh

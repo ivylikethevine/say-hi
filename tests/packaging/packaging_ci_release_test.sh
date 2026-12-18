@@ -440,63 +440,42 @@ function test_publish_job_signs_the_sums() {
     [[ "$publish" == *'tools: minisign'* ]] || _hi_why publish
 }
 
-# release.yml's offline verification leans on minisign being pinned *and*
-# drift-checked; the general manifest guards below cannot know that.
-function test_minisign_pin_is_drift_checked() {
-  grep -qE '^minisign\|[0-9][^|]*\|.*\|github:jedisct1/minisign\|[^|]*\|[0-9a-f]{64}$' "$_HI_TOOLS_TXT" || _hi_why _HI_TOOLS_TXT
+# release.yml's offline verification leans on the minisign that signs being
+# the one the lock pins, checksum and all, for the runner that signs. Before
+# the lock arrives, tools.txt's row is the pin.
+function test_minisign_is_locked_with_a_checksum() {
+  local entry re='checksum = "sha256:[0-9a-f]{64}"' row='[|][0-9a-f]{64}$'
+  grep -qE '^minisign = ' "$_HI_CI_TOOLS" || _hi_because "ci-tools.toml does not list minisign" || return 1
+  if [ ! -f "$_HI_MISE_LOCK" ]; then
+    entry="$(grep '^minisign|' "$_HI_ROOT/.github/actions/setup-tool/tools.txt" || true)"
+    [[ "$entry" =~ $row ]] || _hi_why entry
+    return
+  fi
+  entry="$(sed -n '/^\[tools\.minisign\."platforms\.linux-x64"\]$/,/^$/p' "$_HI_MISE_LOCK")"
+  [[ "$entry" =~ $re ]] || _hi_why entry
 }
 
-# every row is eight fields, a known kind (a source kind may carry `:deps`),
-# a non-empty version and url, and a sha256 in the format lib.sh reads - a
-# thin row reaches CI as a runtime failure nobody sees until the job runs
-function test_tool_manifest_rows_are_wellformed() {
-  local tool version kind url verify check sha256 rest bad=0
-  local hex='[0-9a-f]{64}' plat='(linux|darwin)-(x86_64|aarch64)(:[^=,]+)?'
-  while IFS='|' read -r tool version kind url verify check _ sha256 rest; do
-    [ -n "$tool" ] && [ -n "$version" ] && [ -n "$url" ] &&
-      [ -n "$verify" ] && [ -n "$check" ] && [ -n "$sha256" ] && [ -z "$rest" ] || {
-        _hi_cecho " | malformed row: $tool" "$RED"
-        bad=1
-        continue
-      }
-    case "$kind" in
-    raw | tar.gz | tar.xz | zip | cmake | make | cmake:?* | make:?*) ;;
-    *)
-      _hi_cecho " | unknown kind '$kind' for $tool" "$RED"
-      bad=1
-      ;;
-    esac
-    case "$url" in
-    *%v*) ;;
-    *)
-      _hi_cecho " | $tool's url has no %v - it can never follow the pin" "$RED"
-      bad=1
-      ;;
-    esac
-    # bare hex for one asset, a platform list exactly when the url has %a
-    case "$sha256" in
-    *=*) [[ "$url" == *%a* && ",$sha256" =~ ^(,$plat=$hex)+$ ]] ;;
-    *) [[ "$url" != *%a* && "$sha256" =~ ^$hex$ ]] ;;
-    esac || {
-      _hi_cecho " | $tool's sha256 column does not fit its url (bare hex, or a platform list with %a)" "$RED"
-      bad=1
-    }
-  done < <(grep -Ev '^[[:space:]]*(#|$)' "$_HI_TOOLS_TXT")
-  [ "$bad" = 0 ] || _hi_why bad
-}
-
-# ...and every setup-tools call names only rows. It reads every word of the
-# workflows' `tools:` lines, so an unrelated future `tools:` input would be
-# checked too - which fails loudly rather than silently, the right way round.
-function test_every_setup_tool_call_names_a_manifest_row() {
-  local want bad=0
+# Every setup-tools call names a tool ci-tools.toml lists (a key, or a key's
+# last segment, as setup-tools resolves it) or one on its `apt:` line. It
+# reads every word of the workflows' `tools:` lines, so an unrelated future
+# `tools:` input would be checked too - which fails loudly rather than
+# silently, the right way round.
+function test_every_setup_tools_call_names_a_listed_tool() {
+  local want keys apt bad=0
+  # the [tools] keys and the [tools."<key>"] tables, each to its last segment
+  keys=" $(awk '
+    /^\[tools\]$/ { on = 1; next }
+    /^\[tools\."/ { k = $0; sub(/^\[tools\."/, "", k); sub(/"\]$/, "", k); print k; on = 0; next }
+    /^\[/ { on = 0; next }
+    on && /^[^#[:space:]].* = / { k = $0; sub(/ = .*/, "", k); gsub(/"/, "", k); print k }
+  ' "$_HI_CI_TOOLS" | sed 's|.*[/:]||' | tr '\n' ' ')"
+  apt=" $(sed -n 's/^#.*apt://p' "$_HI_CI_TOOLS" | tr '\n' ' ') "
   while read -r want; do
-    grep -q "^$want|" "$_HI_TOOLS_TXT" || {
-      _hi_cecho " | a workflow asks for '$want', which tools.txt does not list" "$RED"
-      bad=1
-    }
+    case "$keys$apt" in *" $want "*) continue ;; esac
+    _hi_cecho " | a workflow asks for '$want', which ci-tools.toml neither lists nor names on its apt: line" "$RED"
+    bad=1
   done < <(sed -n 's/^ *tools: *//p' "$_HI_ROOT"/.github/workflows/*.yml | tr ' ' '\n' | grep . | sort -u)
-  [ "$bad" = 0 ] || _hi_why bad
+  [ "$bad" = 0 ] || _hi_why bad keys apt
 }
 
 # the release ships what mkpkg.sh says it ships, not a second glob list in YAML
@@ -744,9 +723,8 @@ function run_packaging_ci_release_tests() {
   _hi_check "Verifies the manifests against the tag" grep -qF 'packaging/bump.sh --check' "$_HI_RELEASE_WF"
   _hi_check "The publish job signs the sums" test_publish_job_signs_the_sums
   _hi_check "Every release asset goes up through gh_asset.sh" test_release_assets_go_through_the_helper
-  _hi_check "The minisign pin is drift-checked" test_minisign_pin_is_drift_checked
-  _hi_check "Every tools.txt row is well-formed" test_tool_manifest_rows_are_wellformed
-  _hi_check "Every setup-tools call names a row" test_every_setup_tool_call_names_a_manifest_row
+  _hi_check "minisign is locked, with its checksum" test_minisign_is_locked_with_a_checksum
+  _hi_check "Every setup-tools call names a listed tool" test_every_setup_tools_call_names_a_listed_tool
   _hi_check "release.yml reads dist/ARTIFACTS" test_release_workflow_reads_the_artifact_list
   _hi_check "write_checksums lists the artifacts" test_write_checksums_lists_the_artifacts
   _hi_check "...and reports a missing artifact type" test_write_checksums_reports_a_missing_artifact_type
