@@ -40,6 +40,18 @@ asset where `tools.txt` takes the musl one, and the gnu build reports PCRE2
 actionlint, hadolint, rg and zizmor, and took the checksums of gitleaks and
 shellcheck from mise's `mise-versions` service.
 
-**After**, with mise in CI: not run yet.
+**After**, with mise in CI, read the same way:
 
-**Hosts** harden-runner reports for the mise install: not run yet.
+| Run         | Date       | Cache | Restore (seconds) | Install step (seconds) | Save (seconds) | Job (seconds) |
+| ----------- | ---------- | ----- | ----------------- | ---------------------- | -------------- | ------------- |
+| 50201923818 | 2026-12-18 | cold  | 0                 | 3                      | 3              | 38            |
+
+Run 50201923818 is a pull request into `main`, so it renders the usage images
+(10 seconds), as run 50171438674 above did. A cold cache downloads mise and
+all seven tools in the install step and saves them at the job's end; the
+save is the one cost a warm run does not pay.
+
+**Hosts**: harden-runner, at `egress-policy: block`, blocked nothing in run
+50201923818 (no annotation on the job), so the mise install reached only the
+job's allowed endpoints, which are unchanged. Which of them it called is on
+the run's StepSecurity insights page, not in the job's annotations.
