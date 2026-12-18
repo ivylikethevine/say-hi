@@ -691,6 +691,7 @@ function _hi_detached_launch() {
   case "$_HI_DETACH_BY" in
   setsid) _hi_launch=(setsid -w sh -c "$record" sh "$1") ;;
   perl)
+    # shellcheck disable=SC2016 # perl's variables, not the shell's
     _hi_launch=(perl -MPOSIX -e 'my $p = fork; die "fork: $!\n" unless defined $p;
       if ($p) { waitpid($p, 0); exit($? & 127 ? 128 + ($? & 127) : $? >> 8) }
       POSIX::setsid(); exec { $ARGV[0] } @ARGV or die "exec: $!\n"' sh -c "$record" sh "$1")
