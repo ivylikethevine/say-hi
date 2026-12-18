@@ -1,7 +1,7 @@
 name: Tool versions
 
-# Drift check over every pin but the CI tools of .config/mise/mise.lock, which
-# ci-shared's weekly bump moves: the inline pins
+# Drift check over every pin but the CI tools of .config/mise/mise.lock, whose
+# weekly bump the shared-file sync brings: the inline pins
 # and local checks in .github/scripts/check_tool_versions.local.sh, the action
 # SHAs, any image digests, and the dependency manifests. Dependabot opens no version-update
 # pull request (.github/dependabot.yml), so this is the one report of an
