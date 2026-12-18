@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Every pin in the tree: nothing else reports an upstream release, since
-# dependabot opens no version-update pull request here.
+# Every pin in the tree but the CI tools of .config/mise/mise.lock, which mise
+# bumps itself: nothing else reports an upstream release, since dependabot
+# opens no version-update pull request here.
 # Prints one row per pin and exits with the number of problems (capped at
 # 255). The tool-versions workflow runs it on a schedule; it runs from a
 # checkout too, given curl and jq:
@@ -8,22 +9,18 @@
 #   GH_TOKEN="$(gh auth token)" .github/scripts/check_tool_versions.sh
 #
 # Sections:
-#   1. tools.txt        CI tools installed by ../actions/setup-tools, read
-#                       through setup-tool/lib.sh so no pinned tool goes unchecked;
-#                       skipped in a tree with no setup-tool
-#   2. inline pins      versions pinned in workflow/config text rather than
-#                       tools.txt (e.g. a release download URL), listed in
-#                       CI_WORKFLOW_ROSTER
-#   3. action SHAs      every distinct `uses: owner/repo@<sha> # vX.Y.Z` under
+#   1. inline pins      versions pinned in workflow/config text (e.g. a
+#                       release download URL), listed in CI_WORKFLOW_ROSTER
+#   2. action SHAs      every distinct `uses: owner/repo@<sha> # vX.Y.Z` under
 #                       CI_ACTION_DIRS; a fix row ends with the commit to
 #                       pin
-#   4. image digests    every `FROM`/`image:` pinned by digest in files
+#   3. image digests    every `FROM`/`image:` pinned by digest in files
 #                       matching CI_IMAGE_GLOBS, against Docker Hub's tag; a
 #                       fix row ends with the reference to pin
-#   5. dependencies     the direct dependencies (and, for npm, the overrides)
+#   4. dependencies     the direct dependencies (and, for npm, the overrides)
 #                       of each manifest in CI_MANIFESTS, at the version its
 #                       lockfile holds
-#   6. local checks     ci_local_checks from the per-repo hook, if any
+#   5. local checks     ci_local_checks from the per-repo hook, if any
 #
 # Each row has three columns after its label, every version beside its age in
 # days: `fix`, set only when the row needs an edit; `pins`, the pin as the
@@ -35,7 +32,7 @@
 # days. TOOL_COOLDOWN_DAYS=0 offers everything upstream has published.
 #
 # CI_FIX_LIST, when set, names a file each pin behind its release is appended
-# to, one `kind|label|pinned|due|value|file|regex` line: kind is tool, inline, action or a manifest's kind, value an action's pin, and file and
+# to, one `kind|label|pinned|due|value|file|regex` line: kind is inline, action or a manifest's kind, value an action's pin, and file and
 # regex an inline row's glob and pattern or a manifest's path.
 #
 # Versions are compared as dotted numerics (sort -V), never by date or as
@@ -48,16 +45,21 @@
 #   - set CI_WORKFLOW_ROSTER, one row per line:
 #       name|file-glob|sed-regex|check|tag-prefix|held
 #     sed-regex is a BRE with one \(capture\) around the version; every file
-#     matching file-glob is read, and all matches must agree. check and
-#     tag-prefix mean what they do in tools.txt. held, optional, is one
+#     matching file-glob is read, and all matches must agree. check is where
+#     newer releases are read: github:<owner>/<repo> (the releases API),
+#     gitlab:[<host>/]<project> (the tags API, the project url-encoded as
+#     group%2Fname, the host gitlab.com unless given), npm:<package> (the
+#     registry's versions) or `-` for none. tag-prefix, optional, is what to
+#     strip off an upstream tag to get a pin: blank means an optional leading
+#     "v"; set it when tags look like "<tool>-v1.2.3". held, optional, is one
 #     upstream release known broken: while it is the latest, the row shows it
 #     under upgrades with a `held` note and no fix, and any later release
 #     reports as usual.
 #   - set CI_ACTION_DIRS, the space-separated directories whose workflows
-#     and actions section 3 reads (default .github; a root action.yml is
+#     and actions section 2 reads (default .github; a root action.yml is
 #     read as well)
 #   - set CI_IMAGE_GLOBS (space-separated git pathspec globs; empty skips
-#     section 4)
+#     section 3)
 #   - set CI_MANIFESTS, one row per line:
 #       kind|file|holds
 #     kind is npm (a package.json), pip (a requirements .in, read at the
@@ -75,10 +77,6 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
-if [ -f .github/actions/setup-tool/lib.sh ]; then
-  # shellcheck source=../actions/setup-tool/lib.sh
-  source .github/actions/setup-tool/lib.sh
-fi
 # shellcheck source=./lib.sh
 source .github/scripts/lib.sh
 
@@ -397,22 +395,6 @@ function _ci_manifest_pins() {
 if [ -f .github/scripts/check_tool_versions.local.sh ]; then
   # shellcheck source=/dev/null # per-repo, may not exist
   source .github/scripts/check_tool_versions.local.sh
-fi
-
-if declare -F _ci_tool_rows >/dev/null; then
-  _ci_section "tools.txt (.github/actions/setup-tool)"
-  # process substitution, not a pipe: a piped `while` runs in a subshell and
-  # would lose $bad
-  while IFS='|' read -r tool pinned kind url _ check prefix sha256 extra; do
-    [ -n "$tool" ] || continue
-    # a malformed row fails only when some job installs it; say so weekly
-    if [ -n "$extra" ] || [ -z "$kind" ] || [ -z "$url" ] || ! _ci_row_sha256_ok "$sha256"; then
-      _ci_error "$tool" "$pinned" "malformed row - see the tools.txt header" \
-        "tools.txt row is malformed (8 columns, sha256 as a hex or platform list)"
-      continue
-    fi
-    fix_kind=tool _ci_report_pin "$tool" "$pinned" "$check" "$prefix" "${_CI_TOOLS_TXT#"$PWD/"} (pin and sha256)"
-  done < <(_ci_tool_rows)
 fi
 
 if [ -n "$CI_WORKFLOW_ROSTER" ]; then

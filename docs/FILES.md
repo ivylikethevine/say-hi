@@ -66,7 +66,8 @@ Each file is marked with where it goes:
 | `flake.nix`, `flake.lock`                                                   | dev     | The nix flake's outputs (`packaging/nix/` holds them) and its pinned nixpkgs.                     |
 | `_config.yml`                                                               | dev     | The GitHub Pages site's Jekyll config.                                                            |
 | `mise.toml`                                                                 | dev     | The development tools at CI's pins (drift-checked), and tasks for the gate and coverage.          |
-| `.config/mise/conf.d/ci-tools.toml`                                         | dev     | `tools.txt`'s pins for mise, read beside `mise.toml`; synced with `tools.txt`.                    |
+| `.config/mise/conf.d/ci-tools.toml`                                         | dev     | The CI tools `setup-tools` installs, read beside `mise.toml`; synced, never edited here.          |
+| `.config/mise/mise.lock`                                                    | dev     | Their versions, download URLs and checksums per platform; synced too.                             |
 | `.editorconfig`, `.vscode/settings.json`, `.zed/settings.json`              | dev     | Editor settings; shfmt reads its style from `.editorconfig`.                                      |
 | `.gitattributes`, `.gitignore`                                              | dev     | LF everywhere, so Git Bash never gets a CRLF `hi.sh`; what stays untracked, `dist/` too.          |
 | `.shellcheckrc`, `.hadolint.yaml`                                           | dev     | shellcheck resolves `source` beside the sourcing file; hadolint's rules for `tests/dockerfiles/`. |
@@ -177,7 +178,7 @@ All **dev**. `workflows/` holds CI (`ci.yml` and the BSD and Windows runs it
 calls), coverage, release and publishing, the docs site, demos, and usage
 images, the link, tool-pin, and release-note checks, and the scanners, each
 header saying when it runs; `actions/` the composite actions they share
-(shells, backends, `setup-tool/tools.txt`'s pinned tool roster); `scripts/`
+(shells, backends, the pinned tools through mise); `scripts/`
 the helpers they call; plus the issue and pull request templates, `CODEOWNERS`,
 `dependabot.yml`, `allowed_signers` (the keys a release tag may be signed
 with), `package.json`/`package-lock.json` (the pinned Markdown linters),

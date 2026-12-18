@@ -49,10 +49,10 @@
 #                script does before scanning (the caller already has it)
 #
 # Runs standalone from a checkout (bash 4.3+ for `wait -n`), given trivy and
-# jq on PATH - trivy through the repo's own pinned install:
+# jq on PATH - trivy at the version .config/mise/mise.lock holds:
 #
-#   CI_TOOL=trivy CI_TOOL_BIN_DIR="$PWD/.bin" .github/actions/setup-tool/install.sh install
-#   PATH="$PWD/.bin:$PATH" .github/scripts/scan_pinned_images.sh
+#   mise install --locked trivy
+#   PATH="$(mise bin-paths trivy):$PATH" .github/scripts/scan_pinned_images.sh
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."

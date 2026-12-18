@@ -108,6 +108,9 @@ jobs:
             objects.githubusercontent.com:443
             results-receiver.actions.githubusercontent.com:443
             azure.archive.ubuntu.com:80
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            security.ubuntu.com:443
             esm.ubuntu.com:443
             motd.ubuntu.com:443
             dl.google.com:443
@@ -116,6 +119,7 @@ jobs:
             registry-1.docker.io:443
             auth.docker.io:443
             production.cloudfront.docker.com:443
+            docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
             quay.io:443
             apt.releases.hashicorp.com:443
             checkpoint-api.hashicorp.com:443

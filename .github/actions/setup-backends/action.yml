@@ -10,8 +10,8 @@ name: Setup backends
 # restores as the unprivileged runner user, so a hit there would fail to
 # write - and install.sh hands the directory back to the runner once apt is
 # done, since apt leaves a root-only lock and partial/ behind that the
-# post-job save would otherwise trip on. podman/nomad aren't pinned like
-# tools.txt's rows - they float with apt/HashiCorp's latest - so the key is
+# post-job save would otherwise trip on. podman/nomad aren't pinned like the
+# mise lock's tools - they float with apt/HashiCorp's latest - so the key is
 # rounded to the week rather than held forever: a hit skips the re-download,
 # and the key rolls over on its own before the packages can go stale for
 # long. nerdctl is the one pinned row: ./nerdctl.sh carries its version and

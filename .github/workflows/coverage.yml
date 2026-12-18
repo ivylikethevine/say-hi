@@ -213,12 +213,16 @@ jobs:
             github.com:443
             results-receiver.actions.githubusercontent.com:443
             azure.archive.ubuntu.com:80
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            security.ubuntu.com:443
             esm.ubuntu.com:443
             motd.ubuntu.com:443
             dl.google.com:443
             registry-1.docker.io:443
             auth.docker.io:443
             production.cloudflare.docker.com:443
+            docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
             production.cloudfront.docker.com:443
             deb.debian.org:80
             index.rubygems.org:443
@@ -247,9 +251,8 @@ jobs:
           path: ~/.local/share/gem
           key: setup-bashcov-${{ runner.os }}-${{ runner.arch }}-${{ env.BASHCOV_VERSION }}
 
-      # bashcov is a rubygem, and none of tools.txt's kinds fetch one, so the
-      # pin lives here by hand, where check_tool_versions.sh cannot see it
-      # through tools.txt; its row in CI_WORKFLOW_ROSTER
+      # bashcov is a rubygem, outside the mise lock setup-tools installs from,
+      # so the pin lives here by hand; its row in CI_WORKFLOW_ROSTER
       # (check_tool_versions.local.sh) points at this file instead. ruby is
       # preinstalled on the hosted images; the apt install below is a
       # fallback that should never run.

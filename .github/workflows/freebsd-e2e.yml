@@ -39,6 +39,9 @@ jobs:
             2.freebsd.pool.ntp.org:123
             3.freebsd.pool.ntp.org:123
             azure.archive.ubuntu.com:80
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            security.ubuntu.com:443
             esm.ubuntu.com:443
             motd.ubuntu.com:443
             dl.google.com:443

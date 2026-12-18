@@ -245,7 +245,9 @@ jobs:
           # the mirrors are named rather than hidden behind a cache hit: the
           # checkout, the cache receiver, and what `apt-get update` plus the
           # zsh/fish install reach. azure.archive.ubuntu.com is port 80, not
-          # 443. dl.google.com is there because ../apt/lib.sh drops only
+          # 443; a runner on AWS takes <region>.ec2.archive.ubuntu.com on 80
+          # and archive and security on 443 instead, every apt job's list
+          # carrying both sets. dl.google.com is there because ../apt/lib.sh drops only
           # sources.list.d/*.list and the image now ships Chrome as a deb822
           # .sources, so the index is still fetched - and `apt-get update`
           # exits 100 when any index fails, which is the whole thing that
@@ -254,6 +256,9 @@ jobs:
             github.com:443
             results-receiver.actions.githubusercontent.com:443
             azure.archive.ubuntu.com:80
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            security.ubuntu.com:443
             esm.ubuntu.com:443
             motd.ubuntu.com:443
             dl.google.com:443
@@ -332,8 +337,8 @@ jobs:
           # The longest list here, and mostly off this job's own audit log: the
           # checkout, the cache, setup-shells' apt, and an image pull. Four are
           # added for a cold run the log could not show - it hit every cache.
-          # salsa.debian.org and mandoc.bsd.lv are checkbashisms' and mandoc's
-          # own download hosts from setup-tool/tools.txt; registry.npmjs.org is
+          # salsa.debian.org is checkbashisms' download host in the mise lock
+          # (mandoc comes from apt); registry.npmjs.org is
           # `npm ci --prefix .github`; the release hosts are the other pinned
           # tools; api.osv.dev is osv-scanner's advisory lookup. lychee's
           # blocking pass is --offline, so no linked host belongs here.
@@ -343,10 +348,12 @@ jobs:
             release-assets.githubusercontent.com:443
             objects.githubusercontent.com:443
             salsa.debian.org:443
-            mandoc.bsd.lv:443
             api.osv.dev:443
             registry.npmjs.org:443
             azure.archive.ubuntu.com:80
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            security.ubuntu.com:443
             archive.ubuntu.com:80
             security.ubuntu.com:80
             esm.ubuntu.com:443
@@ -355,6 +362,7 @@ jobs:
             registry-1.docker.io:443
             auth.docker.io:443
             production.cloudflare.docker.com:443
+            docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
             production.cloudfront.docker.com:443
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -625,12 +633,14 @@ jobs:
           # shells from Alpine's mirror. GitHub's own meta domains - github.com,
           # *.github.com, ghcr.io and the productionresultssa* blobs the cache
           # and artifacts use - are allowed by harden-runner itself and need no
-          # row here. Both Docker CDNs are listed because a run gets one or the
-          # other; release.yml's recorded list has the same pair.
+          # row here. Every Docker Hub blob host is listed because a run gets
+          # any one of them, its S3 bucket included; release.yml's recorded
+          # list has the same set.
           allowed-endpoints: >
             registry-1.docker.io:443
             auth.docker.io:443
             production.cloudflare.docker.com:443
+            docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
             production.cloudfront.docker.com:443
             docker-images-prod.6aa30f8b08e16409b46e0173d6de2f56.r2.cloudflarestorage.com:443
             dl-cdn.alpinelinux.org:443
@@ -682,8 +692,8 @@ jobs:
           # The union of the four jobs' lists this replaced: the checkout and
           # the cache, github.com and api.github.com from zizmor, which resolves
           # the actions it audits online, and setup-tools' download path for a
-          # cold run (release.yml's allowlist records it). The rest of the render
-          # is local.
+          # cold cache, mise's and the tools' releases (release.yml's allowlist
+          # records it). The rest of the render is local.
           allowed-endpoints: >
             github.com:443
             api.github.com:443
@@ -842,6 +852,7 @@ jobs:
             registry-1.docker.io:443
             auth.docker.io:443
             production.cloudflare.docker.com:443
+            docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
             production.cloudfront.docker.com:443
             deb.debian.org:80
 
@@ -888,6 +899,7 @@ jobs:
             registry-1.docker.io:443
             auth.docker.io:443
             production.cloudflare.docker.com:443
+            docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
             production.cloudfront.docker.com:443
             docker-images-prod.6aa30f8b08e16409b46e0173d6de2f56.r2.cloudflarestorage.com:443
             deb.debian.org:80
@@ -1051,6 +1063,7 @@ jobs:
             auth.docker.io:443
             production.cloudfront.docker.com:443
             production.cloudflare.docker.com:443
+            docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
             docker-images-prod.6aa30f8b08e16409b46e0173d6de2f56.r2.cloudflarestorage.com:443
             deb.debian.org:80
             archive.ubuntu.com:80
@@ -1129,6 +1142,9 @@ jobs:
             github.com:443
             results-receiver.actions.githubusercontent.com:443
             azure.archive.ubuntu.com:80
+            *.ec2.archive.ubuntu.com:80
+            archive.ubuntu.com:443
+            security.ubuntu.com:443
             esm.ubuntu.com:443
             motd.ubuntu.com:443
             dl.google.com:443
@@ -1136,6 +1152,7 @@ jobs:
             registry-1.docker.io:443
             auth.docker.io:443
             production.cloudflare.docker.com:443
+            docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
             production.cloudfront.docker.com:443
             release-assets.githubusercontent.com:443
             objects.githubusercontent.com:443

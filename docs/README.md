@@ -39,5 +39,6 @@ below, and other pages link to it.
 | [Testing](TESTING.md)                 | the runner, suites, coverage, and the lint gate             |
 | [Portable spellings](SYNTAX.md)       | writing commands every target runs                          |
 | [Releasing](RELEASING.md)             | the maintainer's release runbook                            |
+| [Run log](RUNS.md)                    | measured runs of CI and its tools                           |
 | [Governance](GOVERNANCE.md)           | who decides and how a change gets in                        |
 | [Code of conduct](CODE_OF_CONDUCT.md) | the Contributor Covenant 2.1 as adopted here                |

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # `apt-get update` on a GitHub-hosted runner, made survivable. Sourced by
-# ../setup-tool/install.sh (the cmake/make kinds' build deps) and by any other
+# ../setup-tools (the tools its mise list names under apt) and by any other
 # step that installs from apt, so the two mitigations below are written once.
 #
 # CI-only: nothing here runs outside a hosted runner.

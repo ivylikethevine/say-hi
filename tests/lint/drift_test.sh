@@ -425,18 +425,15 @@ function lint_container_family() {
   return "$bad"
 }
 
-# The mise config's [tools] versions are copies of pins whose home is
-# elsewhere, and a bump to the home alone would leave `mise install` handing a
-# developer a tool CI does not run. The config is mise.toml and
-# .config/mise/conf.d/*.toml, where the shared ci-tools.toml carries the
-# tools.txt pins and arrives with them. Each tools.txt row is a [tools] key at
-# its pin (bare, or the tail of an `aqua:<owner>/<name>` key) or named on an
-# `apt:` comment line, so a new pin cannot skip the dev setup either; node,
-# bashcov, and vhs are checked against the workflow line that pins each.
+# mise.toml's node, bashcov, and vhs versions are copies of pins whose home is
+# a workflow line, and a bump to the home alone would leave `mise install`
+# handing a developer a tool CI does not run. The CI tools need no check here:
+# the shared .config/mise/conf.d/ci-tools.toml and its lock are what CI
+# installs from, so a developer's `mise install` gets the same versions.
 function _hi_mise_tool() {
   local k v
   while IFS='=' read -r k v; do
-    case "$k" in "$1" | aqua:*/"$1" | gem:"$1") printf '%s' "$v" && return 0 ;; esac
+    case "$k" in "$1" | gem:"$1") printf '%s' "$v" && return 0 ;; esac
   done <<<"$_HI_MISE_TOOLS"
   return 1
 }
@@ -445,13 +442,7 @@ function _hi_lint_mise_pin() {
   local name="$1" want="$2" home="$3" got
   _HI_LINT_TOTAL=$((_HI_LINT_TOTAL + 1))
   if ! got="$(_hi_mise_tool "$name")"; then
-    case "$_HI_MISE_APT" in
-    *" $name "*)
-      _hi_align " | $name: apt, not mise ($home pins $want)" "OK" "$GREEN" && return 0
-      ;;
-    esac
-    _hi_lint_fail " | $name: $home pins $want, and the mise config neither lists it nor names it on an apt: line" \
-      "mise: $name missing (add it at $want, or to an apt: line)"
+    _hi_lint_fail " | $name: $home pins $want, and mise.toml does not list it" "mise: $name missing (add it at $want)"
   elif [ "$got" = "$want" ]; then
     _hi_align " | $name $got ($home)" "OK" "$GREEN" && return 0
   else
@@ -461,30 +452,21 @@ function _hi_lint_mise_pin() {
 }
 
 function lint_mise() {
-  local file wf="$_HI_ROOT/.github/workflows" line k v in name pin bad=0
-  _hi_h2 "Checking the mise config against the pins it copies"
-  _HI_MISE_TOOLS="" _HI_MISE_APT=" "
-  for file in "$_HI_ROOT/mise.toml" "$_HI_ROOT"/.config/mise/conf.d/*.toml; do
-    [ -f "$file" ] || continue
-    in=0
-    while IFS= read -r line; do
-      case "$line" in
-      '[tools]') in=1 && continue ;;
-      '['*) in=0 && continue ;;
-      '#'*'apt:'*) _HI_MISE_APT="$_HI_MISE_APT${line#*apt:} " && continue ;;
-      '' | '#'*) continue ;;
-      esac
-      [ "$in" = 1 ] || continue
-      k="${line%% = *}" v="${line#* = }"
-      k="${k#\"}" v="${v#\"}"
-      _HI_MISE_TOOLS="$_HI_MISE_TOOLS${k%\"}=${v%%\"*}
+  local wf="$_HI_ROOT/.github/workflows" line k v in=0 bad=0
+  _hi_h2 "Checking mise.toml against the pins it copies"
+  _HI_MISE_TOOLS=""
+  while IFS= read -r line; do
+    case "$line" in
+    '[tools]') in=1 && continue ;;
+    '['*) in=0 && continue ;;
+    '' | '#'*) continue ;;
+    esac
+    [ "$in" = 1 ] || continue
+    k="${line%% = *}" v="${line#* = }"
+    k="${k#\"}" v="${v#\"}"
+    _HI_MISE_TOOLS="$_HI_MISE_TOOLS${k%\"}=${v%%\"*}
 "
-    done <"$file"
-  done
-  while IFS='|' read -r name pin _; do
-    case "$name" in '' | '#'*) continue ;; esac
-    _hi_lint_mise_pin "$name" "$pin" tools.txt || bad=$((bad + 1))
-  done <"$_HI_ROOT/.github/actions/setup-tool/tools.txt"
+  done <"$_HI_ROOT/mise.toml"
   _hi_lint_mise_pin node "$(sed -n 's/^ *node-version: "\([0-9.]*\)".*/\1/p' "$wf/ci.yml")" ci.yml || bad=$((bad + 1))
   _hi_lint_mise_pin bashcov "$(sed -n 's/^ *BASHCOV_VERSION: "\([0-9.]*\)".*/\1/p' "$wf/coverage.yml")" coverage.yml ||
     bad=$((bad + 1))
