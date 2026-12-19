@@ -548,6 +548,9 @@ function _hi_keep_watch() {
   ((step <= limit)) || step="$limit"
   (
     while sleep "$step"; do
+      # its shell gone, a disposable tree's watcher has the teardown
+      # (_hi_tree_watch), and no longer signals this one
+      [ -z "${_HI_CLEANUP:-}" ] || kill -0 "$$" 2>/dev/null || exit 0
       if _hi_keep_attached; then
         idle=0
       else

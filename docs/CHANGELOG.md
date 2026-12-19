@@ -19,6 +19,7 @@ in the list below, and nothing else is ever done to this file.
 
 From the roadmap:
 
+- A session's exit, the test harness and the dev scripts signal a process only while it is still theirs: `_hi_signal` refuses a target of 1 or below and a number some other process has since taken, and the tape fixtures' `pkill -f` is gone.
 - The tree is in shfmt 3.15.0's format, the pin the shared CI files brought: eleven files re-indent the lines under a `\`, a `|` or a `|| {`, whitespace alone.
 - No pipe ends in `grep -q` any more, in the suites, the workflows' `run:` blocks or the two lines `hi --keep` sends a target: each reads `grep … >/dev/null`, as shellcheck 0.12.0 asks under `pipefail`, and `drift` holds the suites to it as it held the shipped tree.
 - Under `_HI_SUDO_ALIAS=1`, fish's `sudo` runs a function as root with sudo's reset environment, as bash's and zsh's alias do, and no longer with every variable of the session.

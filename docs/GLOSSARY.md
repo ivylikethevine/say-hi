@@ -1461,8 +1461,10 @@ no-op stand-ins, so a relay carries none of it either.
   sets no interval (`_hi_keep_alive`).
 - **The timeout.** `_hi_keep_watch`, an owner-pane job polling each minute,
   kills the session after `$_HI_KEEP_TIMEOUT` (24h) with nobody attached;
-  `clean_all` kills the job's process group. A zellij that cannot list its
-  clients counts as attached.
+  `clean_all` kills the job's process group while the job is still the
+  shell's own (`_hi_signal`), and with a disposable tree the job ends itself
+  once the shell is gone. A zellij that cannot list its clients counts as
+  attached.
 
 ## HI.66 the packer stays home
 

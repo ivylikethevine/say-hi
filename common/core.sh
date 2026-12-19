@@ -671,6 +671,61 @@ function _hi_du_size() {
   printf '%s\n' "${_hi_ds_out%%[[:space:]]*}"
 }
 
+# _hi_proc_field <pid> ppid|pgid|cmd <outvar> - one fact of a process, empty
+# and false when there is none: /proc with no fork where there is one (Linux,
+# busybox, Git Bash), else ps (macOS, the BSDs)
+function _hi_proc_field() {
+  local _hi_pf_v="" _hi_pf_a=""
+  if [ -r "/proc/$1/stat" ] && [ "$2" = cmd ]; then
+    while IFS= read -r -d '' _hi_pf_a || [ -n "$_hi_pf_a" ]; do _hi_pf_v+="$_hi_pf_a "; done <"/proc/$1/cmdline"
+    _hi_pf_v="${_hi_pf_v% }"
+  elif [ -r "/proc/$1/stat" ]; then
+    # past the name in parentheses: the state, the ppid, the pgid
+    read -r _hi_pf_v <"/proc/$1/stat" || _hi_pf_v=""
+    _hi_pf_v="${_hi_pf_v##*) }"
+    _hi_pf_v="${_hi_pf_v#* }"
+    [ "$2" = ppid ] || _hi_pf_v="${_hi_pf_v#* }"
+    _hi_pf_v="${_hi_pf_v%% *}"
+  else
+    [ "$2" != cmd ] || _hi_pf_a='command'
+    _hi_pf_v="$(ps -o "${_hi_pf_a:-$2}=" -p "$1" 2>/dev/null)" || _hi_pf_v=""
+    [ "$2" = cmd ] || _hi_pf_v="${_hi_pf_v//[!0-9]/}"
+  fi
+  printf -v "$3" '%s' "$_hi_pf_v"
+  [ -n "$_hi_pf_v" ]
+}
+
+# _hi_signal <signal> <pid> <owner> - <signal> to <pid> (-<pid>: its process
+# group) only while it is still the process meant, and false with nothing
+# sent otherwise. <pid> is above 1. A number <owner>, above 1, has <pid> as a
+# descendant or in the group it leads; any other <owner> is text <pid>'s
+# command line holds. Every signal the tree sends a process it did not just
+# start goes through here.
+function _hi_signal() {
+  local _hi_sg_t="${2#-}" _hi_sg_p="" _hi_sg_n=0
+  case "$_hi_sg_t" in '' | 0* | *[!0-9]*) return 1 ;; esac
+  case "$3" in '' | 0* | -*) return 1 ;; esac
+  [ "$_hi_sg_t" -gt 1 ] || return 1
+  case "$3" in
+  *[!0-9]*)
+    _hi_proc_field "$_hi_sg_t" cmd _hi_sg_p || return 1
+    case "$_hi_sg_p" in *"$3"*) ;; *) return 1 ;; esac
+    ;;
+  *)
+    [ "$3" -gt 1 ] || return 1
+    _hi_proc_field "$_hi_sg_t" pgid _hi_sg_p || return 1
+    if [ "$_hi_sg_p" != "$3" ]; then
+      _hi_sg_p="$_hi_sg_t"
+      while _hi_proc_field "$_hi_sg_p" ppid _hi_sg_p && [ "$_hi_sg_p" != "$3" ]; do
+        [ "$_hi_sg_p" -gt 1 ] && [ $((_hi_sg_n += 1)) -lt 64 ] || return 1
+      done
+      [ "$_hi_sg_p" = "$3" ] || return 1
+    fi
+    ;;
+  esac
+  kill "-$1" -- "${2%%[0-9]*}$_hi_sg_t" 2>/dev/null
+}
+
 # _hi_prompt_escape <outvar> <escape> - a prompt escape expanded by the
 # shell itself, with no fork: bash 4.4+'s ${x@P} (\H, \u), zsh's (%) flag
 # (%n); 1 on bash before 4.4. Eval'd, since neither shell parses the other's

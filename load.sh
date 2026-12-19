@@ -94,10 +94,10 @@ function clean_all() {
     return 0
   fi
   # the tree's watcher (_hi_tree_watch), which takes its own sleep with it
-  [ -z "${_hi_tree_watch_pid:-}" ] || kill "$_hi_tree_watch_pid" 2>/dev/null
+  [ -z "${_hi_tree_watch_pid:-}" ] || _hi_signal TERM "$_hi_tree_watch_pid" "$$"
   # a kept session's timeout watcher, by process group: its `sleep` goes too
   if [ -n "${_hi_keep_watch_pid:-}" ]; then
-    kill -- "-$_hi_keep_watch_pid" 2>/dev/null || kill "$_hi_keep_watch_pid" 2>/dev/null
+    _hi_signal TERM "-$_hi_keep_watch_pid" "$$" || _hi_signal TERM "$_hi_keep_watch_pid" "$$"
   fi
   _hi_clean_tree
   _hi_clean_rc_dir
@@ -470,7 +470,8 @@ function _hi_tree_watch() {
     (
       trap '' HUP
       trap 'kill "$!" 2>/dev/null; exit 0' TERM
-      unset _hi_tree_watch_pid _hi_keep_tty
+      # the kept session's watcher ends itself with the shell (_hi_keep_watch)
+      unset _hi_tree_watch_pid _hi_keep_watch_pid _hi_keep_tty
       while kill -0 "$pid" 2>/dev/null; do
         sleep "$step" &
         wait "$!"

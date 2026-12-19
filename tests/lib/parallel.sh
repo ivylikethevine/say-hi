@@ -179,16 +179,21 @@ function _hi_proc_table() {
 # _hi_par_stop <n> <pid> <limit> - ends case <n>'s subshell and everything
 # under it, TERM first so its traps run, and leaves the verdict a timeout
 function _hi_par_stop() {
-  local n="$1" pid="$2" tree p
+  local n="$1" pid="$2" tree p g
   local -a pids=("$pid")
   tree="$(_hi_proc_table "$pid")"
   while read -r p _; do
     case "$p" in '' | *[!0-9]* | "$pid") continue ;; esac
     pids+=("$p")
   done <<<"$tree"
-  kill -TERM "${pids[@]}" 2>/dev/null || true
+  # each only while it is still this suite's own: one that ended in the
+  # second between the two may be another process's by the KILL. Owned by
+  # the suite's process group, which a case's process keeps once its parent
+  # is gone, where a walk up to this shell no longer reaches it.
+  _hi_proc_field "$$" pgid g || g="$$"
+  for p in "${pids[@]}"; do _hi_signal TERM "$p" "$g" || :; done
   sleep 1
-  kill -KILL "${pids[@]}" 2>/dev/null || true
+  for p in "${pids[@]}"; do _hi_signal KILL "$p" "$g" || :; done
   wait "$pid" 2>/dev/null || true
   # the subshell's own writes are done, so the note lands after them
   {

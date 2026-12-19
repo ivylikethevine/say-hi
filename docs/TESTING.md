@@ -255,7 +255,10 @@ suites' nested runners) sets `_HI_PAR_LOCAL=1` and gets the whole CPU count.
 dev agent gains nothing from two cases at once. A case still running after
 `_HI_PAR_CASE_LIMIT` seconds (300; 0 for none) is stopped with its process
 tree printed into its transcript, and fails; the rest of the batch replays as
-usual.
+usual. That stop, the runner's stall guard and coverage's suite limit signal
+through `common/core.sh`'s `_hi_signal`, which refuses a target of 1 or
+below and one no longer the run's own, so a process that left both the run's
+process group and its tree is not stopped, and stays in the printed table.
 
 ```sh
 _HI_PAR_WIDTH=1 tests/test_runner.sh ssh   # serial, same code path - for bisecting a flake

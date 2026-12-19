@@ -7,56 +7,27 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 
 ## Where it stands
 
-As of 2026-12-13, branch `dev`.
-
-- v0.8.9 is out (2026-11-29), from a commit CI passed.
-- The packages' GPG key is at rest as [RELEASING.md](RELEASING.md) has it,
-  from the maintainer's own run on 2026-12-13, which no session can read: a
-  restore from the offline copy verified against `packaging/gpg/say-hi.asc`,
-  and the everyday keyring lists no secret key.
-- 13 (fish's `sudo` keeps sudo's reset environment) and 15 (the
-  harden-runner test's `dns-experiment` pass) are done and in
-  [CHANGELOG.md](CHANGELOG.md); 14 is written, uncommitted, and waits on a
-  real login. 2 and 4 to 6 wait on something outside this checkout: the
-  1.0.0 tag (2), or an upstream account or review (4 to 6).
-- 16 (the pipes into `grep -q`, for shellcheck 0.12.0) and 17 (the tree in
-  shfmt 3.15.0's format) are done and in [CHANGELOG.md](CHANGELOG.md), both
-  pins in with the shared CI files' sync (pull request 309, merged into `dev`
-  with its lint group red on shfmt alone). With shellcheck 0.12.0 and shfmt
-  3.15.0 on `PATH`, here on 2026-12-15, `tests/check.sh --fast`, actionlint,
-  and the fast and ci groups, the lint group (383 checks) and the bench group
-  passed over all of it, none skipped; the e2e group passed before the
-  reformat and the two lines of `common/keep.sh`, which its `ssh_keep` suite
-  then passed over. Not run: the line of `.github/scripts/bsd_loopback.sh`,
-  which the BSD jobs alone run, and the e2e group over the reformat. shfmt
-  3.14.1 and 3.15.0 share no format for those eleven files
-  (`tests/scratch/shfmt_two_pins.sh`), so the next such bump lands with its
-  reformat too.
-- Over all three, here on 2026-12-13 (16CPU/60GB), `tests/check.sh --fast`,
-  the fast and ci groups (64 suites, 2605 cases), the lint group (383 checks)
-  and the bench group's 10 passed, none skipped.
-- CI passed on `main` on 2026-12-13 at `bf0bc30`, which holds the closed
-  review of `docs/`, the deleted `rerun-timeouts.yml`, the shared CI files'
-  sync, the finished simplify pass and the `packaging/mkrepo.sh` fix: CI,
-  CodeQL, coverage, the image scan, the link check and tool versions.
-- The sync took the `dns-experiment` step out of `codeql.yml` and
-  `tool-versions.yml` and the `audit` out of `release-note.yml`; the test's
-  pass for that step is 15.
-- Here on 2026-12-13 (16CPU/60GB), before that merge: the fast group (58
-  suites, 2407 cases) and the lint group (385 checks) passed after the
-  simplify pass; the e2e group's `repo` passed all eight cases under a
-  rootless docker over the `mkrepo.sh` fix, and its other nine suites passed
-  before it. Of the backends group, `kube` passed; `podman`, `nerdctl` and
-  `nomad` skipped, none installed or reachable on this machine.
-- RELEASING.md's two GPG blocks ran here on 2026-12-10 with a probe identity:
-  the restore verified against the exported public half, and no keyring or
-  probe key was left behind.
-- Not run: a connect on from a session to a second target; the podman,
-  nerdctl and nomad suites over a session's login zsh.
-- Not measured on a Mac: that a login zsh there puts Homebrew's nano first,
-  and `nano` and `$EDITOR` through `common/nano.sh` in a real session. CI's
-  macOS runner did show `/usr/bin/nano` as a link beside `/usr/bin/pico`.
-- Open questions: when the 1.0.0 tag is cut, and whether 2 lands before it.
+- **Verified:** `tests/check.sh --fast`, actionlint, and the fast, ci, lint
+  and bench groups pass, none skipped, with shellcheck 0.12.0 and shfmt
+  3.15.0; `ssh_keep` passes over `common/keep.sh`, and `header` over 14. The
+  packages' GPG key is at rest as [RELEASING.md](RELEASING.md) has it: a
+  restore from the offline copy verifies against `packaging/gpg/say-hi.asc`,
+  the everyday keyring lists no secret key (the maintainer's own check, which
+  no session can read), and RELEASING.md's two GPG blocks, run with a probe
+  identity, leave no keyring or probe key behind. CI's macOS runner has
+  `/usr/bin/nano` as a link beside `/usr/bin/pico`.
+- **Not done or not run:** 14 waits on a real login; 2 on the 1.0.0 tag; 4
+  to 6 on an upstream account or review. Not run here: the e2e and backends
+  groups over the shfmt 3.15.0 reformat and `_hi_signal`; the `podman`,
+  `nerdctl` and `nomad` suites, over a session's login zsh included; a
+  connect on from a session to a second target. Run only by CI's jobs on
+  their platforms: the BSD line of `.github/scripts/bsd_loopback.sh`, and
+  `_hi_signal`'s `ps` reads (macOS, the BSDs) and Git Bash `/proc` read. Run
+  only by a tape render: the fixtures' nomad stop. Not measured on a Mac:
+  that a login zsh there puts Homebrew's nano first, and `nano` and
+  `$EDITOR` through `common/nano.sh` in a real session.
+- **Open questions:** when the 1.0.0 tag is cut, and whether 2 lands before
+  it.
 
 ## Order of work
 
@@ -72,9 +43,8 @@ With `containers` in `_HI_HEADER_ORDER`, `common/header.sh`'s probe runs
 `<cli> container ls -q` at every shell's start. Where the daemon starts on its
 socket's first connection (systemd's `docker.socket`, a rootless daemon behind
 a relay socket, podman's socket), that probe is the connection: the daemon
-runs from the first terminal of a login, with no container to count. Seen on
-2026-12-13 with a rootless docker, started in the second a login's first
-terminal opened.
+runs from the first terminal of a login, with no container to count, as a
+rootless docker did in the second a login's first terminal opened.
 
 - **Done, unticked:** each container lane first resolves its CLI's unix
   socket (docker's `DOCKER_HOST` or `/var/run/docker.sock`, podman's
@@ -91,9 +61,8 @@ terminal opened.
   whose service is inactive and then active: docker never runs in the first,
   and is counted in the second.
 - **Ticks when:** a login on the rootless docker behind
-  `docker-proxy.socket`, with this header, leaves `docker-proxy.service`
-  inactive until docker is first used. The `header` suite passed over it on
-  2026-12-13.
+  `docker-proxy.socket`, with this header (v0.9.1 or later), leaves
+  `docker-proxy.service` inactive until docker is first used.
 
 ## On hold
 
@@ -183,6 +152,9 @@ Decided against, with no subject doc of their own:
   while the rest lands saves one round trip, on a cold ssh connect with no
   command and a small overlay, and nothing for containers or `hi host cmd`. It
   costs a rewrite of the boot probe and bounded waits in the session files.
+- **A shfmt bump without its reformat.** shfmt 3.14.1 and 3.15.0 share no
+  format for eleven files (`tests/scratch/shfmt_two_pins.sh`), so a bump
+  lands with the tree's reformat in the same change.
 
 ## Done
 

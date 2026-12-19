@@ -19,6 +19,9 @@
 set -euo pipefail
 
 _HI_DEMO_DIR=/tmp/hi-demo
+# beside the log, not in $_HI_DEMO_DIR, which every teardown deletes: an agent
+# started after one `down` is still found by the next
+_HI_DEMO_NOMAD_PID=/tmp/hi-demo.nomad.pid
 _HI_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # the account on the sshd boxes; up_ssh sets it to the persona's
 _HI_DEMO_SSH_USER=hitest
@@ -235,14 +238,30 @@ function demo_alloc_running() {
   [ -s "$_HI_DEMO_DIR/alloc" ]
 }
 
+# demo_nomad_stop - the dev agent up_nomad started, by its pid file, and only
+# while that number still runs `nomad agent -dev` (_hi_signal). core.sh in a
+# subshell, its tree this checkout's, so nothing it sets reaches the tapes.
+function demo_nomad_stop() {
+  local p=""
+  [ ! -s "$_HI_DEMO_NOMAD_PID" ] || read -r p <"$_HI_DEMO_NOMAD_PID" || :
+  [ -z "$p" ] || (
+    _HI_HOME="${_HI_ROOT%/*}"
+    # shellcheck source=/dev/null # core.sh: unfollowed, or its _HI_ROOT
+    # reads as this file's, changed in a subshell
+    source "$_HI_ROOT/common/core.sh"
+    _hi_signal TERM "$p" 'nomad agent -dev'
+  ) || :
+  rm -f "$_HI_DEMO_NOMAD_PID"
+}
+
 function up_nomad() {
   command -v nomad >/dev/null || {
     echo "nomad is not installed" >&2
     return 1
   }
-  pkill -f 'nomad agent -dev' 2>/dev/null || true
+  demo_nomad_stop
   nomad agent -dev >"$_HI_DEMO_DIR/nomad.log" 2>&1 &
-  echo $! >"$_HI_DEMO_DIR/nomad.pid"
+  echo $! >"$_HI_DEMO_NOMAD_PID"
   # not fatal: the job run below is the real gate, and it reports its own
   # failure. A timeout here just says so rather than passing silently.
   demo_wait_for 'the nomad agent' nomad status || true
@@ -632,29 +651,12 @@ function demo_down() {
     # shellcheck disable=SC2086 # ids is a list of container IDs, split on purpose
     [ -n "$ids" ] && "$backend" rm -f $ids >/dev/null 2>&1
   done
-  # The agent, by its pid file and then by the pattern that started it. The
-  # second half is not belt and braces: demo_down deletes $_HI_DEMO_DIR itself
-  # and generate.sh runs a teardown between every tape, so an agent started
-  # after the first `down` of a run has no pid file left to reap it by, and
-  # without the pattern fallback it would survive a whole render unreaped. The
-  # job cannot stand in for the pid either - the first teardown purges it,
-  # leaving an agent that is still running and no longer serving anything.
-  #
-  # So it is the same sweep up_nomad does on the way in, which is what makes it
-  # fair: a dev agent is already something the fixtures claim rather than share,
-  # and this takes nothing on the way out that they would not have taken on the
-  # way in.
-  #
-  # One live edge, found the hard way: `pkill -f` matches a whole command line,
-  # so a shell that merely *mentions* the pattern - a person pasting this line
-  # into a terminal, a script quoting it - is killed by its own teardown. Real
-  # enough to write down, and not worth a narrower pattern: `nomad agent -dev`
-  # is already the most specific string there is for the thing being reaped.
-  if [ -f "$_HI_DEMO_DIR/nomad.pid" ]; then
+  # The agent, by the pid file outside $_HI_DEMO_DIR: the job cannot stand in
+  # for it, since the purge leaves the agent running and serving nothing.
+  if [ -f "$_HI_DEMO_NOMAD_PID" ]; then
     nomad job stop -purge hi-demo >/dev/null 2>&1 || true
-    kill "$(cat "$_HI_DEMO_DIR/nomad.pid")" 2>/dev/null || true
+    demo_nomad_stop
   fi
-  pkill -f 'nomad agent -dev' 2>/dev/null || true
   if kind get clusters 2>/dev/null | grep -x hi-demo >/dev/null; then
     kind delete cluster --name hi-demo >/dev/null 2>&1 || true
   fi

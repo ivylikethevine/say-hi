@@ -710,12 +710,13 @@ function _hi_detached_launch() {
 }
 
 # _hi_kill_suite <signal> <pid> - the watched suite's group, and the group of
-# the session it was detached into, when it was
+# the session it was detached into, when it was; each only while it is still
+# this runner's own (_hi_signal)
 function _hi_kill_suite() {
   local g=""
-  kill "-$1" -- "-$2" 2>/dev/null || kill "-$1" "$2" 2>/dev/null || :
+  _hi_signal "$1" "-$2" "$$" || _hi_signal "$1" "$2" "$$" || :
   [ ! -s "$_hi_progress.pgid" ] || read -r g <"$_hi_progress.pgid" || :
-  [ -z "$g" ] || kill "-$1" -- "-$g" 2>/dev/null || :
+  [ -z "$g" ] || _hi_signal "$1" "-$g" "$$" || :
 }
 
 # _hi_suite_procs <pid> - the suite's processes, ps's header first, for the
