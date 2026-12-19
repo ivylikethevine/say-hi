@@ -471,6 +471,29 @@ function test_kak_colors_ride_beside_the_kakrc() {
   [ -z "$got" ] || _hi_why got w
 }
 
+# helix's themes/ and micro's colorschemes/ ride file by file from the
+# directories each reads, so the theme a config names is there on a target:
+# helix's on the xdg wire its languages.toml has, since -c moves no theme
+# lookup, and micro's on the -config-dir its other files have
+# shellcheck disable=SC2016 # the wanted lines hold $_HI_CONFIG_DIR unexpanded
+function test_helix_themes_and_micro_colorschemes_ride() {
+  local got h="$_HI_WORKDIR/theme-home" p w
+  mkdir -p "$h/overlay" "$h/.config/helix/themes" "$h/.config/micro/colorschemes"
+  printf 'theme = "mine"\n' >"$h/.config/helix/config.toml"
+  printf 'inherits = "base16_default"\n' >"$h/.config/helix/themes/mine.toml"
+  printf '{"colorscheme": "mine"}\n' >"$h/.config/micro/settings.json"
+  printf 'color-link default "red"\n' >"$h/.config/micro/colorschemes/mine.micro"
+  p="$(_hi_fake_path theme-bins hx micro)"
+  set -- HOME="$h" XDG_CONFIG_HOME="$h/.config" MICRO_CONFIG_HOME="$h/.config/micro" PATH="$p:$PATH" _HI_CONFIG_DIR="$h/overlay"
+  got="$(env "$@" bash -c 'set -- && source "$_HI_LAUNCHER" && _hi_overlay_files helix/config.toml helix/themes/ micro/settings.json micro/colorschemes/' | tr '\n' ' ')"
+  [ "$got" = \
+    "helix/config.toml helix/themes/mine.toml micro/settings.json micro/colorschemes/mine.micro " ] || _hi_why got || return 1
+  w="$(env "$@" bash -c 'set -- && source "$_HI_LAUNCHER" && _hi_overlay_wiring w helix/themes/mine.toml micro/colorschemes/mine.micro && printf %s "$w"')"
+  [[ "$w" == *'alias hx="env XDG_CONFIG_HOME=$_HI_CONFIG_DIR hx"'* &&
+    "$w" == *'alias micro="micro -backup false -savehistory false -config-dir $_HI_CONFIG_DIR/micro"'* ]] ||
+    _hi_because "wiring: $w"
+}
+
 # readline's inputrc rides like bat's config: the overlay's copy, else the file
 # $INPUTRC names, else ~/.inputrc, stripped - and an $include of anything but
 # /etc/inputrc names a file no target has, so it is dropped unless allowed
@@ -515,6 +538,7 @@ function run_hi_payload_home_tests() {
   _hi_check "A shell's own rc rides only from the overlay" test_shell_rcs_ride_only_from_the_overlay
   _hi_check "screen and zellij ride like tmux" test_screen_and_zellij_ride_like_tmux
   _hi_check "kakoune's colors/ rides beside its kakrc" test_kak_colors_ride_beside_the_kakrc
+  _hi_check "helix's themes/ and micro's colorschemes/ ride, each on its tool's wire" test_helix_themes_and_micro_colorschemes_ride
   _hi_check "inputrc rides like the tool configs, its includes dropped" test_inputrc_rides_like_the_tool_configs
   _hi_check "ssh_tags is the tagged Host lines of ~/.ssh/config" test_ssh_tags_is_cut_from_the_ssh_config
   _hi_check "...a config.d file's name written out over its hosts" test_ssh_tags_writes_out_a_config_d_file_s_name

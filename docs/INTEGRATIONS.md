@@ -327,8 +327,8 @@ machine, while targets still get hi's. How hi tells home from a target:
 
 A carried config reaches its tool through a variable (`$RIPGREP_CONFIG_PATH`,
 `$KAKOUNE_CONFIG_DIR`) or a flag the alias adds (`tmux -f`, `hx -c`). Some
-files have neither: helix reads `languages.toml` only from its config
-directory. For those, a plugin row's wire is `xdg:<command>`, and the alias
+files have neither: helix reads `languages.toml` and its `themes/` only from
+its config directory. For those, a plugin row's wire is `xdg:<command>`, and the alias
 points `$XDG_CONFIG_HOME` at the overlay
 ([SETTINGS.md](SETTINGS.md#a-tool-hi-does-not-know)).
 

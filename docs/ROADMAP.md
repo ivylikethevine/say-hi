@@ -18,8 +18,8 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
   identity, leave no keyring or probe key behind. CI's macOS runner has
   `/usr/bin/nano` as a link beside `/usr/bin/pico`.
 - **Not done or not run:** 14 waits on a real login; 16 on an Apple silicon
-  Mac target; 22 on a real Mac and a `fedora` container; 21 and 23 to 30 are
-  researched, not started; 2 on the 1.0.0 tag; 4 to 6 on an upstream account
+  Mac target; 22 on a real Mac and a `fedora` container; 23 on a target
+  opening on a carried theme; 21 and 24 to 30 are researched, not started; 2 on the 1.0.0 tag; 4 to 6 on an upstream account
   or review. Not recorded as run: the ci group over the stall guard's KILL
   fix and the drop of a held tree with no watcher (`common/core.sh`,
   `load.sh`). Not run here: the e2e and backends groups over the shfmt 3.15.0
@@ -36,7 +36,7 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 
 ## Order of work
 
-- 23, whose micro half needs no new wire; then 21, 25, 26 and 24.
+- 23, once a target opens on a carried theme; then 21, 25, 26 and 24.
 - 30, then 27, 29 and 28.
 - 16 and 22, once a Mac target shows them; 14, once a real login shows it.
 - 2, with the 1.0.0 tag.
@@ -205,7 +205,12 @@ zellij's themes already ride as a directory.
   and `-c` names the config file alone, so a theme needs the `xdg:` wire
   `languages.toml` already has. Whether helix's config dir honors
   `XDG_CONFIG_HOME` on macOS (the `etcetera` crate's choice) is not checked.
-- **Do:** a directory member for each in `config/plugins`.
+- **Done, unticked:** `config/plugins` has a `helix/themes/` member on the
+  `xdg:` wire and a `micro/colorschemes/` member on micro's own `flagdir:`
+  wire, each riding file by file; `payload_home`'s
+  `test_helix_themes_and_micro_colorschemes_ride` checks both lists and both
+  aliases, and passes. No target's helix or micro has opened on a carried
+  theme.
 - **Ticks when:** a target's helix and micro open on a theme of your own.
 
 ### 24. lsd's config rides (S)

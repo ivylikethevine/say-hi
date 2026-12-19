@@ -97,9 +97,12 @@ files = "emacs/init.el"
 tool = "hx helix"
 wire = "flag:hx -c;flag:helix -c"
 home = "$XDG_CONFIG_HOME/helix/ , ~/.config/helix/"
-files = "helix/config.toml helix/languages.toml"
+files = "helix/config.toml helix/languages.toml helix/themes/"
 
 [editors.hx."helix/languages.toml"]
+wire = "xdg:hx;xdg:helix"
+
+[editors.hx."helix/themes/"]
 wire = "xdg:hx;xdg:helix"
 
 # kakoune reads your kakrc and colors
@@ -116,7 +119,7 @@ wire = "-"
 [editors.micro]
 wire = "flagdir:micro -backup false -savehistory false -config-dir"
 home = "$MICRO_CONFIG_HOME/ , $XDG_CONFIG_HOME/micro/ , ~/.config/micro/"
-files = "micro/settings.json micro/bindings.json micro/init.lua"
+files = "micro/settings.json micro/bindings.json micro/init.lua micro/colorschemes/"
 
 [editors.micro."micro/init.lua"]
 dialect = "lua"
