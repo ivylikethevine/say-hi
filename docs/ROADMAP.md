@@ -20,7 +20,8 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 - **Not done or not run:** 14 waits on a real login; 16 on an Apple silicon
   Mac target; 22 on a real Mac and a `fedora` container; 23 on a target
   opening on a carried theme; 24 to 26 on a target; 21
-  and 27 to 30 are researched, not started; 31 to 38 are not started; 2 on the 1.0.0 tag; 4 to 6 on an upstream account
+  and 27 to 30 are researched, not started; 31 on an fzf 0.44 target; 32 to 36 and 38 are not
+  started; 2 on the 1.0.0 tag; 4 to 6 on an upstream account
   or review. Not recorded as run: the ci group over the stall guard's KILL
   fix and the drop of a held tree with no watcher (`common/core.sh`,
   `load.sh`). Not run here: the e2e and backends groups over the shfmt 3.15.0
@@ -38,7 +39,7 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 ## Order of work
 
 - 24, 25 and 26, once a target opens each tool on a carried config; 23, once a target opens on a carried theme; then 21.
-- 31 and 32, then 37, 33, 36, 35, 34 and 38.
+- 31 once a target shows it, 32, then 33, 36, 35, 34 and 38.
 - 30, then 27, 29 and 28.
 - 16 and 22, once a Mac target shows them; 14, once a real login shows it.
 - 2, with the 1.0.0 tag.
@@ -138,9 +139,12 @@ fzf reads `$FZF_DEFAULT_OPTS_FILE` from 0.47.0, and Ubuntu 22.04 and 24.04
 and Debian 12 ship older ones ([COMPAT-MATRIX-V1.md](COMPAT-MATRIX-V1.md)), so
 a carried `fzfrc` does nothing there.
 
-- **Do:** where the target's fzf is older, export the file's options as
-  `$FZF_DEFAULT_OPTS`, which every fzf reads, in front of any the target
-  sets.
+- **Done, unticked:** `load.sh`'s `_hi_fzf_opts_inline` asks a target's fzf
+  its version once a session, where an `fzfrc` rode, and below 0.47 exports
+  the file's lines, comment lines dropped, as `$FZF_DEFAULT_OPTS`, ahead of
+  any the target's login files set; an rc that sets the variable later
+  replaces it. `load`'s `test_fzf_options_ride_in_the_variable_below_047`
+  passes; no fzf 0.44 target has run it.
 - **Ticks when:** an fzf 0.44 target runs with a carried `fzfrc`'s options.
 
 ### 32. less takes your lesskey below 582 (M)
@@ -400,8 +404,7 @@ a request waiting to be written.
 
 A carried config the target's tool is too old to read is ignored without a
 word: eza's `theme.yml` before 0.19.2 (Ubuntu 24.04), lsd's `colors.yaml`
-before 1.0 or 1.1 (Debian 12), and the fzf and less cases 31 and 32 work
-around.
+before 1.0.0 (Debian 12), and the fzf and less cases 31 and 32 work around.
 
 - **Do:** a plugin key such as `needs = "eza 0.19.2"`, which the session
   checks against the tool's `--version` and `hi --doctor` reports, naming the
@@ -439,14 +442,6 @@ direnv or mise.
   its plugin uses (neovim's `init.lua`, zoxide's `init {shell}`), and record
   it in the matrix's next version.
 - **Ticks when:** each has a floor or a finding that none applies.
-
-### 37. lsd's colors.yaml floor is settled (S)
-
-lsd's third-party themes disagree on whether `theme: custom` and
-`colors.yaml` arrived in 1.0.0 or 1.1.0, which decides Ubuntu 24.04's lsd.
-
-- **Do:** read lsd's changelog for 1.0.0 and 1.1.0.
-- **Ticks when:** the floor is one version, cited.
 
 ### 38. A script regenerates the compatibility matrix (S)
 

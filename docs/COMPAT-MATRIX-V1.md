@@ -125,14 +125,15 @@ Leap's vim was not read: its row sits past what the page fetch returned.
 
 ## Below a version a feature needs
 
-| Tool | Version needed | Feature                          | Releases below it                                               |
-| ---- | -------------- | -------------------------------- | --------------------------------------------------------------- |
-| less | 582            | the `less` plugin's `lesskey`    | RHEL 8, macOS 15; macOS 14 (EOL)                                |
-| fzf  | 0.47.0         | the `fzf` plugin's `fzfrc`       | Ubuntu 22.04, Ubuntu 24.04, Debian 12; Leap 15.6 (EOL)          |
-| eza  | 0.19.2         | the `eza` plugin's `theme.yml`   | Ubuntu 24.04; Leap 15.6 (EOL)                                   |
-| lsd  | 1.0 or 1.1     | the `lsd` plugin's `colors.yaml` | Debian 12; Ubuntu 24.04 and Leap 15.6 (EOL) at 1.0.0, unsettled |
+| Tool | Version needed | Feature                          | Releases below it                                      |
+| ---- | -------------- | -------------------------------- | ------------------------------------------------------ |
+| less | 582            | the `less` plugin's `lesskey`    | RHEL 8, macOS 15; macOS 14 (EOL)                       |
+| fzf  | 0.47.0         | the `fzf` plugin's `fzfrc`       | Ubuntu 22.04, Ubuntu 24.04, Debian 12; Leap 15.6 (EOL) |
+| eza  | 0.19.2         | the `eza` plugin's `theme.yml`   | Ubuntu 24.04; Leap 15.6 (EOL)                          |
+| lsd  | 1.0.0          | the `lsd` plugin's `colors.yaml` | Debian 12                                              |
 
-On these releases hi carries the file and the tool ignores it. bash's 3.2,
+On these releases hi carries the file and the tool ignores it, but for fzf,
+whose options hi passes in `$FZF_DEFAULT_OPTS` instead. bash's 3.2,
 zsh's 5.5, fish's 3.3 and git's 2.31 are met on every release in support. No
 feature version was checked for neovim, kakoune, micro, starship, zoxide,
 atuin, direnv or mise.
@@ -199,9 +200,9 @@ list: macOS ships git with the Command Line Tools and nano as a link to pico.
 [INTEGRATIONS.md](INTEGRATIONS.md#git), less from its man page, fzf from its
 [0.47.0 release](https://github.com/junegunn/fzf/releases/tag/0.47.0), eza
 from its [v0.19.2 release](https://github.com/eza-community/eza/releases/tag/v0.19.2),
-and lsd from its third-party themes'
-([catppuccin/lsd](https://github.com/catppuccin/lsd)) stated minimums, since
-its changelog was not read.
+and lsd from its
+[v1.0.0 release notes](https://github.com/lsd-rs/lsd/releases/tag/v1.0.0),
+which add the `custom` color option that reads `colors.yaml`.
 
 **The support dates.** Each distribution's page on
 [endoflife.date](https://endoflife.date), read the same day.

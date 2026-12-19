@@ -498,6 +498,33 @@ function test_session_shell_finds_a_shell_in_a_user_bin() {
   [ "${got%%|*}" = fish ] || _hi_why got home
 }
 
+# _hi_fzf_inline_with <fzf version> - $FZF_DEFAULT_OPTS after
+# _hi_fzf_opts_inline, with an fzfrc in the overlay, the target's own
+# options already set, and a stub fzf that answers <version>
+function _hi_fzf_inline_with() {
+  local dir="$_HI_WORKDIR/fzf-$1"
+  mkdir -p "$dir/overlay"
+  printf '# a comment\n--height=40%%\n  --layout=reverse\n\n' >"$dir/overlay/fzfrc"
+  _hi_script "$dir/bin/fzf" '#!/bin/sh' "echo '$1 (debian)'"
+  env -i PATH="$dir/bin:$(_hi_real_path shell-tools id awk getent sh)" HOME="$_HI_WORKDIR" \
+    _HI_HOME="$_HI_HOME" FZF_DEFAULT_OPTS=--ansi "$BASH" -c '
+    _HI_LOAD_NO_INIT=1
+    source "$_HI_HOME/say-hi/load.sh"
+    _HI_CONFIG_DIR="$1"
+    _hi_fzf_opts_inline
+    printf "%s" "$FZF_DEFAULT_OPTS"' _ "$dir/overlay" 2>/dev/null
+}
+
+# an fzf before 0.47 reads no $FZF_DEFAULT_OPTS_FILE, so the fzfrc's options
+# ride in $FZF_DEFAULT_OPTS ahead of the target's own, comments dropped; from
+# 0.47 the variable is left as it was
+function test_fzf_options_ride_in_the_variable_below_047() {
+  local got got2
+  got="$(_hi_fzf_inline_with 0.44.1)"
+  got2="$(_hi_fzf_inline_with 0.47.0)"
+  [ "$got" = "--height=40% --layout=reverse --ansi" ] && [ "$got2" = --ansi ] || _hi_why got got2
+}
+
 # _hi_shell_case <installed> <env-pairs> - _hi_shell_answer with the env pairs
 # taken from one table field, a ; between them so a value may hold a space
 function _hi_shell_case() {
@@ -759,6 +786,7 @@ EOF
   _hi_check "A fish older than 3.4 gives way to the next shell" test_session_shell_passes_over_a_fish_too_old
   _hi_check "A login shell off the ssh PATH is found in its own directory" test_session_shell_finds_the_login_shell_off_path
   _hi_check "...and one in ~/.local/bin" test_session_shell_finds_a_shell_in_a_user_bin
+  _hi_check "An fzf before 0.47 takes the fzfrc's options in \$FZF_DEFAULT_OPTS" test_fzf_options_ride_in_the_variable_below_047
 
   _hi_suite_end "load.sh"
 }

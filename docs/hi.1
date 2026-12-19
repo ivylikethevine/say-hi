@@ -986,7 +986,12 @@ or
 .B lazygit/config.yml
 in
 .B ~/.config/say-hi
-is carried instead.
+is carried instead. A target's fzf before 0.47.0 reads no options file, so
+there the
+.B fzfrc
+lines go in
+.B $FZF_DEFAULT_OPTS
+instead, ahead of any it holds.
 .TP
 .B ~/.config/lsd/, ~/.config/htop/htoprc, ~/.config/btop/, ~/.config/lesskey
 lsd's config, colors and icons, htop's htoprc, btop's config and themes, and

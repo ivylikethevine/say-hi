@@ -473,6 +473,29 @@ $1 == "extendsyntax" && !($2 in have) {
   mv -f "$rc.hi" "$rc"
 }
 
+# _hi_fzf_opts_inline - an fzf before 0.47.0 reads no $FZF_DEFAULT_OPTS_FILE,
+# so the carried fzfrc's options go into $FZF_DEFAULT_OPTS instead, ahead of
+# any the environment already holds, which then override them as they would
+# the file's. Comment lines are dropped: fzf takes none in the variable before
+# 0.55.0. One fork, only where the file rode with its plugin on and the target
+# has fzf.
+function _hi_fzf_opts_inline() {
+  local rc="${_HI_CONFIG_DIR:-}/fzfrc" v line opts=""
+  [[ -n "${_HI_CONFIG_DIR:-}" && -f "$rc" ]] || return 0
+  ! _hi_list_has "${_HI_PLUGINS_OFF:-}" fzf || return 0
+  command -v fzf &>/dev/null || return 0
+  v="$(fzf --version 2>/dev/null)" || return 0
+  # "0.44.1 (debian)": 0.47 and later read the file themselves
+  [[ "$v" =~ ^0\.([0-9]+)\. ]] && ((BASH_REMATCH[1] < 47)) || return 0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    [[ -z "$line" || "$line" == \#* ]] && continue
+    opts="$opts${opts:+ }$line"
+  done <"$rc"
+  [[ -n "$opts" ]] || return 0
+  export FZF_DEFAULT_OPTS="$opts${FZF_DEFAULT_OPTS:+ $FZF_DEFAULT_OPTS}"
+}
+
 # _hi_tree_watch [step [poll]] - the tree's last resort: a detached job that
 # outlives this shell and removes the tree if both the exit hook and the
 # bootstrap's trap were killed. It ignores the hangup and is killed by the
@@ -569,6 +592,7 @@ function load() {
   elif [[ -n "$vimrc$nvimrc" ]]; then
     export VIMINIT="let \$MYVIMRC='$vimrc$nvimrc' | source \$MYVIMRC"
   fi
+  _hi_fzf_opts_inline
   # $EDITOR, $VISUAL, and $SUDO_EDITOR: an alias reaches an interactive
   # prompt and nothing else, so `git commit`, `crontab -e`, and `sudo -e`
   # would still open whatever vi the target has. The client's own two stay

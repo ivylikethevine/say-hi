@@ -19,6 +19,7 @@ in the list below, and nothing else is ever done to this file.
 
 From the roadmap:
 
+- The compatibility matrix names lsd 1.0.0, whose `custom` color option reads `colors.yaml`, as the release the `lsd` plugin's colors need.
 - Under `_HI_SUDO_ALIAS=1`, `doas` keeps an alias's flags as `sudo` does, in bash, zsh and fish, where `doas` stands in for `sudo`.
 - The header's `ip` cell hides the bridges of VirtualBox, VMware, LXC, multipass and waydroid, a kubernetes node's (flannel, Calico, Cilium, kube-proxy's IPVS), and macOS's for its VMs, as it hid docker's and libvirt's.
 - The header's `ip` cell finds an `ip` in `/usr/sbin` or `/sbin` that a login's `$PATH` leaves out, where it showed `IP: ?`.
