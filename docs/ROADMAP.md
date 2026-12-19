@@ -7,25 +7,27 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 
 ## Where it stands
 
-- **Verified:** `tests/check.sh --fast`, actionlint, and the fast, ci, lint
-  and bench groups pass, none skipped, with shellcheck 0.12.0 and shfmt
-  3.15.0; `ssh_keep` passes over `common/keep.sh`, and `header` over 14. The
-  packages' GPG key is at rest as [RELEASING.md](RELEASING.md) has it: a
+- **Verified:** `tests/check.sh --fast`, actionlint, and the fast, lint and
+  bench groups pass, none skipped, with shellcheck 0.12.0 and shfmt 3.15.0,
+  and the ci group did before the two changes below; `ssh_keep` passes over
+  `common/keep.sh`, and `header` over 14. The packages' GPG key is at rest as [RELEASING.md](RELEASING.md) has it: a
   restore from the offline copy verifies against `packaging/gpg/say-hi.asc`,
   the everyday keyring lists no secret key (the maintainer's own check, which
   no session can read), and RELEASING.md's two GPG blocks, run with a probe
   identity, leave no keyring or probe key behind. CI's macOS runner has
   `/usr/bin/nano` as a link beside `/usr/bin/pico`.
 - **Not done or not run:** 14 waits on a real login; 2 on the 1.0.0 tag; 4
-  to 6 on an upstream account or review. Not run here: the e2e and backends
-  groups over the shfmt 3.15.0 reformat and `_hi_signal`; the `podman`,
-  `nerdctl` and `nomad` suites, over a session's login zsh included; a
-  connect on from a session to a second target. Run only by CI's jobs on
-  their platforms: the BSD line of `.github/scripts/bsd_loopback.sh`, and
-  `_hi_signal`'s `ps` reads (macOS, the BSDs) and Git Bash `/proc` read. Run
-  only by a tape render: the fixtures' nomad stop. Not measured on a Mac:
-  that a login zsh there puts Homebrew's nano first, and `nano` and
-  `$EDITOR` through `common/nano.sh` in a real session.
+  to 6 on an upstream account or review. Not recorded as run: the ci group
+  over the stall guard's KILL fix and the drop of a held tree with no watcher
+  (`common/core.sh`, `load.sh`). Not run here: the e2e and backends groups
+  over the shfmt 3.15.0 reformat, `_hi_signal` and `scripts/rc.sh`'s
+  `_hi_rc_parts`; the `podman`, `nerdctl` and `nomad` suites, over a session's login zsh
+  included; a connect on from a session to a second target. Run only by CI's
+  jobs on their platforms: the BSD line of `.github/scripts/bsd_loopback.sh`,
+  and `_hi_signal`'s `ps` reads (macOS, the BSDs) and Git Bash `/proc` read.
+  Run only by a tape render: the fixtures' nomad stop. Not measured on a Mac:
+  that a login zsh there puts Homebrew's nano first, and `nano` and `$EDITOR`
+  through `common/nano.sh` in a real session.
 - **Open questions:** when the 1.0.0 tag is cut, and whether 2 lands before
   it.
 

@@ -19,6 +19,7 @@ in the list below, and nothing else is ever done to this file.
 
 From the roadmap:
 
+- hi's lines in your rc files and `settings.sh` stay its own after shfmt has run over them: an install and `hi --doctor` read a realigned or split line as current, and an uninstall takes a split one whole, the macOS `~/.bash_profile` lines included.
 - A session that holds its tree and drops before its watcher started takes the tree with it, where it was left on the target under a claim naming no watcher.
 - A session's exit, the test harness and the dev scripts signal a process only while it is still theirs: `_hi_signal` refuses a target of 1 or below and a number some other process has since taken, and the tape fixtures' `pkill -f` is gone.
 - The tree is in shfmt 3.15.0's format, the pin the shared CI files brought: eleven files re-indent the lines under a `\`, a `|` or a `|| {`, whitespace alone.

@@ -44,8 +44,10 @@ export _HI_DISABLE_LOCAL=1                    # added by hi during install
 - `hi --configure --preset <name>` writes a preset with no question and no
   editor. With no terminal, `hi --configure` refuses rather than guess.
 - `hi --edit settings.sh` opens the file without the question.
-- Each run rewrites hi's block (the lines ending in its marker) and keeps your
-  values. A setting you wrote elsewhere in the file moves into the block.
+- Each run rewrites hi's block (the lines ending in its marker) where it
+  differs, and keeps your values; a formatter that only moved the marker
+  (shfmt) is no difference. A setting you wrote elsewhere in the file moves
+  into the block.
 - `hi --doctor` flags a value hi would ignore; `hi --preview header` draws the
   header with your settings.
 - Colors are not settings: they live in the [colors file](COLORS.md).
