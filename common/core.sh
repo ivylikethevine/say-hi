@@ -132,7 +132,9 @@ _HI_MUXES="tmux zellij screen"
 # row's <default>. common/targets.sh and common/config.fish, which cannot
 # source this file, spell theirs again under the same pin.
 _HI_MAX_WIDTH_DEFAULT=80
-_HI_IP_HIDE_DEFAULT='docker* br-* podman* cni-podman* virbr* lxdbr* incusbr*'
+_HI_IP_HIDE_DEFAULT='docker* br-* podman* cni-podman* virbr* lxdbr* incusbr* lxcbr* vboxnet* vmnet* mpqemubr* waydroid* cni0 flannel* cali* vxlan.calico cilium* kube-ipvs* bridge1* vmenet*'
+# where the ip cell looks for an `ip` that is not on $PATH
+_HI_IP_PATHS_DEFAULT='/usr/sbin/ip /sbin/ip'
 _HI_HEADER_ORDER_DEFAULT="banner utc version localtime os arch cores cpu ram ip gitid containers jobs pods auth pub uptime check greeting"
 _HI_PACKAGES_GROUPS_DEFAULT="core deprecated"
 # a kept session's wait with nobody attached, and a held tree's for a reconnect

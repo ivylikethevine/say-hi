@@ -18,7 +18,7 @@ preset | _HI_DISABLE_HEADER | `0` | toggle | 1 or 0 | turns off the whole header
 you | _HI_HEADER_ORDER | the table in [Header details](#header-details) | header | words from | which header items show, and in what order; empty is the default list
 you | _HI_MAX_WIDTH | `80` | number:40 | a number, 40 or more | the columns the header is drawn to, or fewer on a narrower terminal; 40 at least
 preset | _HI_PACKAGES_GROUPS | `core deprecated` | groups | none, or group names like core useful | the `config/packages` groups the header's check runs, or `none`; `base` adds the tools hi itself uses ([the package check](COLORS.md#the-package-checks-rows))
-you | _HI_IP_HIDE | `docker* br-* podman* cni-podman* virbr* lxdbr* incusbr*` | globs | none, or globs like docker* 10.0.* | globs of addresses or interface names the header's `ip` cell hides; `none` hides nothing ([Header details](#header-details))
+you | _HI_IP_HIDE | `docker* br-* podman* cni-podman* virbr* lxdbr* incusbr* lxcbr* vboxnet* vmnet* mpqemubr* waydroid* cni0 flannel* cali* vxlan.calico cilium* kube-ipvs* bridge1* vmenet*` | globs | none, or globs like docker* 10.0.* | globs of addresses or interface names the header's `ip` cell hides; `none` hides nothing ([Header details](#header-details))
 preset | _HI_DISABLE_GIT_STATUS | `0` | toggle | 1 or 0 | turns off the prompt's git segment
 preset | _HI_DISABLE_ENV_STATUS | `0` | toggle | 1 or 0 | turns off the prompt's `(myproj)` environment segment ([Integrations](INTEGRATIONS.md#the-environment-segment))
 preset | _HI_TOOL_ALIASES | `0` | flag | 1 or 0 | `1` turns on the `cat`, `bat`, `ls`, and `eza` aliases ([Integrations](INTEGRATIONS.md#bat-and-eza))

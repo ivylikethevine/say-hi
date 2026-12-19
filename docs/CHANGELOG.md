@@ -19,6 +19,9 @@ in the list below, and nothing else is ever done to this file.
 
 From the roadmap:
 
+- Under `_HI_SUDO_ALIAS=1`, `doas` keeps an alias's flags as `sudo` does, in bash, zsh and fish, where `doas` stands in for `sudo`.
+- The header's `ip` cell hides the bridges of VirtualBox, VMware, LXC, multipass and waydroid, a kubernetes node's (flannel, Calico, Cilium, kube-proxy's IPVS), and macOS's for its VMs, as it hid docker's and libvirt's.
+- The header's `ip` cell finds an `ip` in `/usr/sbin` or `/sbin` that a login's `$PATH` leaves out, where it showed `IP: ?`.
 - A session finds a shell or an editor in `~/.local/bin`, `~/.cargo/bin`, a Nix profile, `/snap/bin` or your login shell's own directory, which the `$PATH` of a command over ssh leaves out, and keeps them at the end of its `$PATH`.
 - hi's lines in your rc files and `settings.sh` stay its own after shfmt has run over them: an install and `hi --doctor` read a realigned or split line as current, and an uninstall takes a split one whole, the macOS `~/.bash_profile` lines included.
 - A session that holds its tree and drops before its watcher started takes the tree with it, where it was left on the target under a claim naming no watcher.

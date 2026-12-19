@@ -66,10 +66,12 @@ function test_uptime_cell_survives_a_stripped_environment() {
 # "ifconfig", "ipconfig") the stripped ("bash and awk only") target has none
 # of, so unlike uptime this doubles as a claim about the value, not only
 # about failing quietly - "?" is the only answer this environment can give.
+# $_HI_IP_PATHS points the off-PATH lookup nowhere, or this machine's own
+# /usr/sbin/ip would answer.
 # shellcheck disable=SC2016 # $i expands in the stripped child bash, not here
 function test_ip_cell_says_unknown_under_a_stripped_environment() {
   local out
-  out="$(_hi_stripped_header '_hi_cell_ip i; printf "%s" "$i"')"
+  out="$(_hi_stripped_header '_HI_IP_PATHS=/nonexistent/ip; _hi_cell_ip i; printf "%s" "$i"')"
   { [[ "$out" == *"IP: ?"* ]] && ! grep -qE "$_HI_SHELL_ERROR_RE" <<<"$out"; } || _hi_why out _HI_SHELL_ERROR_RE
 }
 
@@ -224,6 +226,17 @@ function test_ip_cell_on_linux_falls_back_to_hostname() {
   [[ "$out" == *"[IP: 198.51.100.7, 198.51.100.8]"* ]] || _hi_because "got: $out"
 }
 
+# ...and an `ip` off the PATH, where openSUSE and an older RHEL keep it from a
+# login that is not root, is found by its path ($_HI_IP_PATHS pins where)
+function test_ip_cell_on_linux_finds_an_ip_off_path() {
+  local dir="$_HI_WORKDIR/ip-sbin-shims" out
+  _hi_script "$dir/bin/uname" '#!/bin/sh' 'echo "Linux x86_64"'
+  _hi_script "$dir/sbin/ip" '#!/bin/sh' "printf '%s\\n' '2: eth0    inet 10.0.0.5/24 brd 10.0.0.255 scope global eth0'"
+  # shellcheck disable=SC2016 # the probe expands in the child bash, not here
+  out="$(_hi_linux_header "$dir/bin" '_hi_cell_ip i; printf "[%s]" "$i"' _HI_IP_PATHS="$dir/nowhere/ip $dir/sbin/ip")"
+  [[ "$out" == *"[IP: 10.0.0.5]"* ]] || _hi_because "got: $out"
+}
+
 # The five sysinfo cells share one memoized probe ($_HI_SI_PROBED), which
 # is what makes $_HI_HEADER_ORDER's per-word toggles free: asking for arch
 # alone pays for exactly one probe, and asking for all five pays for the same
@@ -284,6 +297,19 @@ function test_ip_filter_hides_the_bridges_by_default() {
   unset _HI_IP_HIDE
   _hi_var_is "10.0.0.5" _hi_ip_filter "172.17.0.2%docker0,10.0.0.5%eth0" || return 1
   _hi_var_is "10.0.0.5,192.0.2.10" _hi_ip_filter "10.0.0.5%eth0,172.18.0.1%br-0123456789ab,10.88.0.1%podman0,192.168.122.1%virbr0,192.0.2.10%eth1"
+}
+
+# ...and every other bridge the default names, each by an interface its tool
+# makes: a VM host's, a kubernetes node's, and a Mac's vmnet bridges
+function test_ip_filter_hides_vm_and_cluster_bridges_by_default() {
+  local dev list="10.0.0.5%en0" n=1
+  unset _HI_IP_HIDE
+  for dev in lxcbr0 vboxnet0 vmnet8 mpqemubr0 waydroid0 cni0 flannel.1 cali0a1b2c3 vxlan.calico \
+    cilium_host kube-ipvs0 bridge100 vmenet0; do
+    list="$list,10.99.0.$n%$dev"
+    n=$((n + 1))
+  done
+  _hi_var_is "10.0.0.5" _hi_ip_filter "$list"
 }
 
 # a public 172 address is a box's own: the default looks at the interface, and
@@ -447,10 +473,12 @@ function run_header_bare_tests() {
   _hi_check "Uptime and IP cells on a mac" test_uptime_and_ip_cells_on_a_mac
   _hi_check "The ip cell reads iproute2 on Linux" test_ip_cell_on_linux_reads_iproute2
   _hi_check "The ip cell falls back to hostname -I" test_ip_cell_on_linux_falls_back_to_hostname
+  _hi_check "...and finds an ip off the PATH by its path" test_ip_cell_on_linux_finds_an_ip_off_path
   _hi_check "Five cells cost one probe" test_system_info_probes_once_for_all_five_cells
   _hi_check "System_info on Windows (git-bash), from shims" test_system_info_on_windows
   _hi_check "Uptime and IP cells on Windows" test_uptime_and_ip_cells_on_windows
   _hi_check "_HI_IP_HIDE hides the bridges by default" test_ip_filter_hides_the_bridges_by_default
+  _hi_check "...and the VM, cluster and Mac VM bridges" test_ip_filter_hides_vm_and_cluster_bridges_by_default
   _hi_check "...and keeps a public 172 address" test_ip_filter_keeps_a_public_172_address
   _hi_check "The ip cell hides by ip's interface name" test_ip_cell_on_linux_hides_by_interface
   _hi_check "_HI_IP_HIDE none/empty keep everything" test_ip_filter_none_and_empty_keep_everything

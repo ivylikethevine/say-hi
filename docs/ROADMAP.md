@@ -17,8 +17,9 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
   identity, leave no keyring or probe key behind. CI's macOS runner has
   `/usr/bin/nano` as a link beside `/usr/bin/pico`.
 - **Not done or not run:** 14 waits on a real login; 16 on an Apple silicon
-  Mac target; 18 to 30 are not started; 2 on the 1.0.0 tag; 4 to 6 on an
-  upstream account or review. Not recorded as run: the ci group over the
+  Mac target; 22 on a real Mac and a `fedora`
+  container; 21 and 23 to 30 are not started; 2 on the 1.0.0 tag; 4 to 6 on
+  an upstream account or review. Not recorded as run: the ci group over the
   stall guard's KILL fix and the drop of a held tree with no watcher
   (`common/core.sh`, `load.sh`). Not run here: the e2e and backends groups
   over the shfmt 3.15.0 reformat, `_hi_signal`, `scripts/rc.sh`'s
@@ -34,8 +35,8 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 
 ## Order of work
 
-- 16, once a Mac target shows it.
-- 18, 19, 22, 20 and 21.
+- 16 and 22, once a Mac target shows them.
+- 21, with a FreeBSD check.
 - 14, once a real login shows it.
 - 23 to 27, then 30, 28 and 29.
 - 2, with the 1.0.0 tag.
@@ -92,42 +93,6 @@ Linux container, so no suite met a real Mac target.
   lands in fish under `hi`, with `$EDITOR` on a Homebrew editor where that is
   the first one there.
 
-### 18. The ip cell hides the common virtual bridges (S)
-
-`_HI_IP_HIDE`'s default hides docker's, podman's, libvirt's, LXD's and incus's
-bridges, but not VirtualBox's `vboxnet*`, VMware's `vmnet*`, classic LXC's
-`lxcbr*`, multipass's `mpqemubr*`, waydroid's, a kubernetes node's (`cni0`,
-`flannel*`, `cali*`, `cilium*`, `kube-ipvs*`), or macOS's VM bridges
-(`bridge1*`, `vmenet*`: UTM, Lima, Colima, Parallels). A Mac running a VM or a
-k3s node shows those addresses.
-
-- **Do:** add the globs to the default; `scripts/settings`' row writes the
-  docs.
-- **Ticks when:** the header suite's ip cases hide an address on each new
-  glob's interface.
-
-### 19. The sudo alias covers doas (S)
-
-`_HI_SUDO_ALIAS` aliases `sudo` alone (`common/aliases.sh`,
-`common/config.fish`). Where `doas` stands in for it (Alpine, OpenBSD, a
-minimal Arch or Void), `doas vim` loses the vim alias's flags.
-
-- **Do:** the same alias, and fish's function, for `doas` where it is
-  installed.
-- **Ticks when:** `doas vim` under `_HI_SUDO_ALIAS=1` runs the aliased vim in
-  bash, zsh and fish.
-
-### 20. The ip cell finds an ip outside the PATH (S)
-
-`ip` lives in `/sbin` or `/usr/sbin` on openSUSE, older RHEL and others, which
-a login that is not root may not have on `$PATH`. The cell then falls back to
-`hostname -I`, which busybox and some builds lack, and shows `IP: ?`. Which
-distributions this reaches is not checked.
-
-- **Do:** try `/usr/sbin/ip` and `/sbin/ip` by path when `ip` is not on
-  `$PATH`.
-- **Ticks when:** a target whose `ip` is only in `/sbin` shows its address.
-
 ### 21. ls colors where only -G does (S)
 
 `_HI_LS_OPTS` tries `--color=auto` alone (`common/aliases.sh`). FreeBSD's `ls`,
@@ -144,7 +109,12 @@ FreeBSD.
 (base) are missing from most container images and from a minimal Fedora or
 Arch. Both groups are off by default, so this reaches whoever turns them on.
 
-- **Do:** make the three ordinary rows, shown installed or missing.
+- **Done, unticked:** `gpg` and `ping` are plain rows, in `config/packages`
+  and `docs/packages.example`; `hostname` stays required with `uname` as its
+  alternative, which hi names a box by without it, so `base` stays silent.
+  `header_check`'s `test_shipped_rows_raise_no_alarm_on_a_stock_box` passes
+  for the three rows; no real Mac or `fedora` container has run the check,
+  and whether one lacks another of `base`'s required tools is not checked.
 - **Ticks when:** a stock Mac and a `fedora` container raise no alarm under
   `useful base`.
 

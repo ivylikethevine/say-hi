@@ -117,6 +117,30 @@ function test_check_line_required_missing_alarms() {
   _hi_row_is 4 "${_HI_NO[3]}" "$_HI_FAKE_CMD" "$RED$_HI_MARK_NO" || _hi_why _HI_NO _HI_FAKE_CMD _HI_MARK_NO
 }
 
+# The shipped rows for gpg, ping and hostname raise no alarm on a box without
+# them (a stock Mac has no gpg; a container, no ping or hostname): each row,
+# read from config/packages as full_check's comma list, on a PATH that holds
+# uname alone, leaves no rank-4 record
+function test_shipped_rows_raise_no_alarm_on_a_stock_box() {
+  local name line got fakes us=$'\x1f'
+  local -a visible=()
+  fakes="$(_hi_fake_path stock-box uname)"
+  for name in gpg ping hostname; do
+    line="$(awk -v n="$name" '{ k = $1; gsub(/"/, "", k); b = k; sub(/^[-+]/, "", b) }
+      b == n && $2 == "=" { v = $0; sub(/^[^[]*\[/, "", v); sub(/\].*/, "", v); gsub(/[" ]/, "", v)
+        print k (v == "" ? "" : "," v); exit }' "$_HI_ROOT/config/packages")"
+    [ -n "$line" ] || _hi_because "config/packages has no $name row" || return 1
+    got="$(
+      hash -r
+      PATH="$fakes"
+      visible=()
+      check_line visible "$line" 3
+      for row in ${visible[@]+"${visible[@]}"}; do printf '%s ' "${row%%"$us"*}"; done
+    )"
+    [[ " $got" != *" 4 "* ]] || _hi_because "$name's row ($line) alarms on a box without it: ranks $got" || return 1
+  done
+}
+
 function test_full_check_skips_comments_and_blanks() {
   (
     _HI_PACKAGES="$(_hi_pkg_one comments "# a comment\n$_HI_REAL_CMD = []\n")"
@@ -464,6 +488,7 @@ function run_header_check_tests() {
   _hi_check "Installed on a + row -> nothing" _hi_no_visible_row "+$_HI_REAL_CMD" 3
   _hi_check "...via an alternative, nothing too" _hi_no_visible_row "+$_HI_FAKE_CMD,$_HI_REAL_CMD" 3
   _hi_check "Missing on a + row -> a rank-4 alarm" test_check_line_required_missing_alarms
+  _hi_check "gpg, ping and hostname raise no alarm on a stock box" test_shipped_rows_raise_no_alarm_on_a_stock_box
 
   _hi_h2 "Testing: package groups"
   _hi_check "Group names map to tiers" test_group_tier_maps_names_to_tiers
