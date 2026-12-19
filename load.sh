@@ -87,7 +87,7 @@ function clean_all() {
   # hi.held, the watcher, this shell, and the name a connect takes it by. An
   # `exit` still has its terminal, and takes the tree with it.
   local held=""
-  if [ -n "${_hi_keep_tty:-}" ] && ! [ -t 0 ] && kill -0 "${_hi_tree_watch_pid:-0}" 2>/dev/null &&
+  if [ -n "${_hi_keep_tty:-}" ] && ! [ -t 0 ] && _hi_signal 0 "${_hi_tree_watch_pid:-}" "$$" &&
     read -r held 2>/dev/null <"$_HI_ROOT/hi.hold" && [ -n "$held" ] &&
     printf '%s %s %s\n' "$_hi_tree_watch_pid" "$$" "$held" 2>/dev/null >"$_HI_ROOT/hi.held"; then
     _hi_clean_rc_dir

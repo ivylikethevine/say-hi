@@ -205,9 +205,10 @@ function test_tree_version_outlives_the_environment() {
   [[ "$got" == *"$want"* ]] || _hi_because "what a relay sends on: $got"
 }
 
-# _hi_held_session <tree> <timeout> - a session that holds its tree and ends
-# with its terminal gone, as a dropped one does: its pid and its watcher's
-# land in <tree>.ids. A child bash, since the claim is the shell's own pid.
+# _hi_held_session <tree> <timeout> [hold [nowatch]] - a session that holds
+# its tree and ends with its terminal gone, as a dropped one does: its pid and
+# its watcher's land in <tree>.ids. A child bash, since the claim is the
+# shell's own pid. nowatch starts no watcher.
 function _hi_held_session() {
   mkdir -p "$1/say-hi"
   # shellcheck disable=SC2016 # the child's to expand
@@ -216,9 +217,9 @@ function _hi_held_session() {
     _hi_keep_claim
     _hi_keep_tty="$4" _hi_keep_limit="$3"
     printf "hi-box\n" >"$_HI_ROOT/hi.hold"
-    _hi_tree_watch 1 1
-    printf "%s %s\n" "$$" "$_hi_tree_watch_pid" >"$2.ids"
-    clean_all' held "${_HI_LAUNCHER%/*}" "$1" "$2" "${3-1}" </dev/null >/dev/null 2>&1
+    [ "$5" = nowatch ] || _hi_tree_watch 1 1
+    printf "%s %s\n" "$$" "${_hi_tree_watch_pid:-}" >"$2.ids"
+    clean_all' held "${_HI_LAUNCHER%/*}" "$1" "$2" "${3-1}" "${4-}" </dev/null >/dev/null 2>&1
 }
 
 # A session that holds its tree and loses its terminal leaves the tree to the
@@ -237,7 +238,11 @@ function test_clean_all_leaves_a_dropped_session_s_tree_to_the_timer() {
   _hi_poll_bool 20 0.25 _hi_pid_gone "$w" || _hi_because "the watcher outlived the tree" || return 1
   t="$_HI_WORKDIR/held/u.hi.bbbbbb"
   _hi_held_session "$t" 3 "" || _hi_why t || return 1
-  [ ! -d "$t" ] || _hi_because "a session that does not hold left its tree"
+  [ ! -d "$t" ] || _hi_because "a session that does not hold left its tree" || return 1
+  # with no watcher to leave it to, a session that holds takes its tree too
+  t="$_HI_WORKDIR/held/u.hi.eeeeee"
+  _hi_held_session "$t" 3 1 nowatch || _hi_why t || return 1
+  [ ! -d "$t" ] || _hi_because "a tree claimed for no watcher stayed: $(cat "$t/say-hi/hi.held" 2>&1)"
 }
 
 # ...a tree a later connect took - its pid in hi.pid, the claim gone - is that
