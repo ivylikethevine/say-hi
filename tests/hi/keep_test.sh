@@ -25,7 +25,8 @@ printf -v _HI_KEEP_KEY '%x' "$_HI_KEEP_KEY"
 # printed. Each appends its name in capitals and its argv to $_HI_TEST_LOG.
 # tmux's has-session exits $_HI_TEST_HAS (1: no such session), `screen -ls`
 # prints $_HI_TEST_SCREENS, `zellij ls` $_HI_TEST_ZELLIJ and its options' help
-# $_HI_TEST_ZOPTS. A tmux or zellij that starts a session leaves its own
+# $_HI_TEST_ZOPTS, and `tmux -V` and `zellij --version` $_HI_TEST_TMUXV and
+# $_HI_TEST_ZELLIJV. A tmux or zellij that starts a session leaves its own
 # environment in $_HI_TEST_LOG.env, and zellij its layout in $_HI_TEST_LOG.kdl.
 # keepzbin beside it holds zellij and bash alone, for a target with no tmux.
 # Built once a suite: the cases only run them.
@@ -39,6 +40,7 @@ printf 'ZELLIJ %s\n' "$*" >>"$_HI_TEST_LOG"
 case "$1" in
 ls) printf '%b' "${_HI_TEST_ZELLIJ:-}" ;;
 options) printf '%b' "${_HI_TEST_ZOPTS:-}" ;;
+--version) printf '%b' "${_HI_TEST_ZELLIJV:-}" ;;
 -s | --config-dir)
   env >"$_HI_TEST_LOG.env"
   for a in "$@"; do
@@ -53,6 +55,7 @@ SHIM
 printf 'TMUX %s\n' "$*" >>"$_HI_TEST_LOG"
 case "$1" in
 has-session) exit "${_HI_TEST_HAS:-1}" ;;
+-V) printf '%b' "${_HI_TEST_TMUXV:-}" ;;
 new-session | -f) env >"$_HI_TEST_LOG.env" ;;
 esac
 exit 0
@@ -464,6 +467,20 @@ function test_keep_start_turns_off_the_zellij_popups_it_knows() {
   out="$(_hi_keep_zpty "$log" "$(_hi_keep_start_script "$root")" \
     _HI_TEST_ZOPTS='  --show-startup-tips <B>\n  --show-release-notes <B>\n')"
   [[ "$out" == *"/hi.pane --show-startup-tips false --show-release-notes false"$'\n'* ]] || _hi_because "both known: $out"
+}
+
+# a tmux before 2.1 takes no exact (=) target, so the session starts on the
+# next multiplexer, and 2.1 itself is taken; a zellij before 0.40.1 has no
+# list-clients, and with nothing after it the session holds its tree
+function test_keep_start_passes_over_a_multiplexer_too_old() {
+  local out
+  out="$(_hi_keep_sh --pty "$_HI_WORKDIR/oldtmux.log" "$(_hi_keep_start_script)" _HI_TEST_TMUXV='tmux 2.0\n')"
+  [[ "$out" == *"ZELLIJ -s hi-box-$_HI_KEEP_KEY "* && "$out" != *"TMUX new-session"* ]] || _hi_because "tmux 2.0: $out" || return 1
+  out="$(_hi_keep_sh --pty "$_HI_WORKDIR/tmux21.log" "$(_hi_keep_start_script)" _HI_TEST_TMUXV='tmux 2.1\n')"
+  [[ "$out" == *"TMUX new-session -s hi-box-$_HI_KEEP_KEY "* ]] || _hi_because "tmux 2.1: $out" || return 1
+  mkdir -p "$_HI_WORKDIR/oldztree/say-hi"
+  out="$(_hi_keep_zpty "$_HI_WORKDIR/oldzellij.log" "$(_hi_keep_start_script "$_HI_WORKDIR/oldztree")" _HI_TEST_ZELLIJV='zellij 0.39.2\n')"
+  [[ "$out" != *"ZELLIJ -s"* && "$out" == *"BASH --rcfile"* ]] || _hi_because "zellij 0.39.2: $out"
 }
 
 function test_keep_start_reads_the_carried_zellij_config() {
@@ -1021,6 +1038,7 @@ function run_hi_keep_tests() {
   _hi_check_capable pty "zellij gets the pane's argv as a layout, quoted" test_keep_start_writes_zellij_a_layout
   _hi_check_capable pty "...with the popups this zellij knows turned off" test_keep_start_turns_off_the_zellij_popups_it_knows
   _hi_check_capable pty "...under the config hi carried" test_keep_start_reads_the_carried_zellij_config
+  _hi_check_capable pty "A tmux before 2.1 or a zellij before 0.40.1 gives way to the next" test_keep_start_passes_over_a_multiplexer_too_old
   _hi_check "No terminal: the plain handoff" test_keep_start_without_a_terminal_is_the_plain_handoff
   _hi_check "No multiplexer: the plain handoff, told to hold its tree" test_keep_start_without_a_multiplexer_holds_the_tree
   _hi_check_capable pty "A connect takes the tree a drop left under its name" test_keep_held_takes_the_tree_a_drop_left

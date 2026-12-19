@@ -81,11 +81,11 @@ function _hi_plugins_load() {
   # files with the keys each has of its own, and where a key lands - the
   # plugin (-1), one of its files (an index), a table that was turned down
   # (-2), or above the first table (-3)
-  local _hi_rc_at _hi_rc_g _hi_rc_n _hi_rc_t _hi_rc_w _hi_rc_h _hi_rc_d _hi_rc_to _hi_rc_i _hi_rc_p _hi_rc_df _hi_rc_sh _hi_rc_q _hi_rc_e
+  local _hi_rc_at _hi_rc_g _hi_rc_n _hi_rc_t _hi_rc_w _hi_rc_h _hi_rc_d _hi_rc_to _hi_rc_i _hi_rc_p _hi_rc_df _hi_rc_sh _hi_rc_q _hi_rc_e _hi_rc_need
   local -a _hi_rc_m=() _hi_rc_mw=() _hi_rc_mh=() _hi_rc_md=()
   _HI_OVERLAY_INDEX=""
   _HI_PLUGIN_KEY="$_hi_cy_k" _HI_PLUGIN_ROWS=() _HI_PLUGIN_FILES=() _HI_PLUGIN_NAMES=() _HI_PLUGIN_BAD=()
-  _HI_PLUGIN_HOOKS=() _HI_PLUGIN_ENVS=() _HI_PLUGIN_DEFAULT_OFF=" "
+  _HI_PLUGIN_HOOKS=() _HI_PLUGIN_ENVS=() _HI_PLUGIN_NEEDS=() _HI_PLUGIN_DEFAULT_OFF=" "
   # the last connect's reading, where nothing it was read from has changed
   ! _hi_plugins_cache_read _hi_cy_c || return 0
   # the tree's, the site's (HI.61, by its whole path), then the user's: a
@@ -136,7 +136,7 @@ function _hi_plugins_load() {
         else
           _hi_cy_seen="$_hi_cy_seen$_hi_cy_p "
           _hi_rc_at="$_hi_cy_s:$_hi_cy_n" _hi_rc_g="$_hi_cy_g" _hi_rc_n="$_hi_cy_p" _hi_rc_to=-1
-          _hi_rc_t="" _hi_rc_w="" _hi_rc_h="" _hi_rc_d="" _hi_rc_i="" _hi_rc_p="" _hi_rc_df="" _hi_rc_sh="" _hi_rc_q="" _hi_rc_e=""
+          _hi_rc_t="" _hi_rc_w="" _hi_rc_h="" _hi_rc_d="" _hi_rc_i="" _hi_rc_p="" _hi_rc_df="" _hi_rc_sh="" _hi_rc_q="" _hi_rc_e="" _hi_rc_need=""
           _hi_rc_m=() _hi_rc_mw=() _hi_rc_mh=() _hi_rc_md=()
         fi
         continue
@@ -167,7 +167,8 @@ function _hi_plugins_load() {
       -1:shells) _hi_rc_sh="$_hi_cy_v" ;;
       -1:quiet) _hi_rc_q="$_hi_cy_v" ;;
       -1:env) _hi_rc_e="$_hi_cy_v" ;;
-      -1:*) _HI_PLUGIN_BAD+=("$_hi_cy_s:$_hi_cy_n|'$_hi_cy_h' is no key of a plugin: files, tool, wire, home, dialect, init, prompt, shells, quiet, default, env") ;;
+      -1:needs) _hi_rc_need="$_hi_cy_v" ;;
+      -1:*) _HI_PLUGIN_BAD+=("$_hi_cy_s:$_hi_cy_n|'$_hi_cy_h' is no key of a plugin: files, tool, wire, home, dialect, init, prompt, shells, quiet, default, env, needs") ;;
       *:wire) _hi_rc_mw[_hi_rc_to]="$_hi_cy_v" ;;
       *:home) _hi_rc_mh[_hi_rc_to]="$_hi_cy_v" ;;
       *:dialect) _hi_rc_md[_hi_rc_to]="$_hi_cy_v" ;;
@@ -227,6 +228,7 @@ function _hi_plugins_cache_read() {
       B\|*) _HI_PLUGIN_BAD+=("${_hi_pr_l#B|}") ;;
       H\|*) _HI_PLUGIN_HOOKS+=("${_hi_pr_l#H|}") ;;
       E\|*) _HI_PLUGIN_ENVS+=("${_hi_pr_l#E|}") ;;
+      Q\|*) _HI_PLUGIN_NEEDS+=("${_hi_pr_l#Q|}") ;;
       D\|*) _HI_PLUGIN_DEFAULT_OFF="${_hi_pr_l#D|}" ;;
       esac
     done
@@ -249,6 +251,7 @@ function _hi_plugins_cache_write() {
     for _hi_pw_v in ${_HI_PLUGIN_BAD[@]+"${_HI_PLUGIN_BAD[@]}"}; do printf 'B|%s\n' "$_hi_pw_v"; done
     for _hi_pw_v in ${_HI_PLUGIN_HOOKS[@]+"${_HI_PLUGIN_HOOKS[@]}"}; do printf 'H|%s\n' "$_hi_pw_v"; done
     for _hi_pw_v in ${_HI_PLUGIN_ENVS[@]+"${_HI_PLUGIN_ENVS[@]}"}; do printf 'E|%s\n' "$_hi_pw_v"; done
+    for _hi_pw_v in ${_HI_PLUGIN_NEEDS[@]+"${_HI_PLUGIN_NEEDS[@]}"}; do printf 'Q|%s\n' "$_hi_pw_v"; done
     printf 'D|%s\n' "$_HI_PLUGIN_DEFAULT_OFF"
   } >"$_hi_pw_tmp" || {
     rm -f "$_hi_pw_tmp"
@@ -302,6 +305,16 @@ function _hi_plugins_close() {
     _hi_cl_x="$_hi_rc_e"
   fi
   _hi_plugin_env_put "$_hi_rc_n" "${_hi_cl_x:+$_hi_rc_g|$_hi_rc_n|$_hi_cl_x}"
+  # `needs` is the lowest version of the tool from which its files take
+  # effect, which hi --doctor <target> holds a target's tool to
+  if [ -n "$_hi_rc_need" ] && ! _hi_plugin_version_ok "$_hi_rc_need"; then
+    _HI_PLUGIN_BAD+=("$_hi_rc_at|$_hi_rc_n: needs is a version, numbers a . apart, not '$_hi_rc_need'")
+    _hi_rc_need=""
+  elif [ -n "$_hi_rc_need" ] && [ "$_hi_cl_t" = - ]; then
+    _HI_PLUGIN_BAD+=("$_hi_rc_at|$_hi_rc_n: needs needs a tool to ask the version of")
+    _hi_rc_need=""
+  fi
+  _hi_plugin_needs_put "$_hi_rc_n" "${_hi_rc_need:+$_hi_rc_n|$_hi_cl_t|$_hi_rc_need}"
   if [ "$_hi_rc_df" = off ]; then
     _hi_list_has "$_HI_PLUGIN_DEFAULT_OFF" "$_hi_rc_n" || _HI_PLUGIN_DEFAULT_OFF="$_HI_PLUGIN_DEFAULT_OFF$_hi_rc_n "
   else
@@ -413,6 +426,24 @@ function _hi_plugin_env_put() {
   done
   [ -z "$2" ] || _hi_ep_all+=("$2")
   _HI_PLUGIN_ENVS=(${_hi_ep_all[@]+"${_hi_ep_all[@]}"})
+}
+
+# _hi_plugin_version_ok <version> - numbers a . apart (0.19.2)
+function _hi_plugin_version_ok() {
+  local _hi_vo_re='^[0-9]+([.][0-9]+)*$'
+  [[ "$1" =~ $_hi_vo_re ]]
+}
+
+# _hi_plugin_needs_put <name> <row> - <name>'s `<name>|<tool>|<version>` row
+# of $_HI_PLUGIN_NEEDS in place of the one it had; an empty <row> leaves none
+function _hi_plugin_needs_put() {
+  local _hi_np_r
+  local -a _hi_np_all=()
+  for _hi_np_r in ${_HI_PLUGIN_NEEDS[@]+"${_HI_PLUGIN_NEEDS[@]}"}; do
+    [ "${_hi_np_r%%|*}" = "$1" ] || _hi_np_all+=("$_hi_np_r")
+  done
+  [ -z "$2" ] || _hi_np_all+=("$2")
+  _HI_PLUGIN_NEEDS=(${_hi_np_all[@]+"${_hi_np_all[@]}"})
 }
 
 # _hi_env_rides <NAME> - is that variable set here to a value a line of

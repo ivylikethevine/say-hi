@@ -19,6 +19,10 @@ in the list below, and nothing else is ever done to this file.
 
 From the roadmap:
 
+- `hi --keep` passes over a tmux before 2.1 and a zellij before 0.40.1, which lack the exact session names and `list-clients` it uses, to the next multiplexer the target has.
+
+- The compatibility matrix names the version each remaining plugin tool first takes hi's wiring from (neovim 0.5.0, lazygit 0.30, micro 2.0.0, zoxide 0.2.0), every release in support ships one at or past it, and starship, direnv and mise need none.
+
 - The compatibility matrix names lsd 1.0.0, whose `custom` color option reads `colors.yaml`, as the release the `lsd` plugin's colors need.
 - Under `_HI_SUDO_ALIAS=1`, `doas` keeps an alias's flags as `sudo` does, in bash, zsh and fish, where `doas` stands in for `sudo`.
 - The header's `ip` cell hides the bridges of VirtualBox, VMware, LXC, multipass and waydroid, a kubernetes node's (flannel, Calico, Cilium, kube-proxy's IPVS), and macOS's for its VMs, as it hid docker's and libvirt's.

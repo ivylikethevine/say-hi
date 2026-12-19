@@ -135,9 +135,14 @@ Leap's vim was not read: its row sits past what the page fetch returned.
 On these releases hi carries the file and the tool ignores it, but for fzf,
 whose options hi passes in `$FZF_DEFAULT_OPTS` instead, and for RHEL 8's less,
 whose own `lesskey` compiles the source; macOS ships no `lesskey`. bash's 3.2,
-zsh's 5.5, fish's 3.3 and git's 2.31 are met on every release in support. No
-feature version was checked for neovim, kakoune, micro, starship, zoxide,
-atuin, direnv or mise.
+zsh's 5.5, fish's 3.3 and git's 2.31 are met on every release in support, as
+are the versions the other plugins first take hi's wiring from: neovim 0.5.0
+for `init.lua` (its v0.5.0 notes), lazygit 0.30 for `$LG_CONFIG_FILE` (its
+PR 1407), micro 2.0.0 for `-backup` (its v2.0.0 notes), zoxide 0.2.0 for
+`init` (its changelog), kakoune's `$KAKOUNE_CONFIG_DIR` by 2020.01.16 (Debian
+bullseye's man page) and atuin's `$ATUIN_CONFIG_DIR` by 18.1.0 (its
+`atuin info`). starship, direnv and mise ship nothing older than what hi
+uses; their changelogs were not read.
 
 ## Releases in support
 

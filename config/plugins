@@ -50,6 +50,9 @@
 #         backslash, or a line break stays home. HI.62.
 # default off keeps the plugin home, hook and files, until $_HI_PLUGINS_ON
 #         names it (hi --enable-plugin); left out, on.
+# needs   the lowest version of the tool its files take effect from, numbers
+#         a . apart (0.19.2): hi --doctor <target> warns where the target's
+#         tool is older. Left out, any version.
 #
 # A `[<group>.<name>."<member>"]` table under a plugin gives that one of its
 # files a wire, a home, or a dialect of its own.
@@ -227,6 +230,7 @@ files = "bash-it.theme.bash"
 wire = "envdir:EZA_CONFIG_DIR"
 home = "$EZA_CONFIG_DIR/theme.yml , $XDG_CONFIG_HOME/eza/theme.yml , ~/.config/eza/theme.yml"
 files = "eza/theme.yml"
+needs = "0.19.2"
 
 # bat reads your config: theme, style
 [cli.bat]
@@ -259,6 +263,7 @@ files = "lazygit/config.yml"
 wire = "xdg:lsd"
 home = "~/.config/lsd/ : ~/Library/Application Support/lsd/ : $XDG_CONFIG_HOME/lsd/"
 files = "lsd/config.yaml lsd/colors.yaml lsd/icons.yaml"
+needs = "1.0.0"
 
 # htop starts on your htoprc
 [cli.htop]

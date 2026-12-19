@@ -207,7 +207,8 @@ Like `BAT_CONFIG_PATH`, `EZA_CONFIG_DIR` is set on a target whatever
 ## Terminal multiplexers
 
 `hi --keep <target>` runs the session in tmux, zellij, or screen on the
-target, the first it has. The session outlives the connection, your laptop
+target, the first it has that is new enough: tmux 2.1, for its exact session
+names, and zellij 0.40.1, for `list-clients`; any screen 4 does. The session outlives the connection, your laptop
 sleeping, or a move to another machine, and every later `hi <target>`
 reattaches. `--no-keep` opens an ordinary session beside it. A colleague on
 the same account gets a session of their own. `_HI_KEEP=1` makes every

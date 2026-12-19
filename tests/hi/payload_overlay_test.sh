@@ -369,12 +369,12 @@ function test_the_plugins_reading_is_cached() {
     # on in here whatever the run's lever says
     _HI_CONFIG_DIR="$dir" _HI_PLUGIN_KEY="" _HI_PAYLOAD_CACHE=1
     _HI_PAYLOAD_CACHE=0 _hi_plugins_load
-    want="${#_HI_PLUGIN_ROWS[@]}|${_HI_PLUGIN_FILES[*]}|${#_HI_PLUGIN_BAD[@]}|${#_HI_PLUGIN_HOOKS[@]}|$_HI_PLUGIN_DEFAULT_OFF"
+    want="${#_HI_PLUGIN_ROWS[@]}|${_HI_PLUGIN_FILES[*]}|${#_HI_PLUGIN_BAD[@]}|${#_HI_PLUGIN_HOOKS[@]}|$_HI_PLUGIN_DEFAULT_OFF|${_HI_PLUGIN_NEEDS[*]-}"
     _HI_PLUGIN_KEY="" && _hi_plugins_load
     for c in "$XDG_RUNTIME_DIR"/hi.plugins.*; do [ -f "$c" ] && grep -qF "K|$_HI_PLUGIN_KEY|100|" "$c" && break; done
     [ -f "$c" ] || _hi_because "no hi.plugins.* cache in $XDG_RUNTIME_DIR for this overlay" || exit 1
     _HI_PLUGIN_KEY="" && _hi_plugins_load
-    got="${#_HI_PLUGIN_ROWS[@]}|${_HI_PLUGIN_FILES[*]}|${#_HI_PLUGIN_BAD[@]}|${#_HI_PLUGIN_HOOKS[@]}|$_HI_PLUGIN_DEFAULT_OFF"
+    got="${#_HI_PLUGIN_ROWS[@]}|${_HI_PLUGIN_FILES[*]}|${#_HI_PLUGIN_BAD[@]}|${#_HI_PLUGIN_HOOKS[@]}|$_HI_PLUGIN_DEFAULT_OFF|${_HI_PLUGIN_NEEDS[*]-}"
     [ "$got" = "$want" ] || _hi_because "read off the cache: [$got], parsed: [$want]" || exit 1
     printf '%s\n' 'F|planted/member' >>"$c"
     _HI_PLUGIN_KEY="" && _hi_plugins_load
@@ -590,6 +590,33 @@ function test_plugin_shells_and_env_ride_in_the_wiring() {
   ) || _hi_why _HI_PLUGIN_BAD
 }
 
+# `needs` is a version of the plugin's tool, a row of $_HI_PLUGIN_NEEDS: one
+# that is no version, or on a plugin with no tool to ask, is turned down and
+# the plugin rides without it (GLOSSARY: HI.63)
+function test_plugin_needs_is_a_version_of_its_tool() {
+  local dir
+  dir="$(_hi_overlay_fixture needs)"
+  {
+    printf '[mine.n1]\nfiles = "n1.rc"\nneeds = "1.2.3"\n'
+    printf '[mine.n2]\nfiles = "n2.rc"\ntool = "hx helix"\nneeds = "0.19"\n'
+    printf '[mine.n3]\nfiles = "n3.rc"\nneeds = "v1.0"\n'
+    printf '[mine.n4]\nfiles = "n4.rc"\ntool = "-"\nneeds = "1.0"\n'
+  } >"$dir/plugins"
+  (
+    local r got=""
+    _HI_CONFIG_DIR="$dir"
+    _hi_plugins_load
+    for r in ${_HI_PLUGIN_NEEDS[@]+"${_HI_PLUGIN_NEEDS[@]}"}; do
+      case "$r" in n[0-9]\|* | eza\|*) got="${got}[$r]" ;; esac
+    done
+    [ "$got" = "[eza|eza|0.19.2][n1|n1|1.2.3][n2|hx helix|0.19]" ] || _hi_because "needs rows: $got" || exit 1
+    [ "${#_HI_PLUGIN_BAD[@]}" = 2 ] || _hi_because "turned down: $(printf '[%s] ' "${_HI_PLUGIN_BAD[@]}")" || exit 1
+    [[ "${_HI_PLUGIN_BAD[0]}" == *"n3: needs is a version, numbers a . apart, not 'v1.0'"* &&
+      "${_HI_PLUGIN_BAD[1]}" == *"n4: needs needs a tool to ask the version of"* ]] || _hi_because "reasons: $(printf '[%s] ' "${_HI_PLUGIN_BAD[@]}")" || exit 1
+    case " ${_HI_PLUGIN_NAMES[*]} " in *" n3 n4 "*) ;; *) _hi_because "a plugin left out with its needs: ${_HI_PLUGIN_NAMES[*]}" || exit 1 ;; esac
+  ) || _hi_why _HI_PLUGIN_BAD _HI_PLUGIN_NEEDS
+}
+
 # the init check is builtins alone, so a cut-down PATH turns the same rows
 # away: each character the shell reads as more than a word, and no init
 function test_plugin_init_check_runs_no_command() {
@@ -746,6 +773,7 @@ function run_hi_payload_overlay_tests() {
   _hi_check "...an init is a command and its words, or the row is turned down" test_hook_plugin_rows_hold_a_command_alone
   _hi_check "...a plugin naming no files leaves the tree's riding" test_a_plugin_of_no_files_leaves_the_trees_files
   _hi_check "...shells keeps a hook to its shells, and env sends a variable's value" test_plugin_shells_and_env_ride_in_the_wiring
+  _hi_check "...needs is a version of the plugin's tool, or turned down" test_plugin_needs_is_a_version_of_its_tool
   _hi_check "...checked with no command at all" test_plugin_init_check_runs_no_command
   _hi_check "...while local-only's toggles keep nothing home" test_local_only_toggles_keep_nothing_home
   _hi_check "The stream is comment-stripped" test_overlay_strip_removes_comments

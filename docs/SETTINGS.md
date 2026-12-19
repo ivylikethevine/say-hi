@@ -514,6 +514,8 @@ files = "notes.txt"
 - **env**: variables to send ([above](#variables-that-ride)). Needs no
   **files**.
 - **default** = `off`: stays home until `hi --enable-plugin <name>`.
+- **needs**: the lowest version of the tool its files take effect from, such
+  as `0.19.2`. `hi --doctor <target>` warns where the target's tool is older.
 
 A file whose wire, home, or dialect differs from its plugin's gets its own
 table, `[<group>.<name>."<member>"]`, with just the keys that differ; a wire

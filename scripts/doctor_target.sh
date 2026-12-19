@@ -95,6 +95,81 @@ function _hi_doctor_probe_snippet() {
   printf '%s\n' '[ "$z" != x ] || printf "tar-z "'
 }
 
+# _hi_doctor_needs_rides <plugin> - the first of <plugin>'s files that rides a
+# session, empty where none does (switched off, or no source)
+function _hi_doctor_needs_rides() {
+  local i m
+  local -a files=()
+  for i in ${_HI_PLUGIN_NAMES[@]+"${!_HI_PLUGIN_NAMES[@]}"}; do
+    [ "${_HI_PLUGIN_NAMES[i]}" != "$1" ] || files+=("${_HI_PLUGIN_FILES[i]}")
+  done
+  ((${#files[@]})) || return 0
+  m="$(_hi_overlay_files "${files[@]}")"
+  printf '%s' "${m%%$'\n'*}"
+}
+
+# _hi_doctor_needs_snippet - the probe for the plugins file's `needs`: for each
+# plugin with one whose files ride, `<plugin>|<command>|<the first line of its
+# --version that holds a version>`, of the first of the plugin's commands the
+# target has. Empty where no such plugin rides, so the doctor makes no call.
+function _hi_doctor_needs_snippet() {
+  local r n c cs awk
+  # shellcheck disable=SC2016 # $0 is awk's, on the target
+  _hi_shquote awk '/[0-9][.][0-9]/ { v = $0; exit } END { print v }'
+  for r in ${_HI_PLUGIN_NEEDS[@]+"${_HI_PLUGIN_NEEDS[@]}"}; do
+    [ -n "$(_hi_doctor_needs_rides "${r%%|*}")" ] || continue
+    _hi_shquote n "${r%%|*}"
+    r="${r#*|}" cs=""
+    for c in ${r%|*}; do
+      _hi_shquote c "$c"
+      cs="$cs $c"
+    done
+    # shellcheck disable=SC2016 # "$c" is the target's
+    printf 'for c in%s; do command -v "$c" >/dev/null 2>&1 && { printf "%%s|%%s|" %s "$c"; "$c" --version 2>&1 | awk %s; break; }; done\n' "$cs" "$n" "$awk"
+  done
+}
+
+# _hi_doctor_needs_rows <probe output> - a row for each
+# `<plugin>|<command>|<line>` of _hi_doctor_needs_snippet's probe, a warning
+# where the command's version is below the plugin's `needs`
+function _hi_doctor_needs_rows() {
+  local l n r need tool have re='([0-9]+([.][0-9]+)+)'
+  while IFS= read -r l; do
+    n="${l%%|*}" need=""
+    [ "$n" != "$l" ] || continue
+    for r in ${_HI_PLUGIN_NEEDS[@]+"${_HI_PLUGIN_NEEDS[@]}"}; do
+      [ "${r%%|*}" != "$n" ] || need="${r##*|}"
+    done
+    [ -n "$need" ] || continue
+    l="${l#*|}"
+    tool="${l%%|*}"
+    have=""
+    ! [[ "${l#*|}" =~ $re ]] || have="${BASH_REMATCH[1]}"
+    if [ -z "$have" ]; then
+      doctor_row "$n" "$tool gave no version to hold to the $need its files need"
+    elif _hi_version_lt "$have" "$need"; then
+      doctor_row "$n" "$tool $have is older than the $need its files need - $(_hi_doctor_needs_rides "$n") rides but is not read" warn
+    else
+      doctor_row "$n" "$tool $have - its files need $need"
+    fi
+  done <<<"$1"
+}
+
+# _hi_version_lt <a> <b> - whether version <a> is below <b>, number by number a
+# . apart, a missing number counting as 0
+function _hi_version_lt() {
+  local a="$1." b="$2." x y
+  while [ -n "$a$b" ]; do
+    x="${a%%.*}" y="${b%%.*}"
+    a="${a#*.}" b="${b#*.}"
+    if ((10#${x:-0} != 10#${y:-0})); then
+      ((10#${x:-0} < 10#${y:-0})) && return 0
+      return 1
+    fi
+  done
+  return 1
+}
+
 # The target half, for every arm: what the target has, which tier a session
 # lands in, and what it costs to get there. hi.sh's _hi_transport_cmds builds
 # the probe, so this asks the question through exactly the call a real
@@ -103,7 +178,7 @@ function _hi_doctor_probe_snippet() {
 # whole section costs a single authentication.
 # doctor_transport_target <arm> <target>
 function doctor_transport_target() {
-  local arm="$1" tools shells
+  local arm="$1" tools shells needs
   DOMAIN="$2"
   # shellcheck disable=SC2034 # hi.sh's helpers read and set these; set,
   # since _hi_ctl_close reads them under doctor.sh's set -u on any arm
@@ -143,6 +218,11 @@ function doctor_transport_target() {
   else
     doctor_row session "aliases only - no bash, so a session lands in $shells with hi's aliases" warn
   fi
+
+  # a plugin's `needs`: its tool's version, in one more call, made only when
+  # such a plugin's files ride
+  needs="$(_hi_doctor_needs_snippet)"
+  [ -z "$needs" ] || _hi_doctor_needs_rows "$(_hi_on_target probe "$needs" 2>/dev/null || true)"
 
   doctor_row install "hi ships $(_hi_wire_estimate) each session - a say-hi installed on the target is not used from here"
   _hi_ctl_close

@@ -178,6 +178,34 @@ function test_ssh_target_reports_the_wire_cost() {
   [[ "$out" == *install*"each session"* ]] || _hi_why out
 }
 
+# A plugin's `needs` holds the target's tool to a version: the probe asks the
+# first of the plugin's commands the target has, reading the first line of its
+# --version that holds a version (eza's second), and the row warns below the
+# plugin's, naming the file that rides; a tool the target lacks gets no row
+function test_target_holds_a_tool_to_its_plugins_needs() {
+  local bin real sh out probe pair a b lt
+  bin="$_HI_WORKDIR/needsbin"
+  _hi_script "$bin/eza" '#!/bin/sh' "printf 'eza - a modern ls\nv0.18.2 [+git]\n'"
+  _hi_script "$bin/helix" '#!/bin/sh' "printf 'helix 25.01 (abc)\n'"
+  real="$(_hi_real_path needsreal awk)"
+  sh="$(command -v sh)"
+  out="$(
+    _HI_PLUGIN_NEEDS=("eza|eza|0.19.2" "hx|hx helix|24.7" "gone|gone|1.0")
+    function _hi_doctor_needs_rides() { printf '%s/theme.yml' "$1"; }
+    probe="$(PATH="$bin:$real" "$sh" -c "$(_hi_doctor_needs_snippet)")"
+    _hi_doc_rows _hi_doctor_needs_rows "$probe"
+  )"
+  [[ "$out" == *"eza 0.18.2 is older than the 0.19.2 its files need - eza/theme.yml rides but is not read"* ]] ||
+    _hi_because "no warning for eza: $out" || return 1
+  [[ "$out" == *"helix 25.01 - its files need 24.7"* ]] || _hi_because "no row for helix: $out" || return 1
+  [[ "$out" != *gone* ]] || _hi_because "a row for a tool the target lacks: $out" || return 1
+  for pair in 0.18.2:0.19.2:0 1.0:1.0.1:0 2.9:2.10:0 1.0.0:1.0:1 2.10:2.9:1 08:7:1; do
+    IFS=: read -r a b lt <<<"$pair"
+    if _hi_version_lt "$a" "$b"; then [ "$lt" = 0 ]; else [ "$lt" = 1 ]; fi ||
+      _hi_because "_hi_version_lt $a $b returned the wrong answer" || return 1
+  done
+}
+
 function test_ssh_target_flags_a_missing_base64() {
   PATH="$_HI_DOC_PATH" HI_FAKE_TOOLS="bash " _hi_says "no base64" _hi_doc_rows doctor_transport_target ssh somewhere
 }
@@ -438,6 +466,7 @@ function run_doctor_target_tests() {
   _hi_check "Container: silent target flagged" test_container_target_flags_a_silent_target
   _hi_check "Container with no known shell" test_container_target_flags_no_known_shell
   _hi_check "Reports the per-session wire cost" test_ssh_target_reports_the_wire_cost
+  _hi_check "Holds a target's tool to its plugin's needs" test_target_holds_a_tool_to_its_plugins_needs
   _hi_check "Flags a target without base64" test_ssh_target_flags_a_missing_base64
   _hi_check "Flags a target without a tar that reads gzip" test_ssh_target_flags_a_missing_tar
   _hi_check "Flags a target without bash" test_ssh_target_flags_a_missing_bash

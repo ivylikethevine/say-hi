@@ -20,8 +20,8 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 - **Not done or not run:** 14 waits on a real login; 16 on an Apple silicon
   Mac target; 22 on a real Mac and a `fedora` container; 23 on a target
   opening on a carried theme; 24 to 26 on a target; 21
-  and 27 to 30 are researched, not started; 31 on an fzf 0.44 target; 32 on a RHEL 8 target; 33 to 36 and 38 are researched or not
-  started; 2 on the 1.0.0 tag; 4 to 6 on an upstream account
+  and 27 to 29 are researched, not started; 30 is decided, not built; 31 on an fzf 0.44 target; 32 on a RHEL 8 target; 33 on a target with an eza
+  before 0.19.2; 34 and 38 are researched, not started; 39 is not started; 2 on the 1.0.0 tag; 4 to 6 on an upstream account
   or review. Not recorded as run: the ci group over the stall guard's KILL
   fix and the drop of a held tree with no watcher (`common/core.sh`,
   `load.sh`). Not run here: the e2e and backends groups over the shfmt 3.15.0
@@ -39,7 +39,7 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 ## Order of work
 
 - 24, 25 and 26, once a target opens each tool on a carried config; 23, once a target opens on a carried theme; then 21.
-- 31 and 32 once a target shows each, then 33, 36, 35, 34 and 38.
+- 31 and 32 once a target shows each, then 33 once a target shows it, then 39, 34 and 38.
 - 30, then 27, 29 and 28.
 - 16 and 22, once a Mac target shows them; 14, once a real login shows it.
 - 2, with the 1.0.0 tag.
@@ -403,10 +403,17 @@ a request waiting to be written.
   `$XDG_CONFIG_HOME/gh` (gh's manual). ssh_config's `IdentityFile` and
   `Include` name local paths, and `ProxyCommand` and `LocalCommand` run
   commands (ssh_config(5)).
-- **Do:** decide each, with what would make carrying it safe (a dialect that
-  drops the credential lines, as git's does); what stays home goes under
-  [SUPPORT.md's _Already turned down_](SUPPORT.md#already-turned-down) with
-  its reason.
+- **Decided:** `~/.curlrc`, `~/.wgetrc`, `~/.my.cnf` and `~/.npmrc` ride as
+  plugins with `default = "off"`, each through a dialect that drops its
+  credential lines: curl's `user`, `proxy-user`, `header`, `oauth2-bearer`,
+  `cert`, `key` and `pass` and their short forms; wget's `user`, `password`,
+  the `http_`, `ftp_` and `proxy_` pairs and `header`; mysql's `password` and
+  `!include` lines; npm's `//`-scoped lines and a bare `_auth`. `~/.netrc`,
+  kubeconfig, gh's config, `~/.ssh/config`, `PYTHONSTARTUP` and `.gdbinit`
+  stay home.
+- **Do:** the four plugins and their dialects; the six that stay home go
+  under [SUPPORT.md's _Already turned down_](SUPPORT.md#already-turned-down)
+  with their reasons.
 - **Ticks when:** each has a plugin or a turned-down entry.
 
 ### 33. A plugin says the tool version its files need (M)
@@ -415,9 +422,16 @@ A carried config the target's tool is too old to read is ignored without a
 word: eza's `theme.yml` before 0.19.2 (Ubuntu 24.04), lsd's `colors.yaml`
 before 1.0.0 (Debian 12), and the fzf and less cases 31 and 32 work around.
 
-- **Do:** a plugin key such as `needs = "eza 0.19.2"`, which the session
-  checks against the tool's `--version` and `hi --doctor` reports, naming the
-  file that went unread.
+- **Done, unticked:** a plugin's `needs = "<version>"` is a row of
+  `$_HI_PLUGIN_NEEDS` (`scripts/pack_plugins.sh`), turned down where it is no
+  version or the plugin has no tool; the eza plugin needs 0.19.2 and lsd's
+  1.0.0. `hi --doctor <target>` asks the first of each riding plugin's
+  commands the target has for its `--version`, in one more call, and warns
+  below the version, naming the file that rides (`scripts/doctor_target.sh`).
+  `payload_overlay`'s `test_plugin_needs_is_a_version_of_its_tool` and
+  `doctor_target`'s `test_target_holds_a_tool_to_its_plugins_needs` pass,
+  the latter over a stub eza 0.18.2; no real target has run it. Left: a
+  session saying so as it starts.
 - **Ticks when:** a target whose eza is older than a plugin's `needs` says so
   in `hi --doctor`, and the suites cover the version compare.
 
@@ -434,41 +448,6 @@ Leap 16.0.
   16.0, each a row in CI's target matrix.
 - **Ticks when:** CI's target suites pass on all three.
 
-### 35. The multiplexers' floors for kept sessions (S)
-
-RHEL 8 ships tmux 2.7, and macOS 14, 15 and 26 ship screen 4.0.3; what
-`hi --keep` asks of each multiplexer has no lowest version written down.
-
-- **Found:** `common/keep.sh` asks tmux for `=`-prefixed exact targets, from
-  tmux 2.1 (its CHANGES, 2015), so RHEL 8's 2.7 meets it; screen for `-ls`,
-  `-x`, `-S` and `-X`, all in 4.0.3; and zellij for
-  `options --session-serialization`, from 0.39.0, and `action list-clients`,
-  from 0.40.1 (its changelog). Third-party reports say zellij 0.44's
-  `list-clients` can answer empty, which `_hi_keep_attached` reads as
-  attached, so such a session never times out.
-- **Do:** find the lowest tmux, screen and zellij that `hi --keep` works on,
-  from their changelogs and a run, and write each into
-  [COMPATIBILITY.md](COMPATIBILITY.md), or guard below it.
-- **Ticks when:** each has a stated floor that a suite or a guard holds.
-
-### 36. The other plugin tools' floors (S)
-
-[COMPAT-MATRIX-V1.md](COMPAT-MATRIX-V1.md) names no floor for neovim, kakoune,
-micro, starship, zoxide (Ubuntu 22.04 and Debian 12 ship 0.4.3), atuin,
-direnv or mise.
-
-- **Found:** neovim reads `init.lua` from 0.5.0 (its v0.5.0 notes, #12235);
-  lazygit reads `$LG_CONFIG_FILE` from v0.30 (its PR #1407 merged before
-  v0.30, after v0.29); kakoune's `$KAKOUNE_CONFIG_DIR` is in Debian
-  bullseye's 2020.01.16 man page; atuin's `$ATUIN_CONFIG_DIR` is in its
-  18.1.0 `atuin info` output. Every release in support ships a version at or
-  past each. micro's, starship's, zoxide's, direnv's and mise's are not
-  checked.
-- **Do:** read each tool's changelog for the version that first takes what
-  its plugin uses (neovim's `init.lua`, zoxide's `init {shell}`), and record
-  it in the matrix's next version.
-- **Ticks when:** each has a floor or a finding that none applies.
-
 ### 38. A script regenerates the compatibility matrix (S)
 
 [COMPAT-MATRIX-V1.md](COMPAT-MATRIX-V1.md) took some forty page reads by hand;
@@ -478,6 +457,18 @@ Repology's API answers the same per project, from a shell that reaches it.
   Apple's plists for the matrix's tools and releases, and prints the tables,
   run from the maintainer's shell.
 - **Ticks when:** it writes the next version's tables.
+
+### 39. A kept zellij session times out when `list-clients` answers empty (S)
+
+Third-party reports say zellij 0.44's `action list-clients` can print nothing
+for a session with no client. `common/keep.sh`'s `_hi_keep_attached` reads
+any answer but a lone `CLIENT_ID` header as attached, so such a session never
+times out.
+
+- **Do:** check the report on a zellij 0.44 target, and if it holds, read an
+  empty answer as detached.
+- **Ticks when:** a kept zellij 0.44 session with no client times out, and a
+  `keep` case covers the empty answer.
 
 ## Decisions
 

@@ -1311,7 +1311,8 @@ lines, a malformed or duplicate table, a plugin with no files, a member that
 is not `<name>`, `<dir>/<name>`, or `<dir>/` (`_hi_plugin_member_ok`) or is
 taken (hi's own, another plugin's, `wiring.sh`, `plugins`), a bad tool, wire,
 dialect, `shells`, or `env` (including one of hi's names or a secret-looking
-one). A file turned down takes nothing of its plugin with it. The wire is
+one), and a `needs` that is no version or has no tool to ask (its plugin
+rides without it). A file turned down takes nothing of its plugin with it. The wire is
 checked because it becomes a line every target sources: nothing in it may run
 or expand beyond `$NAME`. The check and `_hi_overlay_wiring` share one parser,
 `_hi_wire_read`, so what is admitted is what is written.
