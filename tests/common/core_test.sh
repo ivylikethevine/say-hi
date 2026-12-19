@@ -777,6 +777,62 @@ function test_du_size_keeps_a_flag_du_takes() {
   [ "$got" = $'78K\n78K\n[--apparent-size]' ] || _hi_because "a du with the flag: $got"
 }
 
+# _hi_signal refuses a target or an owner of 1 or below before it reads
+# anything. A stub kill records what would have gone out, so a broken guard
+# sends nothing here either.
+function test_signal_refuses_one_and_below() {
+  local got
+  got="$(
+    function kill() { printf 'sent: %s\n' "$*"; }
+    for t in -1 0 1 -0 01 '' x; do
+      ! _hi_signal TERM "$t" "$$" || printf 'took the target [%s]\n' "$t"
+    done
+    for o in -1 0 1 01 ''; do
+      ! _hi_signal TERM "$$" "$o" || printf 'took the owner [%s]\n' "$o"
+    done
+  )"
+  [ -z "$got" ] || _hi_because "refused not all of them: $got"
+}
+
+# a number whose process has ended and been reaped is no longer the one meant
+function test_signal_skips_an_ended_process() {
+  local pid got
+  (exit 0) &
+  pid=$!
+  wait "$pid"
+  got="$(
+    function kill() { printf 'sent: %s\n' "$*"; }
+    _hi_signal TERM "$pid" "$$" || printf 'refused\n'
+  )"
+  [ "$got" = refused ] || _hi_because "the ended $pid, as a descendant of $$: $got"
+}
+
+# a live process is signalled for the owner it descends from, or for text its
+# command line holds, and refused for any other: <other> leads a group of its
+# own, which this suite's group, <mine>'s, is not
+function test_signal_reaches_only_its_own() {
+  local mine other why=""
+  sleep 300 &
+  mine=$!
+  other="$(
+    set -m
+    sleep 300 >/dev/null 2>&1 &
+    printf '%s' "$!"
+  )" 2>/dev/null
+  # a fork holds bash's own command line until its exec
+  _hi_poll_bool 50 0.1 _hi_signal 0 "$other" 'sleep 300' || why+="$other never ran sleep 300; "
+  ! _hi_signal TERM "$mine" "$other" || why+="signalled $mine for $other, in no group or line of descent of its; "
+  ! _hi_signal TERM "$other" no-such-command || why+="signalled $other for a command line it does not hold; "
+  _hi_signal TERM "$other" 'sleep 300' || why+="refused $other, whose command line is sleep 300; "
+  _hi_signal TERM "$mine" "$$" || why+="refused $mine, a descendant of $$; "
+  [ -z "$why" ] || why+="the processes then: $(_hi_proc_table "$$")"
+  # a guard that sent nothing leaves no sleep behind
+  _hi_signal KILL "$mine" "$$" || :
+  _hi_signal KILL "$other" 'sleep 300' || :
+  wait "$mine" 2>/dev/null || :
+  [ -z "$why" ] || _hi_because "$why"
+}
+
 # _hi_core_begin - what every part of this suite starts from, and the tally
 function _hi_core_begin() {
   _hi_workdir sharedtest
@@ -870,6 +926,11 @@ function run_core_tests() {
   _hi_check "A sum gives awk's answer, and falls back to it" test_sum_matches_awk
   _hi_check "du's size drops a flag du refuses" test_du_size_drops_a_flag_du_refuses
   _hi_check "...and keeps one du takes, asked once" test_du_size_keeps_a_flag_du_takes
+
+  _hi_h2 "Testing: _hi_signal"
+  _hi_check "A target or an owner of 1 or below is refused" test_signal_refuses_one_and_below
+  _hi_check "An ended process is refused" test_signal_skips_an_ended_process
+  _hi_check "A live one only for its owner or its command line" test_signal_reaches_only_its_own
 
   _hi_suite_end "core.sh"
 }

@@ -140,9 +140,18 @@ function _hi_keep_start() {
     [ "$n" = NO_COLOR ] || drop="$drop $n"
   done
   drop="$drop _HI_KEEP_AS _HI_KEEP_WITH"
+  # _hi_mux_ok: tmux before 2.1 takes no exact (=) target, and zellij before
+  # 0.40.1 has no list-clients, so either gives way to the next; a version
+  # that does not parse counts as new enough
   cat <<REMOTE
         _hi_k=
-        for _hi_s in $_HI_MUXES; do [ "\$_hi_s" = "\${_HI_KEEP_WITH:-\$_hi_s}" ] && command -v "\$_hi_s" >/dev/null 2>&1 && { _hi_k=\$_hi_s; break; }; done
+        _hi_mux_ok() {
+          case \$1 in
+          tmux) tmux -V 2>/dev/null | awk '{ v = \$2; sub(/^next-/, "", v); split(v, n, "."); if (v ~ /^[0-9]/ && (n[1] + 0 < 2 || (n[1] + 0 == 2 && n[2] + 0 < 1))) exit 1 }' ;;
+          zellij) zellij --version 2>/dev/null | awk '{ split(\$2, n, "."); if (\$2 ~ /^[0-9]/ && n[1] + 0 == 0 && (n[2] + 0 < 40 || (n[2] + 0 == 40 && n[3] + 0 < 1))) exit 1 }' ;;
+          esac
+        }
+        for _hi_s in $_HI_MUXES; do [ "\$_hi_s" = "\${_HI_KEEP_WITH:-\$_hi_s}" ] && command -v "\$_hi_s" >/dev/null 2>&1 && _hi_mux_ok "\$_hi_s" && { _hi_k=\$_hi_s; break; }; done
         if [ -n "\$_hi_k" ] && [ -t 0 ]; then
           set -- env _HI_KEEP_MUX="\$_hi_k" _HI_KEEP_NAME="\$_hi_kn" _HI_HOME="\$_HI_HOME" _HI_CONFIG_DIR="\$_HI_CONFIG_DIR"$argv bash --rcfile "\$_hi_rc_dir/hi.bashrc" -i
           (
@@ -548,6 +557,9 @@ function _hi_keep_watch() {
   ((step <= limit)) || step="$limit"
   (
     while sleep "$step"; do
+      # its shell gone, a disposable tree's watcher has the teardown
+      # (_hi_tree_watch), and no longer signals this one
+      [ -z "${_HI_CLEANUP:-}" ] || kill -0 "$$" 2>/dev/null || exit 0
       if _hi_keep_attached; then
         idle=0
       else

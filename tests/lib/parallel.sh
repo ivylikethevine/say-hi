@@ -186,9 +186,11 @@ function _hi_par_stop() {
     case "$p" in '' | *[!0-9]* | "$pid") continue ;; esac
     pids+=("$p")
   done <<<"$tree"
-  kill -TERM "${pids[@]}" 2>/dev/null || true
+  # each only while it is still this suite's own: one that ended in the
+  # second between the two may be another process's by the KILL
+  for p in "${pids[@]}"; do _hi_signal TERM "$p" "$$" || :; done
   sleep 1
-  kill -KILL "${pids[@]}" 2>/dev/null || true
+  for p in "${pids[@]}"; do _hi_signal KILL "$p" "$$" || :; done
   wait "$pid" 2>/dev/null || true
   # the subshell's own writes are done, so the note lands after them
   {

@@ -73,6 +73,26 @@ fi
 # _HI_LOAD_NO_INIT, for install.sh and the suites. GLOSSARY: HI.47
 [ "${_HI_LOAD_NO_INIT:-0}" = 1 ] || _hi_unexport
 
+# _hi_path_extend - the directories a login keeps tools in that a command
+# over ssh may never reach, put at the end of $PATH where they exist: sshd's
+# $PATH and the profile chain above leave out Apple silicon's Homebrew (its
+# shellenv line is a .zprofile's or a config.fish's) and, per distribution, a
+# user's own. The login shell's directory, from an absolute $SHELL, leads.
+# After the target's own, so none stands in for one of its commands; the
+# session shell and `hi <target> <cmd>` inherit them.
+function _hi_path_extend() {
+  local d login="${SHELL:-}"
+  for d in "${login%/*}" /opt/homebrew/bin /usr/local/bin /home/linuxbrew/.linuxbrew/bin \
+    "$HOME/.local/bin" "$HOME/.cargo/bin" "$HOME/.nix-profile/bin" \
+    /nix/var/nix/profiles/default/bin /run/current-system/sw/bin /snap/bin; do
+    case "$d" in /?*) ;; *) continue ;; esac
+    case ":$PATH:" in *":$d:"*) continue ;; esac
+    [ ! -d "$d" ] || PATH="$PATH:$d"
+  done
+  return 0
+}
+[ "${_HI_LOAD_NO_INIT:-0}" = 1 ] || _hi_path_extend
+
 # The overlay's bin/ (GLOSSARY: HI.58), last on $PATH so nothing in it stands
 # in for a command of the target's. Set here, where `hi <target> <cmd>` and
 # the session shell both inherit it.
@@ -87,18 +107,16 @@ function clean_all() {
   # hi.held, the watcher, this shell, and the name a connect takes it by. An
   # `exit` still has its terminal, and takes the tree with it.
   local held=""
-  if [ -n "${_hi_keep_tty:-}" ] && ! [ -t 0 ] && kill -0 "${_hi_tree_watch_pid:-0}" 2>/dev/null &&
+  if [ -n "${_hi_keep_tty:-}" ] && ! [ -t 0 ] && _hi_signal 0 "${_hi_tree_watch_pid:-}" "$$" &&
     read -r held 2>/dev/null <"$_HI_ROOT/hi.hold" && [ -n "$held" ] &&
     printf '%s %s %s\n' "$_hi_tree_watch_pid" "$$" "$held" 2>/dev/null >"$_HI_ROOT/hi.held"; then
     _hi_clean_rc_dir
     return 0
   fi
   # the tree's watcher (_hi_tree_watch), which takes its own sleep with it
-  [ -z "${_hi_tree_watch_pid:-}" ] || kill "$_hi_tree_watch_pid" 2>/dev/null
+  [ -z "${_hi_tree_watch_pid:-}" ] || _hi_signal TERM "$_hi_tree_watch_pid" "$$"
   # a kept session's timeout watcher, by process group: its `sleep` goes too
-  if [ -n "${_hi_keep_watch_pid:-}" ]; then
-    kill -- "-$_hi_keep_watch_pid" 2>/dev/null || kill "$_hi_keep_watch_pid" 2>/dev/null
-  fi
+  [ -z "${_hi_keep_watch_pid:-}" ] || _hi_signal TERM "-$_hi_keep_watch_pid" "$$"
   _hi_clean_tree
   _hi_clean_rc_dir
   # an owner pane is its session: the panes opened beside it run on this
@@ -455,6 +473,47 @@ $1 == "extendsyntax" && !($2 in have) {
   mv -f "$rc.hi" "$rc"
 }
 
+# _hi_fzf_opts_inline - an fzf before 0.47.0 reads no $FZF_DEFAULT_OPTS_FILE,
+# so the carried fzfrc's options go into $FZF_DEFAULT_OPTS instead, ahead of
+# any the environment already holds, which then override them as they would
+# the file's. Comment lines are dropped: fzf takes none in the variable before
+# 0.55.0. One fork, only where the file rode with its plugin on and the target
+# has fzf.
+function _hi_fzf_opts_inline() {
+  local rc="${_HI_CONFIG_DIR:-}/fzfrc" v line opts=""
+  [[ -n "${_HI_CONFIG_DIR:-}" && -f "$rc" ]] || return 0
+  ! _hi_list_has "${_HI_PLUGINS_OFF:-}" fzf || return 0
+  command -v fzf &>/dev/null || return 0
+  v="$(fzf --version 2>/dev/null)" || return 0
+  # "0.44.1 (debian)": 0.47 and later read the file themselves
+  [[ "$v" =~ ^0\.([0-9]+)\. ]] && ((BASH_REMATCH[1] < 47)) || return 0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    [[ -z "$line" || "$line" == \#* ]] && continue
+    opts="$opts${opts:+ }$line"
+  done <"$rc"
+  [[ -n "$opts" ]] || return 0
+  export FZF_DEFAULT_OPTS="$opts${FZF_DEFAULT_OPTS:+ $FZF_DEFAULT_OPTS}"
+}
+
+# _hi_lesskey_compile - a less before 582 reads no lesskey source file, only
+# the binary file its own lesskey program writes, named by $LESSKEY. Where
+# the target's less is that old and lesskey is beside it, the carried source
+# is compiled into the session's tree; a source the old lesskey refuses is
+# left alone. macOS's less ships no lesskey. Two forks, only where the file
+# rode with its plugin on.
+function _hi_lesskey_compile() {
+  local src="${_HI_CONFIG_DIR:-}/lesskey" v re='^less ([0-9]+)'
+  [[ -n "${_HI_CONFIG_DIR:-}" && -f "$src" ]] || return 0
+  ! _hi_list_has "${_HI_PLUGINS_OFF:-}" less || return 0
+  command -v lesskey &>/dev/null || return 0
+  v="$(less --version 2>/dev/null)" || return 0
+  # "less 530 (POSIX regular expressions)": 582 and later read the source
+  [[ "$v" =~ $re ]] && ((BASH_REMATCH[1] < 582)) || return 0
+  lesskey -o "$src.bin" "$src" >/dev/null 2>&1 || return 0
+  export LESSKEY="$src.bin"
+}
+
 # _hi_tree_watch [step [poll]] - the tree's last resort: a detached job that
 # outlives this shell and removes the tree if both the exit hook and the
 # bootstrap's trap were killed. It ignores the hangup and is killed by the
@@ -470,7 +529,8 @@ function _hi_tree_watch() {
     (
       trap '' HUP
       trap 'kill "$!" 2>/dev/null; exit 0' TERM
-      unset _hi_tree_watch_pid _hi_keep_tty
+      # the kept session's watcher ends itself with the shell (_hi_keep_watch)
+      unset _hi_tree_watch_pid _hi_keep_watch_pid _hi_keep_tty
       while kill -0 "$pid" 2>/dev/null; do
         sleep "$step" &
         wait "$!"
@@ -550,6 +610,8 @@ function load() {
   elif [[ -n "$vimrc$nvimrc" ]]; then
     export VIMINIT="let \$MYVIMRC='$vimrc$nvimrc' | source \$MYVIMRC"
   fi
+  _hi_fzf_opts_inline
+  _hi_lesskey_compile
   # $EDITOR, $VISUAL, and $SUDO_EDITOR: an alias reaches an interactive
   # prompt and nothing else, so `git commit`, `crontab -e`, and `sudo -e`
   # would still open whatever vi the target has. The client's own two stay

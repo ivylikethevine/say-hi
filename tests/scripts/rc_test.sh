@@ -158,6 +158,56 @@ function test_config_shell_reports_a_refused_rewrite() {
     [ "$got" = "echo mine" ] || _hi_why got rc out home
 }
 
+# a formatter that pads a comment column to its widest line (shfmt) changes
+# none of hi's lines: the block reads as current, and the file stays as the
+# formatter left it
+function test_config_shell_takes_a_realigned_block_as_current() {
+  local home="$_HI_WORKDIR/realigned" before out
+  local src='[[ $- == *i* && -r "/x/say-hi/bashrc" ]] && source "/x/say-hi/bashrc"'
+  mkdir -p "$home"
+  printf '%-71s %s\n%s %s\n' 'export _HI_HOME="/x"' "$_HI_MARKER" "$src" "$_HI_MARKER" >"$home/.bashrc"
+  before="$(cat "$home/.bashrc")"
+  out="$(_hi_rc_out "$home" -- config_shell bashrc "$home/.bashrc" 'export _HI_HOME="/x"' "$src")" || _hi_why out home || return 1
+  [[ "$out" == *"up to date"* ]] || _hi_why out home || return 1
+  _hi_prints "$before" cat "$home/.bashrc"
+}
+
+# the formatter itself, over an installed .bashrc with a comment of the
+# user's beside it and over a settings block with a line past the pad: an
+# install reads both as current and leaves them as shfmt wrote them, and
+# doctor's reader calls the rc's block the one this tree writes
+function test_a_shfmt_run_leaves_the_lines_current() {
+  local home="$_HI_WORKDIR/shfmt" out form
+  local order="export _HI_HEADER_ORDER='identity containers git time'"
+  mkdir -p "$home"
+  printf 'echo mine # a comment\n' >"$home/.bashrc"
+  _hi_rc_in "$home" _HI_UNAME=Linux _HI_RC_PRELUDE='rc_shell_present() { [ "$1" = bash ]; }' -- install_rc_lines || _hi_why home || return 1
+  _hi_rc_in "$home" -- config_shell settings "$home/settings.sh" '# say-hi settings 7' "$order" 'export _HI_MAX_WIDTH=80' ||
+    _hi_why home || return 1
+  cp "$home/.bashrc" "$home/bashrc.hi"
+  cp "$home/settings.sh" "$home/settings.hi"
+  shfmt -i 2 -ci -ln bash -w "$home/.bashrc" "$home/settings.sh" || _hi_why home || return 1
+  ! cmp -s "$home/.bashrc" "$home/bashrc.hi" && ! cmp -s "$home/settings.sh" "$home/settings.hi" ||
+    _hi_because "shfmt changed nothing, so this proves nothing"$'\n'"$(cat "$home/.bashrc" "$home/settings.sh")" || return 1
+  cp "$home/.bashrc" "$home/bashrc.fmt"
+  cp "$home/settings.sh" "$home/settings.fmt"
+  out="$(_hi_rc_out "$home" _HI_UNAME=Linux _HI_RC_PRELUDE='rc_shell_present() { [ "$1" = bash ]; }' -- install_rc_lines)" || _hi_why out home || return 1
+  [[ "$out" == *"bashrc up to date"* ]] && cmp -s "$home/.bashrc" "$home/bashrc.fmt" || _hi_why out home || return 1
+  out="$(_hi_rc_out "$home" -- config_shell settings "$home/settings.sh" '# say-hi settings 7' "$order" 'export _HI_MAX_WIDTH=80')" ||
+    _hi_why out home || return 1
+  [[ "$out" == *"settings up to date"* ]] && cmp -s "$home/settings.sh" "$home/settings.fmt" || _hi_why out home || return 1
+  form="$(_hi_rc_out "$home" _HI_RC_PRELUDE='bash_form() {
+      local row s t d f
+      for row in "${_HI_RC_TABLE[@]}"; do
+        IFS="|" read -r s _ t _ _ d <<<"$row"
+        [ "$s" = bash ] || continue
+        rc_block_form f "$s" "$t" "$d" "$HOME/.bashrc"
+        printf %s "$f"
+      done
+    }' -- bash_form)" || _hi_why form home || return 1
+  [ "$form" = written ] || _hi_because "form: $form"$'\n'"$(cat "$home/.bashrc")"
+}
+
 function test_strip_marker_removes_only_hi_lines() {
   local home="$_HI_WORKDIR/strip"
   mkdir -p "$home"
@@ -380,6 +430,29 @@ function test_rc_block_form_knows_the_fish_block_from_before_the_floor_moved() {
   grep -qF 'fish 3.4 or newer' "$home/config.fish" || _hi_why home
 }
 
+# ...and the block shfmt split: the probe's `unset _hi_d` on a line of its
+# own with the tag, its `for` line left untagged. An install over it from
+# another tree leaves no piece of it, and the user's lines where they were
+function test_rc_block_form_knows_a_split_probe() {
+  local home="$_HI_WORKDIR/split-probe" form got first
+  mkdir -p "$home"
+  form="$(_hi_rc_out "$home" _HI_RC_PRELUDE='_HI_HOME="$HOME"
+    split_block() {
+      local -a l
+      local f
+      _hi_read_lines l < <(rc_lines bash "$HOME/say-hi/common/bash.sh" sh portable)
+      printf "echo mine\n%s\n%-80s %s\n%s %s\n" "${l[0]%; unset _hi_d}" "unset _hi_d" "$_HI_MARKER" \
+        "${l[1]}" "$_HI_MARKER" >"$HOME/.bashrc"
+      rc_block_form f bash "$HOME/say-hi/common/bash.sh" sh "$HOME/.bashrc"
+      printf %s "$f"
+    }' -- split_block)" || _hi_why home || return 1
+  [ "$form" = portable ] || _hi_because "form: $form"$'\n'"$(cat "$home/.bashrc")" || return 1
+  _hi_rc_in "$home" -- config_shell bashrc "$home/.bashrc" 'export B=1' || _hi_why home || return 1
+  got="$(grep -c _hi_d "$home/.bashrc")" || true
+  first="$(head -1 "$home/.bashrc")"
+  [ "$got" = 0 ] && [ "$first" = 'echo mine' ] || _hi_why got first home
+}
+
 # A Homebrew keg is named through the opt link brew keeps on the current
 # one, in the _HI_HOME line and the source under it; a keg that link does not
 # lead to keeps its own path
@@ -564,6 +637,23 @@ function test_darwin_bash_profile_without_bashrc_gets_the_line() {
   [ "$got2" -eq 1 ] || _hi_why got2 home _HI_MARKER
 }
 
+# shfmt spreads each .bash_profile line's `{ ...; }` over five lines and
+# keeps the tag on the `}` alone: an install reads them as current, and the
+# strip takes all five, leaving the user's line and a file that parses
+function test_darwin_bash_profile_split_by_shfmt() {
+  local got
+  local home="$_HI_WORKDIR/darwin-split" out
+  mkdir -p "$home"
+  printf '%s\n' 'export FOO=1' '[ -z "${_hi_login-}" ] && [ -r "$HOME/.bashrc" ] && {' '  _hi_login=1' \
+    '  . "$HOME/.bashrc"' '  unset _hi_login' "} $_HI_MARKER" >"$home/.bash_profile"
+  cp "$home/.bash_profile" "$home/split"
+  out="$(_hi_rc_out "$home" _HI_UNAME=Darwin -- install_bash_profile_line)" || _hi_why out home || return 1
+  [[ "$out" == *"bash_profile up to date"* ]] && cmp -s "$home/.bash_profile" "$home/split" || _hi_why out home || return 1
+  _hi_rc_in "$home" _HI_UNAME=Darwin -- strip_rc_lines || _hi_why home || return 1
+  got="$(cat "$home/.bash_profile")"
+  [ "$got" = 'export FOO=1' ] || _hi_why got home
+}
+
 function test_darwin_bash_login_is_only_pointed_at() {
   local home="$_HI_WORKDIR/darwin-login"
   mkdir -p "$home"
@@ -734,6 +824,8 @@ function run_rc_lines_test() {
   _hi_check "Keeps the file's mode" test_config_shell_preserves_the_mode
   _hi_check "Keeps a hardlink joined" test_config_shell_preserves_hardlinks
   _hi_check "A refused rewrite is said, the file left as it was" test_config_shell_reports_a_refused_rewrite
+  _hi_check "A realigned comment column is no change" test_config_shell_takes_a_realigned_block_as_current
+  _hi_check_requires shfmt "An rc and settings.sh through shfmt stay current" test_a_shfmt_run_leaves_the_lines_current
 
   _hi_h2 "Testing: strip_marker"
   _hi_check "Removes only hi's lines" test_strip_marker_removes_only_hi_lines
@@ -756,6 +848,7 @@ function run_rc_lines_test() {
   _hi_check "...and its older form still reads as wired" test_rc_block_form_knows_the_older_portable_block
   _hi_check "...the one from before it looked for Homebrew too" test_rc_block_form_knows_the_block_from_before_homebrew
   _hi_check "...and fish's from before its floor moved" test_rc_block_form_knows_the_fish_block_from_before_the_floor_moved
+  _hi_check "...and the one shfmt split, which an install takes whole" test_rc_block_form_knows_a_split_probe
   _hi_check_capable symlink "A Homebrew keg is named through its opt link" test_rc_home_names_a_keg_through_opt
   _hi_check "--print-rc writes nothing, and its block is kept" test_print_rc_writes_nothing_and_its_block_is_kept
   _hi_check "...and prints only the shells --shell names" test_print_rc_prints_only_the_shells_named
@@ -768,6 +861,7 @@ function run_rc_lines_test() {
   _hi_check "macOS: a .bash_profile that already does is left alone" test_darwin_bash_profile_that_reads_bashrc_is_left_alone
   _hi_check "macOS: one that does not gets the line appended" test_darwin_bash_profile_without_bashrc_gets_the_line
   _hi_check "macOS: .bash_login is pointed at, not edited" test_darwin_bash_login_is_only_pointed_at
+  _hi_check "macOS: .bash_profile lines shfmt split stay current, and strip whole" test_darwin_bash_profile_split_by_shfmt
   _hi_check "Linux gets no .bash_profile" test_linux_gets_no_bash_profile
   _hi_check "The .bash_profile lines end a sourcing loop" test_bash_profile_lines_end_a_sourcing_loop
   _hi_check "--print-rc on macOS prints the .bash_profile lines" test_darwin_print_rc_prints_the_bash_profile_lines

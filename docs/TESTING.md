@@ -255,7 +255,10 @@ suites' nested runners) sets `_HI_PAR_LOCAL=1` and gets the whole CPU count.
 dev agent gains nothing from two cases at once. A case still running after
 `_HI_PAR_CASE_LIMIT` seconds (300; 0 for none) is stopped with its process
 tree printed into its transcript, and fails; the rest of the batch replays as
-usual.
+usual. That stop, the runner's stall guard and coverage's suite limit signal
+through `common/core.sh`'s `_hi_signal`, which refuses a target of 1 or
+below and one no longer the run's own, so a process that left both the run's
+process group and its tree is not stopped, and stays in the printed table.
 
 ```sh
 _HI_PAR_WIDTH=1 tests/test_runner.sh ssh   # serial, same code path - for bisecting a flake
@@ -693,8 +696,8 @@ checking that something written down elsewhere still agrees with the tree:
 
 ## Test levers
 
-Six environment variables the tree reads that are not settings: they exist so
-a suite, the bench, or a demo can pin what a real run derives.
+Seven environment variables the tree reads that are not settings: they exist
+so a suite, the bench, or a demo can pin what a real run derives.
 `_HI_TARGETS_TTL` (seconds `targets.sh` reuses its list; `0` sweeps every
 call), `_HI_PROBE_TIMEOUT` (seconds one backend CLI gets), `_HI_PAYLOAD_CACHE`
 (`0` builds the payload and overlay archives fresh), `_HI_CTL_PERSIST`
@@ -702,7 +705,9 @@ call), `_HI_PROBE_TIMEOUT` (seconds one backend CLI gets), `_HI_PAYLOAD_CACHE`
 one, closed after), `_HI_HEADER_VERSION` (the header's version cell,
 otherwise the release stamp or `git describe`) and `_HI_WATCH_STEP` (seconds
 between a session tree's watcher's checks on its shell, otherwise 60 —
-`ssh_keep`'s killed and expired cases set 2). Their defaults are the shipped
+`ssh_keep`'s killed and expired cases set 2), and `_HI_IP_PATHS` (where the
+ip cell looks for an `ip` off `$PATH`, otherwise `/usr/sbin/ip /sbin/ip`).
+Their defaults are the shipped
 behaviour; `hi --configure` writes none of them. `_HI_LOAD_NO_INIT=1` is
 adjacent but not a lever: it makes `load.sh` define its functions without
 running the profile chain, for `scripts/install.sh` to source.

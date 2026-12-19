@@ -207,7 +207,8 @@ Like `BAT_CONFIG_PATH`, `EZA_CONFIG_DIR` is set on a target whatever
 ## Terminal multiplexers
 
 `hi --keep <target>` runs the session in tmux, zellij, or screen on the
-target, the first it has. The session outlives the connection, your laptop
+target, the first it has that is new enough: tmux 2.1, for its exact session
+names, and zellij 0.40.1, for `list-clients`; any screen 4 does. The session outlives the connection, your laptop
 sleeping, or a move to another machine, and every later `hi <target>`
 reattaches. `--no-keep` opens an ordinary session beside it. A colleague on
 the same account gets a session of their own. `_HI_KEEP=1` makes every
@@ -327,8 +328,8 @@ machine, while targets still get hi's. How hi tells home from a target:
 
 A carried config reaches its tool through a variable (`$RIPGREP_CONFIG_PATH`,
 `$KAKOUNE_CONFIG_DIR`) or a flag the alias adds (`tmux -f`, `hx -c`). Some
-files have neither: helix reads `languages.toml` only from its config
-directory. For those, a plugin row's wire is `xdg:<command>`, and the alias
+files have neither: helix reads `languages.toml` and its `themes/` only from
+its config directory, btop its themes, and lsd its `colors.yaml`. For those, a plugin row's wire is `xdg:<command>`, and the alias
 points `$XDG_CONFIG_HOME` at the overlay
 ([SETTINGS.md](SETTINGS.md#a-tool-hi-does-not-know)).
 

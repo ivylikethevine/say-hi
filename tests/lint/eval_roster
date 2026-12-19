@@ -49,7 +49,7 @@ rm -r|hi.sh|5
 rm -r|load.sh|2
 rm -r|scripts/install.sh|4
 rm -r|scripts/pack_stream.sh|2
-sh -c|common/config.fish|4
+sh -c|common/config.fish|5
 sh -c|common/keep.sh|1
 sh -c|common/zsh.zsh|1
 sh -c|hi.sh|4

@@ -41,9 +41,11 @@ command -v shift >/dev/null 2>&1 &&
 # (GLOSSARY: HI.62). At home every tool reads its own config, unaliased.
 
 # opt-in (_HI_SUDO_ALIAS=1): the trailing space makes bash/zsh alias-expand
-# the word after sudo, so `sudo vim` gets the vim alias's flags; fish has a
-# wrapper in config.fish behind the same setting
+# the word after sudo, so `sudo vim` gets the vim alias's flags, and the same
+# for doas where it stands in for sudo; fish has a wrapper for each in
+# config.fish behind the same setting
 [ "$_HI_SUDO_ALIAS" = 1 ] && command -v sudo >/dev/null 2>&1 && alias sudo="command sudo " || true
+[ "$_HI_SUDO_ALIAS" = 1 ] && command -v doas >/dev/null 2>&1 && alias doas="command doas " || true
 
 # The styled tool aliases, opt-in (_HI_TOOL_ALIASES=1), and the binary
 # lookups above with them: cat is bat with these options when bat exists, ccat

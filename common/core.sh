@@ -132,7 +132,9 @@ _HI_MUXES="tmux zellij screen"
 # row's <default>. common/targets.sh and common/config.fish, which cannot
 # source this file, spell theirs again under the same pin.
 _HI_MAX_WIDTH_DEFAULT=80
-_HI_IP_HIDE_DEFAULT='docker* br-* podman* cni-podman* virbr* lxdbr* incusbr*'
+_HI_IP_HIDE_DEFAULT='docker* br-* podman* cni-podman* virbr* lxdbr* incusbr* lxcbr* vboxnet* vmnet* mpqemubr* waydroid* cni0 flannel* cali* vxlan.calico cilium* kube-ipvs* bridge1* vmenet*'
+# where the ip cell looks for an `ip` that is not on $PATH
+_HI_IP_PATHS_DEFAULT='/usr/sbin/ip /sbin/ip'
 _HI_HEADER_ORDER_DEFAULT="banner utc version localtime os arch cores cpu ram ip gitid containers jobs pods auth pub uptime check greeting"
 _HI_PACKAGES_GROUPS_DEFAULT="core deprecated"
 # a kept session's wait with nobody attached, and a held tree's for a reconnect
@@ -669,6 +671,64 @@ function _hi_du_size() {
   _hi_ds_out="${_hi_ds_out##*$'\n'}"
   _hi_ds_out="${_hi_ds_out#"${_hi_ds_out%%[![:space:]]*}"}"
   printf '%s\n' "${_hi_ds_out%%[[:space:]]*}"
+}
+
+# _hi_proc_field <pid> command|ids <outvar> - a process's command line, or its
+# "<ppid> <pgid>"; empty and false when there is none. /proc with no fork
+# where there is one (Linux, busybox, Git Bash), else ps (macOS, the BSDs).
+function _hi_proc_field() {
+  local _hi_pf_v="" _hi_pf_a=""
+  if [ ! -r "/proc/$1/stat" ]; then
+    if [ "$2" = command ]; then
+      _hi_pf_v="$(ps -ww -o command= -p "$1" 2>/dev/null)" || _hi_pf_v=""
+    else
+      _hi_pf_v="$(ps -o ppid= -o pgid= -p "$1" 2>/dev/null)" || _hi_pf_v=""
+      _hi_pf_v="${_hi_pf_v#"${_hi_pf_v%%[0-9]*}"}"
+    fi
+  elif [ "$2" = command ]; then
+    while IFS= read -r -d '' _hi_pf_a || [ -n "$_hi_pf_a" ]; do _hi_pf_v+="$_hi_pf_a "; done <"/proc/$1/cmdline"
+    _hi_pf_v="${_hi_pf_v% }"
+  elif read -r _hi_pf_v <"/proc/$1/stat"; then
+    # past the name in parentheses: the state, the ppid, the pgid
+    _hi_pf_v="${_hi_pf_v##*) }"
+    _hi_pf_v="${_hi_pf_v#* }"
+    _hi_pf_a="${_hi_pf_v#* }"
+    _hi_pf_v="${_hi_pf_v%% *} ${_hi_pf_a%% *}"
+  fi
+  printf -v "$3" '%s' "$_hi_pf_v"
+  [ -n "$_hi_pf_v" ]
+}
+
+# _hi_signal <signal> <pid> <owner> - <signal> to <pid> only while it is still
+# the process meant, false with nothing sent otherwise; -<pid> is the group
+# <pid> leads, else <pid> alone. <pid> and a number <owner> are above 1. A
+# number <owner> has <pid> in its own process group or its owner's, or as a
+# descendant; any other <owner> is text <pid>'s command line holds. Every
+# signal the tree sends a process it did not just start goes through here.
+function _hi_signal() {
+  local _hi_sg_t="${2#-}" _hi_sg_v _hi_sg_o _hi_sg_p _hi_sg_g
+  case "$_hi_sg_t" in '' | 0* | 1 | *[!0-9]*) return 1 ;; esac
+  case "$3" in '' | 0* | 1 | -*) return 1 ;; esac
+  _hi_proc_field "$_hi_sg_t" ids _hi_sg_v || return 1
+  _hi_sg_p="${_hi_sg_v%% *}" _hi_sg_g="${_hi_sg_v##* }"
+  case "$3" in
+  *[!0-9]*)
+    _hi_proc_field "$_hi_sg_t" command _hi_sg_v || return 1
+    case "$_hi_sg_v" in *"$3"*) ;; *) return 1 ;; esac
+    ;;
+  "$_hi_sg_g" | "$_hi_sg_p") ;;
+  *)
+    # the owner's group, else up the parents to the owner
+    _hi_proc_field "$3" ids _hi_sg_o || :
+    [ "$_hi_sg_g" = "${_hi_sg_o##* }" ] ||
+      until [ "$_hi_sg_p" = "$3" ]; do
+        [ "$_hi_sg_p" -gt 1 ] && _hi_proc_field "$_hi_sg_p" ids _hi_sg_v || return 1
+        _hi_sg_p="${_hi_sg_v%% *}"
+      done
+    ;;
+  esac
+  [ "$2" = "$_hi_sg_t" ] || [ "$_hi_sg_g" != "$_hi_sg_t" ] || _hi_sg_t="-$_hi_sg_t"
+  kill "-$1" -- "$_hi_sg_t" 2>/dev/null
 }
 
 # _hi_prompt_escape <outvar> <escape> - a prompt escape expanded by the

@@ -192,17 +192,18 @@ function test_rc_exports_nothing_for_other_tools() {
   [ "$out" = "setset|" ] || _hi_because "$1: [$out]"
 }
 
-# <shell>: the styled tool aliases and the sudo alias are opt-ins - none in a
-# stock session, every one with _HI_TOOL_ALIASES=1 and _HI_SUDO_ALIAS=1. ls
-# is asked of bash and zsh only: fish ships an ls function of its own.
+# <shell>: the styled tool aliases and the sudo and doas aliases are opt-ins -
+# none in a stock session, every one with _HI_TOOL_ALIASES=1 and
+# _HI_SUDO_ALIAS=1. ls is asked of bash and zsh only: fish ships an ls
+# function of its own.
 function test_rc_tool_and_sudo_aliases_are_opt_in() {
-  local shell="$1" names="cat catn bat batn batcat eza sudo" script path off on
+  local shell="$1" names="cat catn bat batn batcat eza sudo doas" script path off on
   [ "$shell" = fish ] || names="$names ls"
   case "$shell" in
   fish) script='source $_HI_HOME/say-hi/common/config.fish 2>/dev/null; for a in '"$names"'; functions -q $a; and printf "%s " $a; end' ;;
   *) script='source "$_HI_HOME/say-hi/common/'"$(_hi_rc_of "$shell")"'" 2>/dev/null; for a in '"$names"'; do alias "$a" >/dev/null 2>&1 && printf "%s " "$a"; done' ;;
   esac
-  path="$(_hi_fake_path rc-opt_in-tools bat eza sudo):$PATH"
+  path="$(_hi_fake_path rc-opt_in-tools bat eza sudo doas):$PATH"
   off="$(_hi_rc_shell dumb "$shell" "$script" PATH="$path")"
   on="$(_hi_rc_shell dumb "$shell" "$script" PATH="$path" _HI_TOOL_ALIASES=1 _HI_SUDO_ALIAS=1)"
   [ -z "$off" ] && [ "$on" = "$names " ] || _hi_because "$shell: off [$off], on [$on]"
@@ -228,6 +229,21 @@ exec "$@"'):$(_hi_stub_bin hi-sudo-probe 'printf "%s:%s" "$1" "${HI_SUDO_SECRET-
     function hiprobe; hi-sudo-probe $argv; end
     set -gx HI_SUDO_SECRET leaked
     sudo hiprobe "a b" 2>&1' "PATH=$stubs:$PATH" _HI_SUDO_ALIAS=1)"
+  [ "$out" = "a b:gone" ] || _hi_because "want [a b:gone] (the function ran, the variable stayed out), got [$out]"
+}
+
+# ...and its doas wrapper runs the function under a doas that keeps nothing
+# of the environment, doas's default: the function rides as an argument
+function test_fish_doas_wrapper_runs_a_function() {
+  local out stubs
+  stubs="$(_hi_stub_bin doas 'for v in $(env | sed -n "s/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p"); do
+  case ",PATH,HOME,TERM," in *",$v,"*) ;; *) unset "$v" ;; esac
+done
+exec "$@"'):$(_hi_stub_bin hi-doas-probe 'printf "%s:%s" "$1" "${HI_DOAS_SECRET-gone}"')"
+  out="$(_hi_rc_shell dumb fish 'source $_HI_HOME/say-hi/common/config.fish 2>/dev/null
+    function hiprobe; hi-doas-probe $argv; end
+    set -gx HI_DOAS_SECRET leaked
+    doas hiprobe "a b" 2>&1' "PATH=$stubs:$PATH" _HI_SUDO_ALIAS=1)"
   [ "$out" = "a b:gone" ] || _hi_because "want [a b:gone] (the function ran, the variable stayed out), got [$out]"
 }
 
@@ -838,6 +854,7 @@ function run_rc_tests() {
   _hi_check_requires zsh "[zsh] the tool and sudo aliases are opt-in" test_rc_tool_and_sudo_aliases_are_opt_in zsh
   _hi_check_requires fish "[fish] the tool and sudo aliases are opt-in" test_rc_tool_and_sudo_aliases_are_opt_in fish
   _hi_check_requires fish "[fish] sudo's wrapper keeps sudo's reset environment" test_fish_sudo_wrapper_keeps_the_reset_environment
+  _hi_check_requires fish "[fish] doas's wrapper runs a function under an empty environment" test_fish_doas_wrapper_runs_a_function
   _hi_check "A failing settings.sh line, and the caller's set -u, survive" test_rc_keeps_the_callers_shell_options bash
   _hi_check_requires zsh "...in zsh too" test_rc_keeps_the_callers_shell_options zsh
   _hi_check "An EXIT trap closes the last prompt mark" test_bash_exit_trap_closes_the_prompt_mark

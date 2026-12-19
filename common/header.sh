@@ -468,8 +468,18 @@ function _hi_ip_list() {
     # brought along, or `ip -c`) wraps each address, which shifts nothing in
     # the field layout but defeats the filter's globs and leaks the escapes.
     # A `read` loop, since this runs every connect and awk is an exec.
-    local out n a sgr=$'\033\\[[0-9;]*m'
-    out="$(exec ip -4 -o addr show scope global 2>/dev/null)" || out=""
+    local out n a sgr=$'\033\\[[0-9;]*m' ipcmd=ip
+    # `ip` off the PATH is often in /usr/sbin or /sbin (openSUSE, an older
+    # RHEL), which a login that is not root may not have on it
+    if ! command -v ip >/dev/null 2>&1; then
+      for a in ${_HI_IP_PATHS:-$_HI_IP_PATHS_DEFAULT}; do
+        [ ! -x "$a" ] || {
+          ipcmd="$a"
+          break
+        }
+      done
+    fi
+    out="$(exec "$ipcmd" -4 -o addr show scope global 2>/dev/null)" || out=""
     while [[ "$out" =~ $sgr ]]; do out="${out//"${BASH_REMATCH[0]}"/}"; done
     while read -r _ n _ a _; do
       [ -n "$a" ] || continue

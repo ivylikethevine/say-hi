@@ -105,7 +105,12 @@ the NAS as the user you ssh in as (a release tarball where there is no
 Your login shell on the target, when hi styles it; else the first of fish,
 zsh, and bash the target has. `_HI_SHELL_PREFERENCE` reorders that
 ([SETTINGS.md](SETTINGS.md#every-setting)). With no bash, it is the first of
-fish, zsh, dash, ash, and sh.
+fish, zsh, dash, ash, and sh. With bash there, a shell counts where the
+target's `$PATH` finds it, or in the directories a command over ssh may not
+have on it: your login
+shell's own, Homebrew's (`/opt/homebrew/bin` on Apple silicon),
+`~/.local/bin`, `~/.cargo/bin`, Nix's, and `/snap/bin`. Those go after the
+target's own on the session's `$PATH`.
 
 | session shell                                           | result                                                       | note                                                                                          |
 | ------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |

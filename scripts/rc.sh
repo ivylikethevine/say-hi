@@ -9,15 +9,14 @@
 # machine and repairs stale lines if say-hi has moved. Empty arguments are
 # skipped, so a setting left at its default contributes nothing.
 function config_shell() {
-  local name="$1" target="$2" existing desired="" tmpfile
+  local name="$1" target="$2" existing others want desired="" tmpfile
   shift 2
   _hi_h2 "Checking $name"
 
   rc_tagged desired "$@"
-
-  existing=""
-  [ -f "$target" ] && existing="$(grep -F "$_HI_MARKER" "$target" || true)"
-  if [ "$existing" = "${desired%$'\n'}" ]; then
+  _hi_rc_parts want "" <<<"$desired"
+  _hi_rc_file existing others "$target"
+  if [ "$existing" = "$want" ]; then
     _hi_cecho " local $name up to date :)" "$GREEN"
     return 0
   fi
@@ -51,8 +50,7 @@ function config_shell() {
     _hi_cecho " saved a one-time backup: $target.hi-orig" "$BLUE"
   fi
   tmpfile="$(mktemp -t hi.append.XXXXXX)"
-  grep -vF "$_HI_MARKER" "$target" >"$tmpfile" || true
-  printf '%s' "$desired" >>"$tmpfile"
+  printf '%s%s' "$others" "$desired" >"$tmpfile"
   _hi_write_back "$tmpfile" "$target" 2>/dev/null || {
     _hi_rc_unwritable "$target" "$desired"
     return 1
@@ -160,6 +158,71 @@ function rc_tagged() {
   printf -v "$1" '%s' "$_hi_rt_out"
 }
 
+# _hi_rc_parts [ours] [theirs] - stdin's lines parted into hi's and the rest,
+# each into the variable named (an empty name skips it). hi's are its tagged
+# lines, each newline-ended (so a tag alone on its line is still a line),
+# without the tag or the padding before it: a formatter
+# that realigns the comment column (shfmt) changes none of them. shfmt also
+# splits a `;` list or a `{ ...; }` group over several lines and leaves the
+# tag on the last, so a line that opens one of hi's statements, the indented
+# lines under it, and the tagged line that ends them are hi's, joined back as
+# hi wrote them. The rest stay as they were, each newline-ended.
+# shellcheck disable=SC2016 # the first lines of hi's statements, as text
+function _hi_rc_parts() {
+  local _hi_rp_line _hi_rp_ours="" _hi_rp_theirs="" _hi_rp_held="" _hi_rp_join=""
+  while IFS= read -r _hi_rp_line || [ -n "$_hi_rp_line" ]; do
+    case "$_hi_rp_line" in
+    *"$_HI_MARKER"*)
+      _hi_rp_line="${_hi_rp_line%"${_hi_rp_line##*[![:space:]]}"}"
+      _hi_rp_line="${_hi_rp_line%"$_HI_MARKER"}"
+      _hi_rp_line="${_hi_rp_line%"${_hi_rp_line##*[![:space:]]}"}"
+      [ -z "$_hi_rp_held" ] || _hi_rc_join _hi_rp_line "$_hi_rp_join" "$_hi_rp_line"
+      _hi_rp_ours+="$_hi_rp_line"$'\n'
+      _hi_rp_held="" _hi_rp_join=""
+      continue
+      ;;
+    'for _hi_d in '* | '[ -z "${_hi_login-}" ] '*)
+      _hi_rp_theirs+="$_hi_rp_held"
+      _hi_rp_held="$_hi_rp_line"$'\n' _hi_rp_join="$_hi_rp_line"
+      continue
+      ;;
+    [[:space:]]*)
+      if [ -n "$_hi_rp_held" ]; then
+        _hi_rp_held+="$_hi_rp_line"$'\n'
+        _hi_rc_join _hi_rp_join "$_hi_rp_join" "$_hi_rp_line"
+        continue
+      fi
+      ;;
+    esac
+    _hi_rp_theirs+="$_hi_rp_held$_hi_rp_line"$'\n'
+    _hi_rp_held="" _hi_rp_join=""
+  done
+  _hi_rp_theirs+="$_hi_rp_held"
+  [ -z "${1:-}" ] || printf -v "$1" '%s' "$_hi_rp_ours"
+  [ -z "${2:-}" ] || printf -v "$2" '%s' "$_hi_rp_theirs"
+}
+
+# _hi_rc_join <outvar> <statement> <piece> - <piece> joined back onto a
+# statement a formatter split: by a space after its `{`, else by `; `
+function _hi_rc_join() {
+  local _hi_rj_piece="${3#"${3%%[![:space:]]*}"}"
+  case "$2" in
+  *'{') printf -v "$1" '%s' "$2 $_hi_rj_piece" ;;
+  *) printf -v "$1" '%s' "$2; $_hi_rj_piece" ;;
+  esac
+}
+
+# _hi_rc_file <ours> <theirs> <file> - _hi_rc_parts over <file>; both empty
+# for no file
+function _hi_rc_file() {
+  if [ -f "$3" ]; then
+    _hi_rc_parts "$1" "$2" <"$3"
+  else
+    [ -z "$1" ] || printf -v "$1" '%s' ''
+    [ -z "$2" ] || printf -v "$2" '%s' ''
+  fi
+}
+
 # config_shell with an empty block, plus a quieter report for the common
 # "there was nothing here anyway" case.
 function strip_marker() {
@@ -259,14 +322,16 @@ function _hi_login_bash_profile() {
 
 function install_bash_profile_line() {
   _hi_is_darwin || return 0
-  local profile
+  local profile others
   _hi_login_bash_profile profile
+  # the profile's own lines, hi's left out
+  _hi_rc_file "" others "$profile"
   if [ -n "${_HI_RC_PRINT:-}" ]; then
     rc_shell_wanted bash "$HOME/.bashrc" || return 0
-    grep -v -F "$_HI_MARKER" "$profile" 2>/dev/null | grep -F '.bashrc' >/dev/null ||
+    [[ "$others" == *.bashrc* ]] ||
       rc_print bash_profile "$profile" "$_HI_BASH_PROFILE_LINE"
   elif [ "$profile" = "$HOME/.bash_profile" ]; then
-    if grep -v -F "$_HI_MARKER" "$profile" | grep -F '.bashrc' >/dev/null; then
+    if [[ "$others" == *.bashrc* ]]; then
       _hi_h2 "Checking bash_profile"
       _hi_cecho " local bash_profile already reads .bashrc :)" "$GREEN"
       return 0
@@ -465,7 +530,7 @@ function rc_block_form() {
   local _hi_bf_have _hi_bf_want _hi_bf_form _hi_bf_old
   local -a _hi_bf_lines
   printf -v "$1" '%s' ''
-  _hi_bf_have="$(grep -F "$_HI_MARKER" "$5" 2>/dev/null || true)"
+  _hi_rc_file _hi_bf_have "" "$5"
   [ -n "$_hi_bf_have" ] || return 0
   # a fish block from before the floor moved to 3.3 is that block still
   _hi_bf_old='3\.([4-9]|' _hi_bf_want='3\.([3-9]|'
@@ -474,7 +539,8 @@ function rc_block_form() {
   for _hi_bf_form in written portable prebrew legacy; do
     _hi_read_lines _hi_bf_lines < <(rc_lines "$2" "$3" "$4" "$_hi_bf_form")
     rc_tagged _hi_bf_want "${_hi_bf_lines[@]}"
-    [ "$_hi_bf_have" = "${_hi_bf_want%$'\n'}" ] || continue
+    _hi_rc_parts _hi_bf_want "" <<<"$_hi_bf_want"
+    [ "$_hi_bf_have" = "$_hi_bf_want" ] || continue
     [ "$_hi_bf_form" = written ] || _hi_bf_form=portable
     printf -v "$1" '%s' "$_hi_bf_form"
     return 0
@@ -495,11 +561,13 @@ function rc_shell_wanted() {
 # rc_print <label> <target> <line...> - --print-rc's half of config_shell:
 # the block, tagged as it would be written, for whoever manages <target>
 function rc_print() {
-  local label="$1" target="$2" block
+  local label="$1" target="$2" block have want
   shift 2
   rc_tagged block "$@"
+  _hi_rc_parts want "" <<<"$block"
+  _hi_rc_file have "" "$target"
   _hi_h2 "Lines for $label"
-  if [ "$(grep -F "$_HI_MARKER" "$target" 2>/dev/null || true)" = "${block%$'\n'}" ]; then
+  if [ "$have" = "$want" ]; then
     _hi_cecho " $target has them already :)" "$GREEN"
     return 0
   fi
@@ -566,7 +634,8 @@ function install_rc_lines() {
 function prune_backup() {
   local orig="$1.hi-orig" now verb=kept
   [ -f "$orig" ] || return 0
-  now="$(grep -vF "$_HI_MARKER" "$1" 2>/dev/null)"
+  _hi_rc_file "" now "$1"
+  now="$(printf '%s' "$now")"
   if [ "$now" = "$(cat "$orig")" ]; then
     dry_run_say "remove $orig (the rc matches it again)" && return 0
     rm -f "$orig" && _hi_cecho " removed $orig - the rc matches it again :)" "$GREEN"

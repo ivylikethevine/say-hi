@@ -767,13 +767,15 @@ or
 .B \-\-update
 converts it.
 .TP
-.B ~/.config/say-hi/vim/vimrc, nvim/init.lua, nvim/init.vim, helix/config.toml, helix/languages.toml, kak/kakrc, kak/colors/, nano/nanorc, emacs/init.el
+.B ~/.config/say-hi/vim/vimrc, nvim/init.lua, nvim/init.vim, helix/config.toml, helix/languages.toml, helix/themes/, kak/kakrc, kak/colors/, nano/nanorc, emacs/init.el
 replacements for vim's, neovim's, helix's, kakoune's, nano's, and emacs's configs, used
 whole. Without one, hi carries the config each editor already reads here
 .RB ( ~/.vimrc ,
 .BR ~/.config/nvim/init.lua ,
 .BR ~/.config/helix/config.toml ,
-.BR ~/.config/helix/languages.toml ,
+.BR ~/.config/helix/languages.toml
+and its
+.BR themes/ ,
 .BR ~/.config/kak/kakrc
 and its
 .BR colors/ ,
@@ -984,7 +986,30 @@ or
 .B lazygit/config.yml
 in
 .B ~/.config/say-hi
-is carried instead.
+is carried instead. A target's fzf before 0.47.0 reads no options file, so
+there the
+.B fzfrc
+lines go in
+.B $FZF_DEFAULT_OPTS
+instead, ahead of any it holds.
+.TP
+.B ~/.config/lsd/, ~/.config/htop/htoprc, ~/.config/btop/, ~/.config/lesskey
+lsd's config, colors and icons, htop's htoprc, btop's config and themes, and
+less's lesskey source in force here
+.RB ( $HTOPRC
+and
+.B $LESSKEYIN
+where set), carried to every target: htop and less are pointed at theirs by
+the same variables, and lsd and btop by
+.B $XDG_CONFIG_HOME
+in their aliases. A copy in
+.B ~/.config/say-hi
+is carried instead. A target's less before 582 reads no lesskey source, so
+where its own
+.B lesskey
+is there, the source is compiled and
+.B $LESSKEY
+names the result.
 .TP
 .B ~/.p10k.zsh, ~/.zshrc, ~/.bashrc, ~/.config/fish/fish_variables
 read for the prompt programs a target is handed: powerlevel10k's config, the

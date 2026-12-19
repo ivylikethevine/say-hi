@@ -231,6 +231,18 @@ if test "$_HI_SUDO_ALIAS" = 1
       command sudo $argv
     end
   end
+  # doas keeps almost none of the environment (doas.conf's keepenv aside), so
+  # the function rides as an argument, escaped the same way, never re-parsed
+  if command -q doas
+    function doas
+      if functions -q -- "$argv[1]"
+        set -l src (string join "\n" (string escape --style=var (functions -- $argv[1])))
+        command doas fish -c 'string unescape --style=var (string split "\n" $argv[1]) | source; $argv[2..]' -- $src $argv
+      else
+        command doas $argv
+      end
+    end
+  end
 end
 
 # the prompt's end character, mirroring core.sh's _hi_prompt_end: fish

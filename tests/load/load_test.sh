@@ -465,6 +465,98 @@ function test_session_shell_passes_over_a_fish_too_old() {
   [ "$got" = zsh ] && [ "$got2" = fish ] || _hi_why got got2
 }
 
+# _hi_extended_shell_on <PATH> <HOME> [NAME=VALUE ...] - _hi_session_shell_on
+# after load.sh's _hi_path_extend, as `<shell>|<the PATH it left>`
+function _hi_extended_shell_on() {
+  local where="$1" home="$2"
+  shift 2
+  env -i "$@" PATH="$where:$(_hi_real_path shell-tools id awk getent sh)" \
+    HOME="$home" _HI_HOME="$_HI_HOME" "$BASH" -c '
+    _HI_LOAD_NO_INIT=1
+    source "$_HI_HOME/say-hi/load.sh"
+    _hi_path_extend
+    printf "%s|%s" "$(_hi_session_shell)" "$PATH"' 2>/dev/null
+}
+
+# A login shell outside the PATH an ssh command gets (Homebrew's fish on Apple
+# silicon, in /opt/homebrew/bin) is found by its own directory, which goes
+# after the target's
+function test_session_shell_finds_the_login_shell_off_path() {
+  local brew="$_HI_WORKDIR/brew-bin" where got
+  _hi_script "$brew/fish" '#!/bin/sh' 'echo "fish, version 3.7.1"'
+  where="$(_hi_fake_path shells-zsh-bash zsh bash)"
+  got="$(_hi_extended_shell_on "$where" "$_HI_WORKDIR" SHELL="$brew/fish")"
+  [ "${got%%|*}" = fish ] && [[ "${got#*|}" == "$where:"*":$brew"* ]] || _hi_why got where brew
+}
+
+# ...and one in a directory of the user's own (~/.local/bin), which the login
+# files that would add it never ran to
+function test_session_shell_finds_a_shell_in_a_user_bin() {
+  local home="$_HI_WORKDIR/user-bin" got
+  _hi_script "$home/.local/bin/fish" '#!/bin/sh' 'echo "fish, version 3.7.1"'
+  got="$(_hi_extended_shell_on "$(_hi_fake_path shells-zsh-bash zsh bash)" "$home" SHELL=/nonexistent/fish)"
+  [ "${got%%|*}" = fish ] || _hi_why got home
+}
+
+# _hi_fzf_inline_with <fzf version> - $FZF_DEFAULT_OPTS after
+# _hi_fzf_opts_inline, with an fzfrc in the overlay, the target's own
+# options already set, and a stub fzf that answers <version>
+function _hi_fzf_inline_with() {
+  local dir="$_HI_WORKDIR/fzf-$1"
+  mkdir -p "$dir/overlay"
+  printf '# a comment\n--height=40%%\n  --layout=reverse\n\n' >"$dir/overlay/fzfrc"
+  _hi_script "$dir/bin/fzf" '#!/bin/sh' "echo '$1 (debian)'"
+  env -i PATH="$dir/bin:$(_hi_real_path shell-tools id awk getent sh)" HOME="$_HI_WORKDIR" \
+    _HI_HOME="$_HI_HOME" FZF_DEFAULT_OPTS=--ansi "$BASH" -c '
+    _HI_LOAD_NO_INIT=1
+    source "$_HI_HOME/say-hi/load.sh"
+    _HI_CONFIG_DIR="$1"
+    _hi_fzf_opts_inline
+    printf "%s" "$FZF_DEFAULT_OPTS"' _ "$dir/overlay" 2>/dev/null
+}
+
+# an fzf before 0.47 reads no $FZF_DEFAULT_OPTS_FILE, so the fzfrc's options
+# ride in $FZF_DEFAULT_OPTS ahead of the target's own, comments dropped; from
+# 0.47 the variable is left as it was
+function test_fzf_options_ride_in_the_variable_below_047() {
+  local got got2
+  got="$(_hi_fzf_inline_with 0.44.1)"
+  got2="$(_hi_fzf_inline_with 0.47.0)"
+  [ "$got" = "--height=40% --layout=reverse --ansi" ] && [ "$got2" = --ansi ] || _hi_why got got2
+}
+
+# _hi_lesskey_with <less version> [lesskey] - "$LESSKEY|<what that file
+# holds>" after _hi_lesskey_compile, with a lesskey source in the overlay, a
+# stub less that answers <version>, and with [lesskey] a stub lesskey that
+# writes its -o file
+function _hi_lesskey_with() {
+  local dir="$_HI_WORKDIR/lesskey-$1${2:+-$2}"
+  mkdir -p "$dir/overlay"
+  printf '#command\n\\e[A back-line\n' >"$dir/overlay/lesskey"
+  _hi_script "$dir/bin/less" '#!/bin/sh' "echo 'less $1 (POSIX regular expressions)'"
+  [ -z "${2:-}" ] || _hi_script "$dir/bin/lesskey" '#!/bin/sh' '[ "$1" = -o ] && printf "compiled %s" "$3" >"$2"'
+  env -i PATH="$dir/bin:$(_hi_real_path shell-tools id awk getent sh)" HOME="$_HI_WORKDIR" \
+    _HI_HOME="$_HI_HOME" "$BASH" -c '
+    _HI_LOAD_NO_INIT=1
+    source "$_HI_HOME/say-hi/load.sh"
+    _HI_CONFIG_DIR="$1"
+    _hi_lesskey_compile
+    printf "%s|" "${LESSKEY-unset}"
+    [ -z "${LESSKEY:-}" ] || printf "%s" "$(<"$LESSKEY")"' _ "$dir/overlay" 2>/dev/null
+}
+
+# a less before 582 reads no lesskey source, so where its lesskey is there
+# the source is compiled and $LESSKEY names the result; from 582, or with no
+# lesskey to compile with (macOS), nothing is set
+function test_lesskey_is_compiled_for_a_less_before_582() {
+  local got got2 got3 dir="$_HI_WORKDIR/lesskey-530-lesskey/overlay"
+  got="$(_hi_lesskey_with 530 lesskey)"
+  got2="$(_hi_lesskey_with 590 lesskey)"
+  got3="$(_hi_lesskey_with 530)"
+  [ "$got" = "$dir/lesskey.bin|compiled $dir/lesskey" ] && [ "$got2" = "unset|" ] && [ "$got3" = "unset|" ] ||
+    _hi_why got got2 got3
+}
+
 # _hi_shell_case <installed> <env-pairs> - _hi_shell_answer with the env pairs
 # taken from one table field, a ; between them so a value may hold a space
 function _hi_shell_case() {
@@ -724,6 +816,10 @@ The preference leads the login shell|bash zsh fish|SHELL=/bin/bash;_HI_SHELL_PRE
 EOF
   _hi_check "...and bash is the answer even off-PATH" test_session_shell_floors_at_bash_even_off_path
   _hi_check "A fish older than 3.4 gives way to the next shell" test_session_shell_passes_over_a_fish_too_old
+  _hi_check "A login shell off the ssh PATH is found in its own directory" test_session_shell_finds_the_login_shell_off_path
+  _hi_check "...and one in ~/.local/bin" test_session_shell_finds_a_shell_in_a_user_bin
+  _hi_check "An fzf before 0.47 takes the fzfrc's options in \$FZF_DEFAULT_OPTS" test_fzf_options_ride_in_the_variable_below_047
+  _hi_check "A less before 582 gets the lesskey compiled, where lesskey is there" test_lesskey_is_compiled_for_a_less_before_582
 
   _hi_suite_end "load.sh"
 }

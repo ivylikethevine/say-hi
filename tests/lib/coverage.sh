@@ -180,7 +180,10 @@ function _hi_cov_trace_all() {
       _hi_nap=$!
       wait "$_hi_nap" || exit 0
       ps -eo pid,ppid,etime,args >"$_hi_log.ps" 2>&1
-      pkill -TERM -P "$_hi_run"
+      # the suite's own children, from that same listing
+      while read -r _hi_c _hi_p _; do
+        [ "$_hi_p" != "$_hi_run" ] || _hi_signal TERM "$_hi_c" "$_hi_run" || :
+      done <"$_hi_log.ps"
     ) >/dev/null 2>&1 &
     _hi_dog=$!
     _hi_rc=0

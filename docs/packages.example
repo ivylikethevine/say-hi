@@ -51,10 +51,10 @@ dust = ["ncdu", "gdu"]
 zip = ["unzip"]
 yq = []
 less = ["moor", "moar", "most"]
+gpg = []
 
 "+bash" = []
 "+sudo" = ["doas"]
-"+gpg" = []
 "+tput" = []
 "+ip" = ["ifconfig"]
 
@@ -131,7 +131,9 @@ lesspipe = []
 pgrep = []
 b2sum = ["sha256sum"]
 
-# the tools hi and a working shell lean on: silent unless one is missing
+# the tools hi and a working shell lean on: silent unless one is missing.
+# ping, which a container seldom has, is shown either way, and hi names a
+# box by `uname -n` where there is no hostname
 [base]
 "+awk" = []
 "+base64" = []
@@ -152,7 +154,7 @@ b2sum = ["sha256sum"]
 "+mktemp" = []
 "+dirname" = []
 "+readlink" = []
-"+hostname" = []
+"+hostname" = ["uname"]
 "+uname" = []
 "+whoami" = []
 "+ssh" = []
@@ -166,7 +168,7 @@ b2sum = ["sha256sum"]
 "+stat" = []
 "+scp" = []
 "+openssl" = []
-"+ping" = []
+ping = []
 "+timeout" = ["gtimeout"]
 "+lscpu" = ["nproc", "sysctl"]
 

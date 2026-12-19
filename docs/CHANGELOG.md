@@ -19,6 +19,18 @@ in the list below, and nothing else is ever done to this file.
 
 From the roadmap:
 
+- `hi --keep` passes over a tmux before 2.1 and a zellij before 0.40.1, which lack the exact session names and `list-clients` it uses, to the next multiplexer the target has.
+
+- The compatibility matrix names the version each remaining plugin tool first takes hi's wiring from (neovim 0.5.0, lazygit 0.30, micro 2.0.0, zoxide 0.2.0), every release in support ships one at or past it, and starship, direnv and mise need none.
+
+- The compatibility matrix names lsd 1.0.0, whose `custom` color option reads `colors.yaml`, as the release the `lsd` plugin's colors need.
+- Under `_HI_SUDO_ALIAS=1`, `doas` keeps an alias's flags as `sudo` does, in bash, zsh and fish, where `doas` stands in for `sudo`.
+- The header's `ip` cell hides the bridges of VirtualBox, VMware, LXC, multipass and waydroid, a kubernetes node's (flannel, Calico, Cilium, kube-proxy's IPVS), and macOS's for its VMs, as it hid docker's and libvirt's.
+- The header's `ip` cell finds an `ip` in `/usr/sbin` or `/sbin` that a login's `$PATH` leaves out, where it showed `IP: ?`.
+- A session finds a shell or an editor in `~/.local/bin`, `~/.cargo/bin`, a Nix profile, `/snap/bin` or your login shell's own directory, which the `$PATH` of a command over ssh leaves out, and keeps them at the end of its `$PATH`.
+- hi's lines in your rc files and `settings.sh` stay its own after shfmt has run over them: an install and `hi --doctor` read a realigned or split line as current, and an uninstall takes a split one whole, the macOS `~/.bash_profile` lines included.
+- A session that holds its tree and drops before its watcher started takes the tree with it, where it was left on the target under a claim naming no watcher.
+- A session's exit, the test harness and the dev scripts signal a process only while it is still theirs: `_hi_signal` refuses a target of 1 or below and a number some other process has since taken, and the tape fixtures' `pkill -f` is gone.
 - The tree is in shfmt 3.15.0's format, the pin the shared CI files brought: eleven files re-indent the lines under a `\`, a `|` or a `|| {`, whitespace alone.
 - No pipe ends in `grep -q` any more, in the suites, the workflows' `run:` blocks or the two lines `hi --keep` sends a target: each reads `grep … >/dev/null`, as shellcheck 0.12.0 asks under `pipefail`, and `drift` holds the suites to it as it held the shipped tree.
 - Under `_HI_SUDO_ALIAS=1`, fish's `sudo` runs a function as root with sudo's reset environment, as bash's and zsh's alias do, and no longer with every variable of the session.

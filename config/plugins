@@ -50,6 +50,9 @@
 #         backslash, or a line break stays home. HI.62.
 # default off keeps the plugin home, hook and files, until $_HI_PLUGINS_ON
 #         names it (hi --enable-plugin); left out, on.
+# needs   the lowest version of the tool its files take effect from, numbers
+#         a . apart (0.19.2): hi --doctor <target> warns where the target's
+#         tool is older. Left out, any version.
 #
 # A `[<group>.<name>."<member>"]` table under a plugin gives that one of its
 # files a wire, a home, or a dialect of its own.
@@ -97,9 +100,12 @@ files = "emacs/init.el"
 tool = "hx helix"
 wire = "flag:hx -c;flag:helix -c"
 home = "$XDG_CONFIG_HOME/helix/ , ~/.config/helix/"
-files = "helix/config.toml helix/languages.toml"
+files = "helix/config.toml helix/languages.toml helix/themes/"
 
 [editors.hx."helix/languages.toml"]
+wire = "xdg:hx;xdg:helix"
+
+[editors.hx."helix/themes/"]
 wire = "xdg:hx;xdg:helix"
 
 # kakoune reads your kakrc and colors
@@ -116,7 +122,7 @@ wire = "-"
 [editors.micro]
 wire = "flagdir:micro -backup false -savehistory false -config-dir"
 home = "$MICRO_CONFIG_HOME/ , $XDG_CONFIG_HOME/micro/ , ~/.config/micro/"
-files = "micro/settings.json micro/bindings.json micro/init.lua"
+files = "micro/settings.json micro/bindings.json micro/init.lua micro/colorschemes/"
 
 [editors.micro."micro/init.lua"]
 dialect = "lua"
@@ -224,6 +230,7 @@ files = "bash-it.theme.bash"
 wire = "envdir:EZA_CONFIG_DIR"
 home = "$EZA_CONFIG_DIR/theme.yml , $XDG_CONFIG_HOME/eza/theme.yml , ~/.config/eza/theme.yml"
 files = "eza/theme.yml"
+needs = "0.19.2"
 
 # bat reads your config: theme, style
 [cli.bat]
@@ -250,6 +257,31 @@ files = "fzfrc"
 wire = "env:LG_CONFIG_FILE"
 home = "$LG_CONFIG_FILE : $XDG_CONFIG_HOME/lazygit/config.yml , ~/.config/lazygit/config.yml : ~/Library/Application Support/lazygit/config.yml"
 files = "lazygit/config.yml"
+
+# lsd lists by your config, colors and icons
+[cli.lsd]
+wire = "xdg:lsd"
+home = "~/.config/lsd/ : ~/Library/Application Support/lsd/ : $XDG_CONFIG_HOME/lsd/"
+files = "lsd/config.yaml lsd/colors.yaml lsd/icons.yaml"
+needs = "1.0.0"
+
+# htop starts on your htoprc
+[cli.htop]
+wire = "env:HTOPRC"
+home = "$HTOPRC , $XDG_CONFIG_HOME/htop/htoprc , ~/.config/htop/htoprc"
+files = "htop/htoprc"
+
+# btop starts on your btop.conf and themes
+[cli.btop]
+wire = "xdg:btop"
+home = "$XDG_CONFIG_HOME/btop/ , ~/.config/btop/"
+files = "btop/btop.conf btop/themes/"
+
+# less takes your lesskey's key bindings
+[cli.less]
+wire = "env:LESSKEYIN"
+home = "$LESSKEYIN , $XDG_CONFIG_HOME/lesskey , ~/.config/lesskey : ~/.lesskey"
+files = "lesskey"
 
 # git's aliases and settings, no keys
 [cli.git]

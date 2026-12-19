@@ -1311,7 +1311,8 @@ lines, a malformed or duplicate table, a plugin with no files, a member that
 is not `<name>`, `<dir>/<name>`, or `<dir>/` (`_hi_plugin_member_ok`) or is
 taken (hi's own, another plugin's, `wiring.sh`, `plugins`), a bad tool, wire,
 dialect, `shells`, or `env` (including one of hi's names or a secret-looking
-one). A file turned down takes nothing of its plugin with it. The wire is
+one), and a `needs` that is no version or has no tool to ask (its plugin
+rides without it). A file turned down takes nothing of its plugin with it. The wire is
 checked because it becomes a line every target sources: nothing in it may run
 or expand beyond `$NAME`. The check and `_hi_overlay_wiring` share one parser,
 `_hi_wire_read`, so what is admitted is what is written.
@@ -1461,8 +1462,10 @@ no-op stand-ins, so a relay carries none of it either.
   sets no interval (`_hi_keep_alive`).
 - **The timeout.** `_hi_keep_watch`, an owner-pane job polling each minute,
   kills the session after `$_HI_KEEP_TIMEOUT` (24h) with nobody attached;
-  `clean_all` kills the job's process group. A zellij that cannot list its
-  clients counts as attached.
+  `clean_all` kills the job's process group while the job is still the
+  shell's own (`_hi_signal`), and with a disposable tree the job ends itself
+  once the shell is gone. A zellij that cannot list its clients counts as
+  attached.
 
 ## HI.66 the packer stays home
 

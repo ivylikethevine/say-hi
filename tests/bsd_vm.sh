@@ -177,7 +177,14 @@ down)
   }
   vm_ssh 'doas poweroff 2>/dev/null || su root -c poweroff' 2>/dev/null || true
   sleep 3
-  kill -0 "$p" 2>/dev/null && kill "$p"
+  # only while that number still runs this VM's disk (_hi_signal); core.sh
+  # in a subshell, its tree this checkout's, so nothing it sets outlives it
+  (
+    _HI_ROOT="$root" _HI_HOME="${root%/*}"
+    # shellcheck source=../common/core.sh
+    source "$root/common/core.sh"
+    _hi_signal TERM "$p" "$vm/disk.qcow2"
+  ) || true
   rm -f "$vm/qemu.pid"
   say "stopped"
   ;;
