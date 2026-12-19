@@ -19,7 +19,8 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
   `/usr/bin/nano` as a link beside `/usr/bin/pico`.
 - **Not done or not run:** 14 waits on a real login; 16 on an Apple silicon
   Mac target; 22 on a real Mac and a `fedora` container; 23 on a target
-  opening on a carried theme; 21 and 24 to 30 are researched, not started; 2 on the 1.0.0 tag; 4 to 6 on an upstream account
+  opening on a carried theme; 24 to 26 on a target; 21
+  and 27 to 30 are researched, not started; 2 on the 1.0.0 tag; 4 to 6 on an upstream account
   or review. Not recorded as run: the ci group over the stall guard's KILL
   fix and the drop of a held tree with no watcher (`common/core.sh`,
   `load.sh`). Not run here: the e2e and backends groups over the shfmt 3.15.0
@@ -36,7 +37,7 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 
 ## Order of work
 
-- 23, once a target opens on a carried theme; then 21, 25, 26 and 24.
+- 24, 25 and 26, once a target opens each tool on a carried config; 23, once a target opens on a carried theme; then 21.
 - 30, then 27, 29 and 28.
 - 16 and 22, once a Mac target shows them; 14, once a real login shows it.
 - 2, with the 1.0.0 tag.
@@ -224,7 +225,13 @@ The package check takes lsd as eza's alternative, but no plugin carries its
   the flag is not found. Its source says the search paths serve the config
   and the theme files alike, and does not show `colors.yaml` read beside a
   `--config-file` path, so the `xdg:` wire is the one sure to reach all three.
-- **Do:** a `[cli.lsd]` plugin.
+- **Done, unticked:** a `[cli.lsd]` plugin on `xdg:lsd`, its three files
+  from `~/.config/lsd/`, `~/Library/Application Support/lsd/` or
+  `$XDG_CONFIG_HOME/lsd/`, lsd's own order. lsd looks in `~/.config/lsd`
+  before `$XDG_CONFIG_HOME/lsd` (`config_paths()`), so a target with an lsd
+  config of its own keeps it over yours. `payload_home`'s
+  `test_overlay_home_configs_of_lsd_htop_btop_and_less` passes, and `lean`
+  keeps the four home; no target's lsd has listed on a carried config.
 - **Ticks when:** lsd on a target lists with your config's colors and layout.
 
 ### 25. htop's and btop's configs ride (S)
@@ -236,8 +243,11 @@ htop and btop keep their layout in a config file, which stays home.
   clean exit, so a target's htop writes into the session's tree and nothing
   comes home. btop 1.4.8 takes `-c, --config <file>` and `--themes-dir <dir>`
   (its `--help`); which release added them is not checked.
-- **Do:** a plugin each: htop's on `env:HTOPRC`, btop's on `flag:btop -c`,
-  with its themes on `--themes-dir`.
+- **Done, unticked:** `[cli.htop]` on `env:HTOPRC`, and `[cli.btop]` on
+  `xdg:btop` for `btop.conf` and `themes/`: btop takes its directory from
+  `$XDG_CONFIG_HOME/btop` (`btop_config.cpp`), and `-c` with `--themes-dir`
+  would be two flag wires, whose second alias replaces the first. The same
+  `payload_home` case covers both, and passes; no target has opened either.
 - **Ticks when:** both open on your layout on a target.
 
 ### 26. less's key bindings ride (S)
@@ -250,7 +260,11 @@ The `env` plugin carries `LESS`, but not a `lesskey` file.
   compile a binary file. A target's older less ignores the source file, so
   the plugin helps from 582 on; which distributions ship an older less is not
   checked. `LESSKEY_CONTENT` takes the bindings inline.
-- **Do:** a plugin for the `lesskey` source file, on `env:LESSKEYIN`.
+- **Done, unticked:** `[cli.less]` on `env:LESSKEYIN`, from `$LESSKEYIN`,
+  `$XDG_CONFIG_HOME/lesskey` or `~/.lesskey`, as written: its `#command` and
+  `#env` lines are sections, which a comment strip would take. The same
+  `payload_home` case covers it, and passes; no target's less has run a
+  carried binding.
 - **Ticks when:** a key bound in your lesskey works in a target's less.
 
 ### 27. psql's, sqlite's and tig's rc files ride (M)

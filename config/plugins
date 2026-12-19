@@ -254,6 +254,30 @@ wire = "env:LG_CONFIG_FILE"
 home = "$LG_CONFIG_FILE : $XDG_CONFIG_HOME/lazygit/config.yml , ~/.config/lazygit/config.yml : ~/Library/Application Support/lazygit/config.yml"
 files = "lazygit/config.yml"
 
+# lsd lists by your config, colors and icons
+[cli.lsd]
+wire = "xdg:lsd"
+home = "~/.config/lsd/ : ~/Library/Application Support/lsd/ : $XDG_CONFIG_HOME/lsd/"
+files = "lsd/config.yaml lsd/colors.yaml lsd/icons.yaml"
+
+# htop starts on your htoprc
+[cli.htop]
+wire = "env:HTOPRC"
+home = "$HTOPRC , $XDG_CONFIG_HOME/htop/htoprc , ~/.config/htop/htoprc"
+files = "htop/htoprc"
+
+# btop starts on your btop.conf and themes
+[cli.btop]
+wire = "xdg:btop"
+home = "$XDG_CONFIG_HOME/btop/ , ~/.config/btop/"
+files = "btop/btop.conf btop/themes/"
+
+# less takes your lesskey's key bindings
+[cli.less]
+wire = "env:LESSKEYIN"
+home = "$LESSKEYIN , $XDG_CONFIG_HOME/lesskey , ~/.config/lesskey : ~/.lesskey"
+files = "lesskey"
+
 # git's aliases and settings, no keys
 [cli.git]
 default = "off"

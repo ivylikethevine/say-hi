@@ -76,6 +76,33 @@ function test_overlay_home_configs_of_the_cli_tools() {
   ! PATH="$_HI_WORKDIR/no-such-dir" _hi_tool_here lazygit/config.yml || _hi_because "lazygit found on an empty PATH"
 }
 
+# lsd's three files and btop's config and themes ride from the directory each
+# reads, on the xdg wire (btop takes its themes from its config directory,
+# and lsd looks for colors.yaml there); htop's htoprc and less's lesskey
+# source ride on the variable each reads. The lesskey rides as written: its
+# #command and #env lines are sections, not comments.
+function test_overlay_home_configs_of_lsd_htop_btop_and_less() {
+  local got got2 h="$_HI_WORKDIR/monitor-home" dir d stubs
+  mkdir -p "$h/.config/lsd" "$h/.config/htop" "$h/.config/btop/themes"
+  printf 'color:\n  theme: custom\n' >"$h/.config/lsd/config.yaml"
+  printf 'user: 230\n' >"$h/.config/lsd/colors.yaml"
+  printf 'tree_view=1\n' >"$h/.config/htop/htoprc"
+  printf 'color_theme = "mine"\n' >"$h/.config/btop/btop.conf"
+  printf 'theme[main_bg]="#000000"\n' >"$h/.config/btop/themes/mine.theme"
+  printf '#command\n\\e[A back-line\n#env\nLESS = -R\n' >"$h/.config/lesskey"
+  stubs="$(_hi_stub_tools lsd htop btop less)"
+  dir="$(_hi_overlay_fixture monitor-empty)"
+  d="$(_hi_tool_home_unpacked "$dir" PATH="$stubs:$PATH" HOME="$h" XDG_CONFIG_HOME="$h/.config")" || _hi_why dir stubs h || return 1
+  got="$(cat "$d/lsd/config.yaml" "$d/lsd/colors.yaml" "$d/htop/htoprc" "$d/btop/btop.conf" "$d/btop/themes/mine.theme" "$d/lesskey" 2>&1)"
+  got2="$(printf 'color:\n  theme: custom\nuser: 230\ntree_view=1\ncolor_theme = "mine"\ntheme[main_bg]="#000000"\n#command\n\\e[A back-line\n#env\nLESS = -R')"
+  [ "$got" = "$got2" ] || _hi_why got got2 d || return 1
+  got="$(cat "$d/wiring.sh")"
+  [[ "$got" == *'alias lsd="env XDG_CONFIG_HOME=$_HI_CONFIG_DIR lsd"'* &&
+    "$got" == *'export HTOPRC="$_HI_CONFIG_DIR/htop/htoprc"'* &&
+    "$got" == *'alias btop="env XDG_CONFIG_HOME=$_HI_CONFIG_DIR btop"'* &&
+    "$got" == *'export LESSKEYIN="$_HI_CONFIG_DIR/lesskey"'* ]] || _hi_because "wiring.sh: $got"
+}
+
 # an overlay copy wins over home's - and starship's still rides only with
 # starship in the list, which is the only thing that starts it
 function test_overlay_copy_of_a_tool_config_wins() {
@@ -526,6 +553,7 @@ function run_hi_payload_home_tests() {
   _hi_check "The tool configs in force here ride along" test_overlay_carries_the_home_tool_configs
   _hi_check "...found through each tool's own variable" test_overlay_home_configs_follow_the_tools_variables
   _hi_check "...ripgrep's, fzf's, and lazygit's included" test_overlay_home_configs_of_the_cli_tools
+  _hi_check "...and lsd's, htop's, btop's, and less's" test_overlay_home_configs_of_lsd_htop_btop_and_less
   _hi_check "...and an overlay copy wins" test_overlay_copy_of_a_tool_config_wins
   _hi_check "An overlay copy of a prompt framework's file wins" test_overlay_copy_of_a_prompt_framework_file_wins
   _hi_check "oh-my-posh's config rides from \$POSH_CONFIG, the rc, or the overlay" test_oh_my_posh_config_rides_from_home_or_overlay
