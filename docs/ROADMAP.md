@@ -10,22 +10,23 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 - **Verified:** `tests/check.sh --fast`, actionlint, and the fast, lint and
   bench groups pass, none skipped, with shellcheck 0.12.0 and shfmt 3.15.0,
   and the ci group did before the two changes below; `ssh_keep` passes over
-  `common/keep.sh`, and `header` over 14. The packages' GPG key is at rest as [RELEASING.md](RELEASING.md) has it: a
-  restore from the offline copy verifies against `packaging/gpg/say-hi.asc`,
+  `common/keep.sh`, and `header` over 14. The packages' GPG key is at rest as
+  [RELEASING.md](RELEASING.md) has it: a restore from the offline copy
+  verifies against `packaging/gpg/say-hi.asc`,
   the everyday keyring lists no secret key (the maintainer's own check, which
   no session can read), and RELEASING.md's two GPG blocks, run with a probe
   identity, leave no keyring or probe key behind. CI's macOS runner has
   `/usr/bin/nano` as a link beside `/usr/bin/pico`.
 - **Not done or not run:** 14 waits on a real login; 16 on an Apple silicon
-  Mac target; 22 on a real Mac and a `fedora`
-  container; 21 and 23 to 30 are not started; 2 on the 1.0.0 tag; 4 to 6 on
-  an upstream account or review. Not recorded as run: the ci group over the
-  stall guard's KILL fix and the drop of a held tree with no watcher
-  (`common/core.sh`, `load.sh`). Not run here: the e2e and backends groups
-  over the shfmt 3.15.0 reformat, `_hi_signal`, `scripts/rc.sh`'s
-  `_hi_rc_parts` and `load.sh`'s `_hi_path_extend`; the `podman`, `nerdctl`
-  and `nomad` suites, over a session's login zsh included; a connect on from a session to a second target. Run only by CI's
-  jobs on their platforms: the BSD line of `.github/scripts/bsd_loopback.sh`,
+  Mac target; 22 on a real Mac and a `fedora` container; 21 and 23 to 30 are
+  researched, not started; 2 on the 1.0.0 tag; 4 to 6 on an upstream account
+  or review. Not recorded as run: the ci group over the stall guard's KILL
+  fix and the drop of a held tree with no watcher (`common/core.sh`,
+  `load.sh`). Not run here: the e2e and backends groups over the shfmt 3.15.0
+  reformat, `_hi_signal`, `scripts/rc.sh`'s `_hi_rc_parts` and `load.sh`'s
+  `_hi_path_extend`; the `podman`, `nerdctl` and `nomad` suites, over a
+  session's login zsh included; a connect on from a session to a second
+  target. Run only by CI's jobs on their platforms: the BSD line of `.github/scripts/bsd_loopback.sh`,
   and `_hi_signal`'s `ps` reads (macOS, the BSDs) and Git Bash `/proc` read.
   Run only by a tape render: the fixtures' nomad stop. Not measured on a Mac:
   that a login zsh there puts Homebrew's nano first, and `nano` and `$EDITOR`
@@ -35,10 +36,9 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 
 ## Order of work
 
-- 16 and 22, once a Mac target shows them.
-- 21, with a FreeBSD check.
-- 14, once a real login shows it.
-- 23 to 27, then 30, 28 and 29.
+- 23, whose micro half needs no new wire; then 21, 25, 26 and 24.
+- 30, then 27, 29 and 28.
+- 16 and 22, once a Mac target shows them; 14, once a real login shows it.
 - 2, with the 1.0.0 tag.
 - 4, 5 and 6 after it, each when its upstream allows.
 
@@ -95,13 +95,20 @@ Linux container, so no suite met a real Mac target.
 
 ### 21. ls colors where only -G does (S)
 
-`_HI_LS_OPTS` tries `--color=auto` alone (`common/aliases.sh`). FreeBSD's `ls`,
-and macOS's before about 13 (not checked), color with `-G`; GNU's `-G` is "no
-group", so it can be tried only after `--color` fails and only on Darwin or
-FreeBSD.
+`_HI_LS_OPTS` tries `--color=auto` alone (`common/aliases.sh`), so an `ls` that
+colors only with `-G` gets none. GNU's `-G` is "no group", so it can be tried
+only after `--color` fails, and only on Darwin.
 
-- **Do:** fall back to `-G` there.
-- **Ticks when:** the `ls` alias colors on FreeBSD and leaves GNU's alone.
+- **Found:** FreeBSD's `ls` took `--color=when` in 12.0 (its release notes;
+  review D16741), and its man page now has `-G` as `--color=auto` with
+  `CLICOLOR` set, so the existing probe likely colors on every supported
+  FreeBSD already. Current macOS takes `--color=auto` too (its man page);
+  which macOS release first did is not found. OpenBSD's `ls` has no color.
+  What is left may be macOS releases before that one alone.
+- **Do:** on Darwin, fall back to `-G` where `--color` fails; check FreeBSD's
+  `--color` probe in `tests/bsd_vm.sh`.
+- **Ticks when:** the `ls` alias colors on FreeBSD and on a macOS whose `ls`
+  takes `-G` alone, and leaves GNU's alone.
 
 ### 22. Package rows that warn on a stock system are plain rows (S)
 
@@ -114,7 +121,8 @@ Arch. Both groups are off by default, so this reaches whoever turns them on.
   alternative, which hi names a box by without it, so `base` stays silent.
   `header_check`'s `test_shipped_rows_raise_no_alarm_on_a_stock_box` passes
   for the three rows; no real Mac or `fedora` container has run the check,
-  and whether one lacks another of `base`'s required tools is not checked.
+  and whether one lacks another of `base`'s required tools is not checked:
+  the Fedora container kickstart's package list could not be fetched.
 - **Ticks when:** a stock Mac and a `fedora` container raise no alarm under
   `useful base`.
 
@@ -144,6 +152,9 @@ an account or an upstream review that lands when it lands.
 
 `docs/tldr.md` matches `docs/hi.1` and upstream style.
 
+- **Found:** tldr-pages has no `pages/common/hi.md` or `pages/linux/hi.md`
+  (GitHub's contents API answers 404), so the name is free; its `pages.hi/`
+  is the Hindi translations, not a command.
 - **Do:** open the PR against tldr-pages.
 - **Ticks when:** merged.
 
@@ -152,6 +163,11 @@ an account or an upstream review that lands when it lands.
 Registration is closed to new accounts, so `publish-external.yml`'s `aur` job
 is written but unexercised.
 
+- **Found:** registration reopened in July 2026, with mandatory email
+  verification, and closed again from September over automated sign-ups. The
+  AUR's notice says there is no manual queue and asks that nothing retry the
+  page by script; a reopening is announced on aur-general and the Arch news
+  feed. No date is given.
 - **When it reopens:** register, add `AUR_SSH_KEY` as a repository secret, and
   push each package once by hand ([RELEASING.md](RELEASING.md#aur)), then make
   `aur` run from the release itself, with nothing to dispatch.
@@ -163,6 +179,11 @@ is written but unexercised.
 The flake in this repository is the nix channel until then
 ([RELEASING.md](RELEASING.md#channels-weighed-and-not-shipped)).
 
+- **Found:** nixpkgs has no `pkgs/by-name/sa/say-hi` (contents API 404). Its
+  `pkgs/README.md` puts a new package at
+  `pkgs/by-name/<two-letter prefix>/<name>/package.nix`, requires
+  `meta.maintainers`, and asks for `meta.mainProgram` as a literal string
+  (`"hi"`) where one executable is the main one.
 - **Do:** open the package PR against nixpkgs, with a maintainer entry.
 - **Ticks when:** merged, and one release's bump has landed through the usual
   update bot or by hand.
@@ -175,42 +196,76 @@ A theme of your own is a file under `helix/themes/` or `micro/colorschemes/`,
 which stay home while the configs that name them ride; kak's colors and
 zellij's themes already ride as a directory.
 
+- **Found:** micro reads `*.micro` files from `<ConfigDir>/colorschemes`
+  (`internal/config/rtfiles.go`), and `-config-dir` sets `ConfigDir` over
+  `MICRO_CONFIG_HOME` and `XDG_CONFIG_HOME` (`config.go`), so the existing
+  `flagdir:` wire reaches a `micro/colorschemes/` member as it stands; its
+  `syntax/` directory rides the same way. Helix looks for themes in
+  `<config dir>/themes`, then each runtime directory's `themes/` (PR 5411),
+  and `-c` names the config file alone, so a theme needs the `xdg:` wire
+  `languages.toml` already has. Whether helix's config dir honors
+  `XDG_CONFIG_HOME` on macOS (the `etcetera` crate's choice) is not checked.
 - **Do:** a directory member for each in `config/plugins`.
 - **Ticks when:** a target's helix and micro open on a theme of your own.
 
 ### 24. lsd's config rides (S)
 
 The package check takes lsd as eza's alternative, but no plugin carries its
-`config.yaml` and `colors.yaml`. Whether lsd takes a config path by flag is not
-checked; the `xdg:` wire is the fallback.
+`config.yaml` and `colors.yaml`.
 
+- **Found:** lsd reads `config.yaml`, `colors.yaml` and `icons.yaml` from
+  `$XDG_CONFIG_HOME/lsd` or `~/.config/lsd`, on macOS too, any of the three
+  alone (its README), and takes `--config-file <path>`; which release added
+  the flag is not found. Its source says the search paths serve the config
+  and the theme files alike, and does not show `colors.yaml` read beside a
+  `--config-file` path, so the `xdg:` wire is the one sure to reach all three.
 - **Do:** a `[cli.lsd]` plugin.
 - **Ticks when:** lsd on a target lists with your config's colors and layout.
 
 ### 25. htop's and btop's configs ride (S)
 
-htop reads `$HTOPRC` and writes its config back on exit, into the session's
-tree; btop's `btop.conf` has no variable known here. Neither is checked
-against the tool.
+htop and btop keep their layout in a config file, which stays home.
 
-- **Do:** a plugin each, btop's on the `xdg:` wire if it has no flag.
+- **Found:** htop 3.5.3's man page: it reads `~/.config/htop/htoprc`, else
+  `/etc/htoprc`; `$HTOPRC` names another; and it overwrites the file on a
+  clean exit, so a target's htop writes into the session's tree and nothing
+  comes home. btop 1.4.8 takes `-c, --config <file>` and `--themes-dir <dir>`
+  (its `--help`); which release added them is not checked.
+- **Do:** a plugin each: htop's on `env:HTOPRC`, btop's on `flag:btop -c`,
+  with its themes on `--themes-dir`.
 - **Ticks when:** both open on your layout on a target.
 
 ### 26. less's key bindings ride (S)
 
-The `env` plugin carries `LESS`, but not a `lesskey` file, which less reads
-through `LESSKEYIN` (from less 582, not checked).
+The `env` plugin carries `LESS`, but not a `lesskey` file.
 
-- **Do:** a plugin for the `lesskey` source file.
+- **Found:** less 710's man page: `$LESSKEYIN` names the source file, else
+  `$XDG_CONFIG_HOME/lesskey`, `~/.config/lesskey` or `~/.lesskey`; less reads
+  the source directly from version 582, and before it needed `lesskey` to
+  compile a binary file. A target's older less ignores the source file, so
+  the plugin helps from 582 on; which distributions ship an older less is not
+  checked. `LESSKEY_CONTENT` takes the bindings inline.
+- **Do:** a plugin for the `lesskey` source file, on `env:LESSKEYIN`.
 - **Ticks when:** a key bound in your lesskey works in a target's less.
 
-### 27. psql's, sqlite's and tig's rc files ride (S)
+### 27. psql's, sqlite's and tig's rc files ride (M)
 
-`~/.psqlrc` (`$PSQLRC`), `~/.sqliterc` (`sqlite3 -init`) and `~/.tigrc`
-(`$TIGRC_USER`) are plain config files, for the tools people reach a server's
-data and history with.
+`~/.psqlrc`, `~/.sqliterc` and `~/.tigrc` set up the tools people reach a
+server's data and history with, and stay home. psql's and tig's can pull in
+other files, so each needs an include-scan dialect of its own.
 
-- **Do:** a plugin each, `conf` dialect.
+- **Found:** psql reads `~/.psqlrc` or `$PSQLRC`, preferring a version's
+  `~/.psqlrc-19` or `~/.psqlrc-19.0`, after the system `psqlrc`, and `-X`
+  skips both (its docs). sqlite3 3.55 takes `-init FILENAME` (its `-help`);
+  that it reads `~/.sqliterc` by default is not in its man page or `-help`
+  here, so not checked. tig reads `$TIGRC_USER`, else
+  `$XDG_CONFIG_HOME/tig/config`, `~/.config/tig/config` or `~/.tigrc`, and a
+  `source` line includes another file (its tig(1) and tigrc(5)). A psqlrc's
+  backslash commands and a tigrc's `source` reach other files, so neither is
+  plain `conf`: each wants the include scan.
+- **Do:** a plugin each: `env:PSQLRC`, `flag:sqlite3 -init`,
+  `env:TIGRC_USER`, with a `pack.sh` dialect for psql's `\i` and `\ir` and
+  tig's `source`.
 - **Ticks when:** each tool on a target opens on your rc.
 
 ### 28. A fish user's own functions ride (M)
@@ -220,6 +275,12 @@ lines in `conf.d/`; only an sh-style `~/.aliases` rides today. A functions
 directory can hold a whole plugin manager's output, so it needs the include
 scan and a size bound.
 
+- **Found:** fisher lists its plugins in `$__fish_config_dir/fish_plugins`
+  (its README) and each plugin's files in a universal variable
+  `_fisher_<plugin>_files`, with the plugins in `_fisher_plugins`
+  (`functions/fisher.fish`). Universal variables live in `fish_variables`,
+  which `pack.sh` already reads for tide, so a fisher file can be told from
+  one of yours by name. Other managers (oh-my-fish, fundle) are not checked.
 - **Do:** the functions a user wrote (not a manager's) as a fish-dialect
   member, scanned as `config.fish` is.
 - **Ticks when:** a function of your own runs in a target's fish, and a
@@ -230,8 +291,15 @@ scan and a size bound.
 zsh-autosuggestions and zsh-syntax-highlighting are distribution packages
 (and Homebrew formulae) that a fresh account's rc may not load. Sourcing the
 installed copy, as the framework loaders do, is not a plugin manager's
-bootstrap: nothing is fetched. The paths per distribution are not checked.
+bootstrap: nothing is fetched.
 
+- **Found:** each package installs `<name>.zsh` at
+  `/usr/share/zsh/plugins/<name>/` on Arch (`pacman -Ql`) and Alpine
+  (pkgs.alpinelinux.org), at `/usr/share/<name>/` on Debian
+  (packages.debian.org) and Fedora (packages.fedoraproject.org), and at
+  `$HOMEBREW_PREFIX/share/<name>/` under Homebrew (its caveats).
+  zsh-syntax-highlighting has to be sourced last. openSUSE, Gentoo and Nix
+  are not checked.
 - **Do:** source each from where its package installs it, when the target's
   rc has not.
 - **Ticks when:** a target with both packaged and an empty `~/.zshrc` gets
@@ -244,6 +312,16 @@ configs hold credentials; `~/.ssh/config` is wrong on the far end;
 `PYTHONSTARTUP` and `.gdbinit` run code the include scan cannot read. Each is
 a request waiting to be written.
 
+- **Found:** curl reads `$CURL_HOME/.curlrc`, `$XDG_CONFIG_HOME/curlrc`
+  (from 7.73.0) or `~/.curlrc`, with no variable naming the file itself, and
+  its lines are any option, `user` and `header` among them (curl 8.24's man
+  page). wget reads `$WGETRC`, else `~/.wgetrc` (GNU's manual). npm requires
+  `_auth`, `_authToken`, `username` and `_password` to be scoped to a
+  registry (`//host/:_authToken`), so a dialect could drop those lines by
+  name (npm's docs). gdb reads `$XDG_CONFIG_HOME/gdb/gdbinit`,
+  `~/.config/gdb/gdbinit` or `~/.gdbinit`, plus a `./.gdbinit`, and runs any
+  command in them (gdb's manual). `~/.netrc`, `~/.my.cnf`, kube's, gh's and
+  ssh's configs are not researched here.
 - **Do:** decide each, with what would make carrying it safe (a dialect that
   drops the credential lines, as git's does); what stays home goes under
   [SUPPORT.md's _Already turned down_](SUPPORT.md#already-turned-down) with
