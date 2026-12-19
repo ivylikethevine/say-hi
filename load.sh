@@ -73,6 +73,26 @@ fi
 # _HI_LOAD_NO_INIT, for install.sh and the suites. GLOSSARY: HI.47
 [ "${_HI_LOAD_NO_INIT:-0}" = 1 ] || _hi_unexport
 
+# _hi_path_extend - the directories a login keeps tools in that a command
+# over ssh may never reach, put at the end of $PATH where they exist: sshd's
+# $PATH and the profile chain above leave out Apple silicon's Homebrew (its
+# shellenv line is a .zprofile's or a config.fish's) and, per distribution, a
+# user's own. The login shell's directory, from an absolute $SHELL, leads.
+# After the target's own, so none stands in for one of its commands; the
+# session shell and `hi <target> <cmd>` inherit them.
+function _hi_path_extend() {
+  local d login="${SHELL:-}"
+  for d in "${login%/*}" /opt/homebrew/bin /usr/local/bin /home/linuxbrew/.linuxbrew/bin \
+    "$HOME/.local/bin" "$HOME/.cargo/bin" "$HOME/.nix-profile/bin" \
+    /nix/var/nix/profiles/default/bin /run/current-system/sw/bin /snap/bin; do
+    case "$d" in /?*) ;; *) continue ;; esac
+    case ":$PATH:" in *":$d:"*) continue ;; esac
+    [ ! -d "$d" ] || PATH="$PATH:$d"
+  done
+  return 0
+}
+[ "${_HI_LOAD_NO_INIT:-0}" = 1 ] || _hi_path_extend
+
 # The overlay's bin/ (GLOSSARY: HI.58), last on $PATH so nothing in it stands
 # in for a command of the target's. Set here, where `hi <target> <cmd>` and
 # the session shell both inherit it.

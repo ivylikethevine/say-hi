@@ -19,6 +19,7 @@ in the list below, and nothing else is ever done to this file.
 
 From the roadmap:
 
+- A session finds a shell or an editor in `~/.local/bin`, `~/.cargo/bin`, a Nix profile, `/snap/bin` or your login shell's own directory, which the `$PATH` of a command over ssh leaves out, and keeps them at the end of its `$PATH`.
 - hi's lines in your rc files and `settings.sh` stay its own after shfmt has run over them: an install and `hi --doctor` read a realigned or split line as current, and an uninstall takes a split one whole, the macOS `~/.bash_profile` lines included.
 - A session that holds its tree and drops before its watcher started takes the tree with it, where it was left on the target under a claim naming no watcher.
 - A session's exit, the test harness and the dev scripts signal a process only while it is still theirs: `_hi_signal` refuses a target of 1 or below and a number some other process has since taken, and the tape fixtures' `pkill -f` is gone.
