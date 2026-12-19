@@ -20,7 +20,7 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 - **Not done or not run:** 14 waits on a real login; 16 on an Apple silicon
   Mac target; 22 on a real Mac and a `fedora` container; 23 on a target
   opening on a carried theme; 24 to 26 on a target; 21
-  and 27 to 30 are researched, not started; 2 on the 1.0.0 tag; 4 to 6 on an upstream account
+  and 27 to 30 are researched, not started; 31 to 38 are not started; 2 on the 1.0.0 tag; 4 to 6 on an upstream account
   or review. Not recorded as run: the ci group over the stall guard's KILL
   fix and the drop of a held tree with no watcher (`common/core.sh`,
   `load.sh`). Not run here: the e2e and backends groups over the shfmt 3.15.0
@@ -38,6 +38,7 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 ## Order of work
 
 - 24, 25 and 26, once a target opens each tool on a carried config; 23, once a target opens on a carried theme; then 21.
+- 31 and 32, then 37, 33, 36, 35, 34 and 38.
 - 30, then 27, 29 and 28.
 - 16 and 22, once a Mac target shows them; 14, once a real login shows it.
 - 2, with the 1.0.0 tag.
@@ -103,9 +104,11 @@ only after `--color` fails, and only on Darwin.
 - **Found:** FreeBSD's `ls` took `--color=when` in 12.0 (its release notes;
   review D16741), and its man page now has `-G` as `--color=auto` with
   `CLICOLOR` set, so the existing probe likely colors on every supported
-  FreeBSD already. Current macOS takes `--color=auto` too (its man page);
-  which macOS release first did is not found. OpenBSD's `ls` has no color.
-  What is left may be macOS releases before that one alone.
+  FreeBSD already. Apple's `ls` takes `--color` from macOS 12: `ls/ls.c` in
+  apple-oss-distributions/file_cmds has its `COLOR_OPT` at
+  `file_cmds-352.40.6`, which macOS 12.1 ships, and not at
+  `file_cmds-321.40.3` (macOS 11). OpenBSD's `ls` has no color. What is left
+  is macOS 11 and older, which Apple no longer patches.
 - **Do:** on Darwin, fall back to `-G` where `--color` fails; check FreeBSD's
   `--color` probe in `tests/bsd_vm.sh`.
 - **Ticks when:** the `ls` alias colors on FreeBSD and on a macOS whose `ls`
@@ -123,9 +126,32 @@ Arch. Both groups are off by default, so this reaches whoever turns them on.
   `header_check`'s `test_shipped_rows_raise_no_alarm_on_a_stock_box` passes
   for the three rows; no real Mac or `fedora` container has run the check,
   and whether one lacks another of `base`'s required tools is not checked:
-  the Fedora container kickstart's package list could not be fetched.
+  the Fedora container kickstart's package list (Koji's Fedora-Container-Base
+  builds hold it) could not be fetched, and older `fedora:latest` Dockerfiles
+  install `openssh` themselves.
 - **Ticks when:** a stock Mac and a `fedora` container raise no alarm under
   `useful base`.
+
+### 31. fzf takes your options below 0.47 (M)
+
+fzf reads `$FZF_DEFAULT_OPTS_FILE` from 0.47.0, and Ubuntu 22.04 and 24.04
+and Debian 12 ship older ones ([COMPAT-MATRIX-V1.md](COMPAT-MATRIX-V1.md)), so
+a carried `fzfrc` does nothing there.
+
+- **Do:** where the target's fzf is older, export the file's options as
+  `$FZF_DEFAULT_OPTS`, which every fzf reads, in front of any the target
+  sets.
+- **Ticks when:** an fzf 0.44 target runs with a carried `fzfrc`'s options.
+
+### 32. less takes your lesskey below 582 (M)
+
+less reads a lesskey source file from 582, and RHEL 8 (530) and macOS 15
+(581.2) ship older ones, so a carried `lesskey` does nothing there. An older
+less reads the binary file its own `lesskey` program compiles.
+
+- **Do:** where the target's less is older and has `lesskey`, compile the
+  carried source into the session's tree and point `$LESSKEY` at it.
+- **Ticks when:** a key bound in a carried lesskey works in RHEL 8's less.
 
 ## On hold
 
@@ -204,8 +230,10 @@ zellij's themes already ride as a directory.
   `syntax/` directory rides the same way. Helix looks for themes in
   `<config dir>/themes`, then each runtime directory's `themes/` (PR 5411),
   and `-c` names the config file alone, so a theme needs the `xdg:` wire
-  `languages.toml` already has. Whether helix's config dir honors
-  `XDG_CONFIG_HOME` on macOS (the `etcetera` crate's choice) is not checked.
+  `languages.toml` already has. Helix's config dir is the `etcetera` crate's
+  `choose_base_strategy()`, which is `Xdg` everywhere but Windows, and whose
+  `config_dir` takes an absolute `$XDG_CONFIG_HOME` (docs.rs), so the wire
+  reaches macOS too.
 - **Done, unticked:** `config/plugins` has a `helix/themes/` member on the
   `xdg:` wire and a `micro/colorschemes/` member on micro's own `flagdir:`
   wire, each riding file by file; `payload_home`'s
@@ -258,8 +286,11 @@ The `env` plugin carries `LESS`, but not a `lesskey` file.
   `$XDG_CONFIG_HOME/lesskey`, `~/.config/lesskey` or `~/.lesskey`; less reads
   the source directly from version 582, and before it needed `lesskey` to
   compile a binary file. A target's older less ignores the source file, so
-  the plugin helps from 582 on; which distributions ship an older less is not
-  checked. `LESSKEY_CONTENT` takes the bindings inline.
+  the plugin helps from 582 on. Repology: RHEL 8 and its rebuilds ship 530,
+  Debian 11 and Ubuntu 20.04 551, Amazon Linux 2 458, all older; Debian 12,
+  Ubuntu 22.04 and 24.04 and RHEL 9 ship 590, Debian 13 668, Alpine,
+  FreeBSD and Homebrew 710. macOS's own less is not listed there.
+  `LESSKEY_CONTENT` takes the bindings inline.
 - **Done, unticked:** `[cli.less]` on `env:LESSKEYIN`, from `$LESSKEYIN`,
   `$XDG_CONFIG_HOME/lesskey` or `~/.lesskey`, as written: its `#command` and
   `#env` lines are sections, which a comment strip would take. The same
@@ -275,9 +306,11 @@ other files, so each needs an include-scan dialect of its own.
 
 - **Found:** psql reads `~/.psqlrc` or `$PSQLRC`, preferring a version's
   `~/.psqlrc-19` or `~/.psqlrc-19.0`, after the system `psqlrc`, and `-X`
-  skips both (its docs). sqlite3 3.55 takes `-init FILENAME` (its `-help`);
-  that it reads `~/.sqliterc` by default is not in its man page or `-help`
-  here, so not checked. tig reads `$TIGRC_USER`, else
+  skips both (its docs); its `\i` and `\ir` read another file and `\!` runs
+  a shell command. sqlite3 3.55 reads `$XDG_CONFIG_HOME/sqlite3/sqliterc`,
+  else `~/.config/sqlite3/sqliterc`, else `~/.sqliterc` (its man page), and
+  `-init FILENAME` takes one more; older releases read `~/.sqliterc` alone,
+  and its forum has floated deprecating that read. tig reads `$TIGRC_USER`, else
   `$XDG_CONFIG_HOME/tig/config`, `~/.config/tig/config` or `~/.tigrc`, and a
   `source` line includes another file (its tig(1) and tigrc(5)). A psqlrc's
   backslash commands and a tigrc's `source` reach other files, so neither is
@@ -299,7 +332,10 @@ scan and a size bound.
   `_fisher_<plugin>_files`, with the plugins in `_fisher_plugins`
   (`functions/fisher.fish`). Universal variables live in `fish_variables`,
   which `pack.sh` already reads for tide, so a fisher file can be told from
-  one of yours by name. Other managers (oh-my-fish, fundle) are not checked.
+  one of yours by name. oh-my-fish keeps its packages under its own path and
+  `$OMF_CONFIG` (`~/.config/omf`), and adds one snippet to `conf.d/`; fundle
+  keeps plugins in `~/.config/fish/fundle` and puts their `functions/` on
+  `fish_function_path` (each README), so neither writes into `functions/`.
 - **Do:** the functions a user wrote (not a manager's) as a fish-dialect
   member, scanned as `config.fish` is.
 - **Ticks when:** a function of your own runs in a target's fish, and a
@@ -317,8 +353,13 @@ bootstrap: nothing is fetched.
   (pkgs.alpinelinux.org), at `/usr/share/<name>/` on Debian
   (packages.debian.org) and Fedora (packages.fedoraproject.org), and at
   `$HOMEBREW_PREFIX/share/<name>/` under Homebrew (its caveats).
-  zsh-syntax-highlighting has to be sourced last. openSUSE, Gentoo and Nix
-  are not checked.
+  zsh-syntax-highlighting has to be sourced last. Nix installs
+  `share/zsh/plugins/<name>/` with a `share/<name>` link to it (nixpkgs'
+  `package.nix`), so a profile's `~/.nix-profile/share/...` has both forms.
+  openSUSE ships from the OBS project `shells:zsh-users`, whose spec's
+  install path is not checked. Gentoo has no package in its main tree; the
+  GURU and other overlays use `/usr/share/zsh/site-contrib/<name>/` or
+  `/usr/share/zsh/site-functions/`.
 - **Do:** source each from where its package installs it, when the target's
   rc has not.
 - **Ticks when:** a target with both packaged and an empty `~/.zshrc` gets
@@ -339,13 +380,83 @@ a request waiting to be written.
   registry (`//host/:_authToken`), so a dialect could drop those lines by
   name (npm's docs). gdb reads `$XDG_CONFIG_HOME/gdb/gdbinit`,
   `~/.config/gdb/gdbinit` or `~/.gdbinit`, plus a `./.gdbinit`, and runs any
-  command in them (gdb's manual). `~/.netrc`, `~/.my.cnf`, kube's, gh's and
-  ssh's configs are not researched here.
+  command in them (gdb's manual). `~/.netrc` is `machine`, `login` and
+  `password` tokens, named by `$NETRC` or `--netrc-file` (everything.curl.dev):
+  its purpose is the credential. `~/.my.cnf`'s `[client]` group holds
+  `password=`, and `!include` and `!includedir` pull in other files (MySQL's
+  manual). kubectl merges the files `$KUBECONFIG` lists, else
+  `~/.kube/config`, which hold tokens, client certificates and `exec`
+  plugins (kubernetes.io). gh keeps its files in `$GH_CONFIG_DIR`, else
+  `$XDG_CONFIG_HOME/gh` (gh's manual). ssh_config's `IdentityFile` and
+  `Include` name local paths, and `ProxyCommand` and `LocalCommand` run
+  commands (ssh_config(5)).
 - **Do:** decide each, with what would make carrying it safe (a dialect that
   drops the credential lines, as git's does); what stays home goes under
   [SUPPORT.md's _Already turned down_](SUPPORT.md#already-turned-down) with
   its reason.
 - **Ticks when:** each has a plugin or a turned-down entry.
+
+### 33. A plugin says the tool version its files need (M)
+
+A carried config the target's tool is too old to read is ignored without a
+word: eza's `theme.yml` before 0.19.2 (Ubuntu 24.04), lsd's `colors.yaml`
+before 1.0 or 1.1 (Debian 12), and the fzf and less cases 31 and 32 work
+around.
+
+- **Do:** a plugin key such as `needs = "eza 0.19.2"`, which the session
+  checks against the tool's `--version` and `hi --doctor` reports, naming the
+  file that went unread.
+- **Ticks when:** a target whose eza is older than a plugin's `needs` says so
+  in `hi --doctor`, and the suites cover the version compare.
+
+### 34. A target suite runs on the oldest releases in support (M)
+
+The target suites run on Debian and Alpine images; none on RHEL 8, whose zsh
+5.5.1 is hi's floor and whose tmux is 2.7, nor on Ubuntu 22.04 or openSUSE
+Leap 16.0.
+
+- **Do:** a target case set on a Rocky 8 image, then Ubuntu 22.04 and Leap
+  16.0, each a row in CI's target matrix.
+- **Ticks when:** CI's target suites pass on all three.
+
+### 35. The multiplexers' floors for kept sessions (S)
+
+RHEL 8 ships tmux 2.7, and macOS 14, 15 and 26 ship screen 4.0.3; what
+`hi --keep` asks of each multiplexer has no lowest version written down.
+
+- **Do:** find the lowest tmux, screen and zellij that `hi --keep` works on,
+  from their changelogs and a run, and write each into
+  [COMPATIBILITY.md](COMPATIBILITY.md), or guard below it.
+- **Ticks when:** each has a stated floor that a suite or a guard holds.
+
+### 36. The other plugin tools' floors (S)
+
+[COMPAT-MATRIX-V1.md](COMPAT-MATRIX-V1.md) names no floor for neovim, kakoune,
+micro, starship, zoxide (Ubuntu 22.04 and Debian 12 ship 0.4.3), atuin,
+direnv or mise.
+
+- **Do:** read each tool's changelog for the version that first takes what
+  its plugin uses (neovim's `init.lua`, zoxide's `init {shell}`), and record
+  it in the matrix's next version.
+- **Ticks when:** each has a floor or a finding that none applies.
+
+### 37. lsd's colors.yaml floor is settled (S)
+
+lsd's third-party themes disagree on whether `theme: custom` and
+`colors.yaml` arrived in 1.0.0 or 1.1.0, which decides Ubuntu 24.04's lsd.
+
+- **Do:** read lsd's changelog for 1.0.0 and 1.1.0.
+- **Ticks when:** the floor is one version, cited.
+
+### 38. A script regenerates the compatibility matrix (S)
+
+[COMPAT-MATRIX-V1.md](COMPAT-MATRIX-V1.md) took some forty page reads by hand;
+Repology's API answers the same per project, from a shell that reaches it.
+
+- **Do:** a script under `tests/scratch/` that reads Repology's API and
+  Apple's plists for the matrix's tools and releases, and prints the tables,
+  run from the maintainer's shell.
+- **Ticks when:** it writes the next version's tables.
 
 ## Decisions
 

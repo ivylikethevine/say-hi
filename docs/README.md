@@ -13,6 +13,7 @@ below, and other pages link to it.
 | [Integrations](INTEGRATIONS.md)                                              | prompt programs, multiplexers, bat, eza, git, and the rest |
 | [Colors](COLORS.md)                                                          | host colors, tags, schemes, the package check              |
 | [Compatibility](COMPATIBILITY.md)                                            | supported targets, OSes, and shells, and what is not       |
+| [Compatibility matrix, v1](COMPAT-MATRIX-V1.md)                              | each LTS release's tool versions, read once                |
 | [Packaging](PACKAGING.md)                                                    | install channels and verifying a download                  |
 | [Changelog](CHANGELOG.md)                                                    | what each release changed                                  |
 | [Troubleshooting](TROUBLESHOOTING.md)                                        | symptoms and fixes                                         |
