@@ -214,11 +214,7 @@ function _hi_ssh_client_pids() {
 # earlier case) can't be matched by mistake.
 function _hi_ssh_ctl_path() {
   local args
-  if [ -r "/proc/$1/cmdline" ]; then
-    args="$(tr '\0' ' ' <"/proc/$1/cmdline")"
-  else
-    args="$(ps -ww -o args= -p "$1" 2>/dev/null)"
-  fi
+  _hi_proc_field "$1" command args || :
   printf '%s' "$args" | grep -oE 'ControlPath=[^[:space:]]+' | head -1 | cut -d= -f2-
 }
 

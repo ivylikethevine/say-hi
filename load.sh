@@ -96,9 +96,7 @@ function clean_all() {
   # the tree's watcher (_hi_tree_watch), which takes its own sleep with it
   [ -z "${_hi_tree_watch_pid:-}" ] || _hi_signal TERM "$_hi_tree_watch_pid" "$$"
   # a kept session's timeout watcher, by process group: its `sleep` goes too
-  if [ -n "${_hi_keep_watch_pid:-}" ]; then
-    _hi_signal TERM "-$_hi_keep_watch_pid" "$$" || _hi_signal TERM "$_hi_keep_watch_pid" "$$"
-  fi
+  [ -z "${_hi_keep_watch_pid:-}" ] || _hi_signal TERM "-$_hi_keep_watch_pid" "$$"
   _hi_clean_tree
   _hi_clean_rc_dir
   # an owner pane is its session: the panes opened beside it run on this

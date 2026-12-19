@@ -808,24 +808,28 @@ function test_signal_skips_an_ended_process() {
 }
 
 # a live process is signalled for the owner it descends from, or for text its
-# command line holds, and refused for any other
+# command line holds, and refused for any other: <other> leads a group of its
+# own, which this suite's group, <mine>'s, is not
 function test_signal_reaches_only_its_own() {
   local mine other why=""
   sleep 300 &
   mine=$!
-  sleep 300 &
-  other=$!
+  other="$(
+    set -m
+    sleep 300 >/dev/null 2>&1 &
+    printf '%s' "$!"
+  )" 2>/dev/null
   # a fork holds bash's own command line until its exec
   _hi_poll_bool 50 0.1 _hi_signal 0 "$other" 'sleep 300' || why+="$other never ran sleep 300; "
-  ! _hi_signal TERM "$mine" "$other" || why+="signalled $mine for $other, which is not its parent; "
+  ! _hi_signal TERM "$mine" "$other" || why+="signalled $mine for $other, in no group or line of descent of its; "
   ! _hi_signal TERM "$other" no-such-command || why+="signalled $other for a command line it does not hold; "
   _hi_signal TERM "$other" 'sleep 300' || why+="refused $other, whose command line is sleep 300; "
   _hi_signal TERM "$mine" "$$" || why+="refused $mine, a descendant of $$; "
   [ -z "$why" ] || why+="the processes then: $(_hi_proc_table "$$")"
-  # this case's own, not reaped yet, so the numbers are still theirs: a guard
-  # that sent nothing leaves no sleep behind
-  kill "$mine" "$other" 2>/dev/null || :
-  wait "$mine" "$other" 2>/dev/null || :
+  # a guard that sent nothing leaves no sleep behind
+  _hi_signal KILL "$mine" "$$" || :
+  _hi_signal KILL "$other" 'sleep 300' || :
+  wait "$mine" 2>/dev/null || :
   [ -z "$why" ] || _hi_because "$why"
 }
 

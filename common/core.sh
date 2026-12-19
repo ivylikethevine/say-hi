@@ -671,59 +671,62 @@ function _hi_du_size() {
   printf '%s\n' "${_hi_ds_out%%[[:space:]]*}"
 }
 
-# _hi_proc_field <pid> ppid|pgid|cmd <outvar> - one fact of a process, empty
-# and false when there is none: /proc with no fork where there is one (Linux,
-# busybox, Git Bash), else ps (macOS, the BSDs)
+# _hi_proc_field <pid> command|ids <outvar> - a process's command line, or its
+# "<ppid> <pgid>"; empty and false when there is none. /proc with no fork
+# where there is one (Linux, busybox, Git Bash), else ps (macOS, the BSDs).
 function _hi_proc_field() {
   local _hi_pf_v="" _hi_pf_a=""
-  if [ -r "/proc/$1/stat" ] && [ "$2" = cmd ]; then
+  if [ ! -r "/proc/$1/stat" ]; then
+    if [ "$2" = command ]; then
+      _hi_pf_v="$(ps -ww -o command= -p "$1" 2>/dev/null)" || _hi_pf_v=""
+    else
+      _hi_pf_v="$(ps -o ppid= -o pgid= -p "$1" 2>/dev/null)" || _hi_pf_v=""
+      _hi_pf_v="${_hi_pf_v#"${_hi_pf_v%%[0-9]*}"}"
+    fi
+  elif [ "$2" = command ]; then
     while IFS= read -r -d '' _hi_pf_a || [ -n "$_hi_pf_a" ]; do _hi_pf_v+="$_hi_pf_a "; done <"/proc/$1/cmdline"
     _hi_pf_v="${_hi_pf_v% }"
-  elif [ -r "/proc/$1/stat" ]; then
+  elif read -r _hi_pf_v <"/proc/$1/stat"; then
     # past the name in parentheses: the state, the ppid, the pgid
-    read -r _hi_pf_v <"/proc/$1/stat" || _hi_pf_v=""
     _hi_pf_v="${_hi_pf_v##*) }"
     _hi_pf_v="${_hi_pf_v#* }"
-    [ "$2" = ppid ] || _hi_pf_v="${_hi_pf_v#* }"
-    _hi_pf_v="${_hi_pf_v%% *}"
-  else
-    [ "$2" != cmd ] || _hi_pf_a='command'
-    _hi_pf_v="$(ps -o "${_hi_pf_a:-$2}=" -p "$1" 2>/dev/null)" || _hi_pf_v=""
-    [ "$2" = cmd ] || _hi_pf_v="${_hi_pf_v//[!0-9]/}"
+    _hi_pf_a="${_hi_pf_v#* }"
+    _hi_pf_v="${_hi_pf_v%% *} ${_hi_pf_a%% *}"
   fi
   printf -v "$3" '%s' "$_hi_pf_v"
   [ -n "$_hi_pf_v" ]
 }
 
-# _hi_signal <signal> <pid> <owner> - <signal> to <pid> (-<pid>: its process
-# group) only while it is still the process meant, and false with nothing
-# sent otherwise. <pid> is above 1. A number <owner>, above 1, has <pid> as a
-# descendant or in the group it leads; any other <owner> is text <pid>'s
-# command line holds. Every signal the tree sends a process it did not just
-# start goes through here.
+# _hi_signal <signal> <pid> <owner> - <signal> to <pid> only while it is still
+# the process meant, false with nothing sent otherwise; -<pid> is the group
+# <pid> leads, else <pid> alone. <pid> and a number <owner> are above 1. A
+# number <owner> has <pid> in its own process group or its owner's, or as a
+# descendant; any other <owner> is text <pid>'s command line holds. Every
+# signal the tree sends a process it did not just start goes through here.
 function _hi_signal() {
-  local _hi_sg_t="${2#-}" _hi_sg_p="" _hi_sg_n=0
-  case "$_hi_sg_t" in '' | 0* | *[!0-9]*) return 1 ;; esac
-  case "$3" in '' | 0* | -*) return 1 ;; esac
-  [ "$_hi_sg_t" -gt 1 ] || return 1
+  local _hi_sg_t="${2#-}" _hi_sg_v _hi_sg_o _hi_sg_p _hi_sg_g
+  case "$_hi_sg_t" in '' | 0* | 1 | *[!0-9]*) return 1 ;; esac
+  case "$3" in '' | 0* | 1 | -*) return 1 ;; esac
+  _hi_proc_field "$_hi_sg_t" ids _hi_sg_v || return 1
+  _hi_sg_p="${_hi_sg_v%% *}" _hi_sg_g="${_hi_sg_v##* }"
   case "$3" in
   *[!0-9]*)
-    _hi_proc_field "$_hi_sg_t" cmd _hi_sg_p || return 1
-    case "$_hi_sg_p" in *"$3"*) ;; *) return 1 ;; esac
+    _hi_proc_field "$_hi_sg_t" command _hi_sg_v || return 1
+    case "$_hi_sg_v" in *"$3"*) ;; *) return 1 ;; esac
     ;;
+  "$_hi_sg_g" | "$_hi_sg_p") ;;
   *)
-    [ "$3" -gt 1 ] || return 1
-    _hi_proc_field "$_hi_sg_t" pgid _hi_sg_p || return 1
-    if [ "$_hi_sg_p" != "$3" ]; then
-      _hi_sg_p="$_hi_sg_t"
-      while _hi_proc_field "$_hi_sg_p" ppid _hi_sg_p && [ "$_hi_sg_p" != "$3" ]; do
-        [ "$_hi_sg_p" -gt 1 ] && [ $((_hi_sg_n += 1)) -lt 64 ] || return 1
+    # the owner's group, else up the parents to the owner
+    _hi_proc_field "$3" ids _hi_sg_o || :
+    [ "$_hi_sg_g" = "${_hi_sg_o##* }" ] ||
+      until [ "$_hi_sg_p" = "$3" ]; do
+        [ "$_hi_sg_p" -gt 1 ] && _hi_proc_field "$_hi_sg_p" ids _hi_sg_v || return 1
+        _hi_sg_p="${_hi_sg_v%% *}"
       done
-      [ "$_hi_sg_p" = "$3" ] || return 1
-    fi
     ;;
   esac
-  kill "-$1" -- "${2%%[0-9]*}$_hi_sg_t" 2>/dev/null
+  [ "$2" = "$_hi_sg_t" ] || [ "$_hi_sg_g" != "$_hi_sg_t" ] || _hi_sg_t="-$_hi_sg_t"
+  kill "-$1" -- "$_hi_sg_t" 2>/dev/null
 }
 
 # _hi_prompt_escape <outvar> <escape> - a prompt escape expanded by the

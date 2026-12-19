@@ -238,12 +238,11 @@ function demo_alloc_running() {
   [ -s "$_HI_DEMO_DIR/alloc" ]
 }
 
-# demo_nomad_stop - the dev agent up_nomad started, by its pid file, and only
-# while that number still runs `nomad agent -dev` (_hi_signal). core.sh in a
-# subshell, its tree this checkout's, so nothing it sets reaches the tapes.
+# demo_nomad_stop - the dev agent up_nomad started; core.sh in a subshell, so
+# nothing it sets reaches the tapes
 function demo_nomad_stop() {
   local p=""
-  [ ! -s "$_HI_DEMO_NOMAD_PID" ] || read -r p <"$_HI_DEMO_NOMAD_PID" || :
+  read -r p <"$_HI_DEMO_NOMAD_PID" 2>/dev/null || :
   [ -z "$p" ] || (
     _HI_HOME="${_HI_ROOT%/*}"
     # shellcheck source=/dev/null # core.sh: unfollowed, or its _HI_ROOT
