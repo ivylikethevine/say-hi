@@ -20,7 +20,7 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 - **Not done or not run:** 14 waits on a real login; 16 on an Apple silicon
   Mac target; 22 on a real Mac and a `fedora` container; 23 on a target
   opening on a carried theme; 24 to 26 on a target; 21
-  and 27 to 30 are researched, not started; 31 on an fzf 0.44 target; 32 to 36 and 38 are not
+  and 27 to 30 are researched, not started; 31 on an fzf 0.44 target; 32 on a RHEL 8 target; 33 to 36 and 38 are researched or not
   started; 2 on the 1.0.0 tag; 4 to 6 on an upstream account
   or review. Not recorded as run: the ci group over the stall guard's KILL
   fix and the drop of a held tree with no watcher (`common/core.sh`,
@@ -39,7 +39,7 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 ## Order of work
 
 - 24, 25 and 26, once a target opens each tool on a carried config; 23, once a target opens on a carried theme; then 21.
-- 31 once a target shows it, 32, then 33, 36, 35, 34 and 38.
+- 31 and 32 once a target shows each, then 33, 36, 35, 34 and 38.
 - 30, then 27, 29 and 28.
 - 16 and 22, once a Mac target shows them; 14, once a real login shows it.
 - 2, with the 1.0.0 tag.
@@ -153,8 +153,17 @@ less reads a lesskey source file from 582, and RHEL 8 (530) and macOS 15
 (581.2) ship older ones, so a carried `lesskey` does nothing there. An older
 less reads the binary file its own `lesskey` program compiles.
 
-- **Do:** where the target's less is older and has `lesskey`, compile the
-  carried source into the session's tree and point `$LESSKEY` at it.
+- **Found:** RHEL 8's less 530 package ships `/usr/bin/lesskey`
+  (pkgs.org's file list); Apple's less project builds `less` and `lessecho`
+  alone (its `project.pbxproj`), so macOS 15 has no `lesskey`; and less 710
+  on Arch ships none, so the client cannot compile one either.
+- **Done, unticked:** `load.sh`'s `_hi_lesskey_compile`, once a session where
+  a `lesskey` rode, asks the target's less its version and, below 582 with
+  `lesskey` there, compiles the source to `lesskey.bin` beside it and
+  exports `$LESSKEY`; a source the old `lesskey` refuses is left alone.
+  `load`'s `test_lesskey_is_compiled_for_a_less_before_582` passes; no RHEL 8
+  target has run it.
+  macOS 15's system less stays without your bindings.
 - **Ticks when:** a key bound in a carried lesskey works in RHEL 8's less.
 
 ## On hold
@@ -418,6 +427,9 @@ The target suites run on Debian and Alpine images; none on RHEL 8, whose zsh
 5.5.1 is hi's floor and whose tmux is 2.7, nor on Ubuntu 22.04 or openSUSE
 Leap 16.0.
 
+- **Found:** Docker Hub's `opensuse/leap` has `16.0` and `16.1` tags, and
+  `rockylinux/rockylinux` has `8-ubi-init` and `8-ubi-micro` among its
+  first page of tags; a plain `8` tag there is not checked.
 - **Do:** a target case set on a Rocky 8 image, then Ubuntu 22.04 and Leap
   16.0, each a row in CI's target matrix.
 - **Ticks when:** CI's target suites pass on all three.
@@ -427,6 +439,13 @@ Leap 16.0.
 RHEL 8 ships tmux 2.7, and macOS 14, 15 and 26 ship screen 4.0.3; what
 `hi --keep` asks of each multiplexer has no lowest version written down.
 
+- **Found:** `common/keep.sh` asks tmux for `=`-prefixed exact targets, from
+  tmux 2.1 (its CHANGES, 2015), so RHEL 8's 2.7 meets it; screen for `-ls`,
+  `-x`, `-S` and `-X`, all in 4.0.3; and zellij for
+  `options --session-serialization`, from 0.39.0, and `action list-clients`,
+  from 0.40.1 (its changelog). Third-party reports say zellij 0.44's
+  `list-clients` can answer empty, which `_hi_keep_attached` reads as
+  attached, so such a session never times out.
 - **Do:** find the lowest tmux, screen and zellij that `hi --keep` works on,
   from their changelogs and a run, and write each into
   [COMPATIBILITY.md](COMPATIBILITY.md), or guard below it.
@@ -438,6 +457,13 @@ RHEL 8 ships tmux 2.7, and macOS 14, 15 and 26 ship screen 4.0.3; what
 micro, starship, zoxide (Ubuntu 22.04 and Debian 12 ship 0.4.3), atuin,
 direnv or mise.
 
+- **Found:** neovim reads `init.lua` from 0.5.0 (its v0.5.0 notes, #12235);
+  lazygit reads `$LG_CONFIG_FILE` from v0.30 (its PR #1407 merged before
+  v0.30, after v0.29); kakoune's `$KAKOUNE_CONFIG_DIR` is in Debian
+  bullseye's 2020.01.16 man page; atuin's `$ATUIN_CONFIG_DIR` is in its
+  18.1.0 `atuin info` output. Every release in support ships a version at or
+  past each. micro's, starship's, zoxide's, direnv's and mise's are not
+  checked.
 - **Do:** read each tool's changelog for the version that first takes what
   its plugin uses (neovim's `init.lua`, zoxide's `init {shell}`), and record
   it in the matrix's next version.

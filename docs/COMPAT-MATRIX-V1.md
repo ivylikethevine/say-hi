@@ -133,7 +133,8 @@ Leap's vim was not read: its row sits past what the page fetch returned.
 | lsd  | 1.0.0          | the `lsd` plugin's `colors.yaml` | Debian 12                                              |
 
 On these releases hi carries the file and the tool ignores it, but for fzf,
-whose options hi passes in `$FZF_DEFAULT_OPTS` instead. bash's 3.2,
+whose options hi passes in `$FZF_DEFAULT_OPTS` instead, and for RHEL 8's less,
+whose own `lesskey` compiles the source; macOS ships no `lesskey`. bash's 3.2,
 zsh's 5.5, fish's 3.3 and git's 2.31 are met on every release in support. No
 feature version was checked for neovim, kakoune, micro, starship, zoxide,
 atuin, direnv or mise.

@@ -1004,7 +1004,12 @@ the same variables, and lsd and btop by
 .B $XDG_CONFIG_HOME
 in their aliases. A copy in
 .B ~/.config/say-hi
-is carried instead.
+is carried instead. A target's less before 582 reads no lesskey source, so
+where its own
+.B lesskey
+is there, the source is compiled and
+.B $LESSKEY
+names the result.
 .TP
 .B ~/.p10k.zsh, ~/.zshrc, ~/.bashrc, ~/.config/fish/fish_variables
 read for the prompt programs a target is handed: powerlevel10k's config, the

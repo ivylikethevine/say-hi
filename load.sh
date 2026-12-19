@@ -496,6 +496,24 @@ function _hi_fzf_opts_inline() {
   export FZF_DEFAULT_OPTS="$opts${FZF_DEFAULT_OPTS:+ $FZF_DEFAULT_OPTS}"
 }
 
+# _hi_lesskey_compile - a less before 582 reads no lesskey source file, only
+# the binary file its own lesskey program writes, named by $LESSKEY. Where
+# the target's less is that old and lesskey is beside it, the carried source
+# is compiled into the session's tree; a source the old lesskey refuses is
+# left alone. macOS's less ships no lesskey. Two forks, only where the file
+# rode with its plugin on.
+function _hi_lesskey_compile() {
+  local src="${_HI_CONFIG_DIR:-}/lesskey" v re='^less ([0-9]+)'
+  [[ -n "${_HI_CONFIG_DIR:-}" && -f "$src" ]] || return 0
+  ! _hi_list_has "${_HI_PLUGINS_OFF:-}" less || return 0
+  command -v lesskey &>/dev/null || return 0
+  v="$(less --version 2>/dev/null)" || return 0
+  # "less 530 (POSIX regular expressions)": 582 and later read the source
+  [[ "$v" =~ $re ]] && ((BASH_REMATCH[1] < 582)) || return 0
+  lesskey -o "$src.bin" "$src" >/dev/null 2>&1 || return 0
+  export LESSKEY="$src.bin"
+}
+
 # _hi_tree_watch [step [poll]] - the tree's last resort: a detached job that
 # outlives this shell and removes the tree if both the exit hook and the
 # bootstrap's trap were killed. It ignores the hangup and is killed by the
@@ -593,6 +611,7 @@ function load() {
     export VIMINIT="let \$MYVIMRC='$vimrc$nvimrc' | source \$MYVIMRC"
   fi
   _hi_fzf_opts_inline
+  _hi_lesskey_compile
   # $EDITOR, $VISUAL, and $SUDO_EDITOR: an alias reaches an interactive
   # prompt and nothing else, so `git commit`, `crontab -e`, and `sudo -e`
   # would still open whatever vi the target has. The client's own two stay
