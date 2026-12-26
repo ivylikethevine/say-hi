@@ -21,7 +21,7 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
   Mac target; 22 on a real Mac and a `fedora` container; 23 on a target
   opening on a carried theme; 24 to 26 on a target; 21
   and 27 to 29 are researched, not started; 30 is decided, not built; 31 on an fzf 0.44 target; 32 on a RHEL 8 target; 33 on a target with an eza
-  before 0.19.2; 34 and 38 are researched, not started; 39 is not started; 2 on the 1.0.0 tag; 4 to 6 on an upstream account
+  before 0.19.2; 34 and 38 are researched, not started; 39 and 40 are not started; 2 on the 1.0.0 tag; 4 to 6 on an upstream account
   or review. Not recorded as run: the ci group over the stall guard's KILL
   fix and the drop of a held tree with no watcher (`common/core.sh`,
   `load.sh`). Not run here: the e2e and backends groups over the shfmt 3.15.0
@@ -38,6 +38,7 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 
 ## Order of work
 
+- 40, which waits on nothing.
 - 24, 25 and 26, once a target opens each tool on a carried config; 23, once a target opens on a carried theme; then 21.
 - 31 and 32 once a target shows each, then 33 once a target shows it, then 39, 34 and 38.
 - 30, then 27, 29 and 28.
@@ -165,6 +166,23 @@ less reads the binary file its own `lesskey` program compiles.
   target has run it.
   macOS 15's system less stays without your bindings.
 - **Ticks when:** a key bound in a carried lesskey works in RHEL 8's less.
+
+### 40. A packaged install's header shows its version (S)
+
+A package's version is stamped into `hi.sh`'s `_HI_RELEASE=` line alone
+(`packaging/stamp.sh`), which a shell that sources `common/` from its rc file
+never reads. There `common/header.sh`'s `_hi_header_version` falls to
+`_hi_release_or_describe` (`common/core.sh`), which finds no `.git` and no
+`hi.version`, so the version cell reads `unknown` while `hi --version` prints
+the stamp, as an Arch install at `/usr/share/say-hi` does.
+
+- **Do:** give the header and `hi --version` one source on every kind of
+  tree, with no fork added to a shell's start. A candidate: `stamp.sh` also
+  writes the tree's `hi.version`, which `_hi_release_or_describe` already
+  reads.
+- **Ticks when:** a packaged install's header shows what `hi --version`
+  prints, shortened as `_hi_shorten_describe` has it, and a case holds the two
+  equal on a stamped tree with no `.git`.
 
 ## On hold
 
