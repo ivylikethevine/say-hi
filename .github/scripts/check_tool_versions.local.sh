@@ -25,12 +25,12 @@ CI_MANIFESTS='npm|.github/package.json'
 # Files that run a digest-pinned image outside a Dockerfile. The digest
 # section cannot read them, so each digest must be one of the tests/dockerfiles
 # pins, which it does report - this reports the two parting after a repin.
-_HI_IMAGE_FILES='packaging/mkrepo.sh .github/workflows/ci.yml'
+_HI_IMAGE_FILES='packaging/mkrepo.sh'
 
 # The floors (and fish's ceiling) the docker `ignore:` rules in
 # .github/dependabot.yml hold still: each must still be a fixture pin, and
 # each ignore must still protect one of these.
-_HI_FLOOR_PINS='bash:3.2 zshusers/zsh:5.5.1 ohmyfish/fish:3.3.1 ubuntu:24.04 ubuntu:26.04'
+_HI_FLOOR_PINS='bash:3.2 zshusers/zsh:5.5.1 ohmyfish/fish:3.3.1 ubuntu:22.04 ubuntu:24.04 ubuntu:26.04'
 
 function ci_local_checks() {
   local pins ignores f refs ref hex floor image pinned

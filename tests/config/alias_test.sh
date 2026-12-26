@@ -223,6 +223,31 @@ function _hi_test_nano_alias() {
     _hi_because "[$shell] nano is: $got"
 }
 
+# _hi_test_ls_color <shell> <dir> - $_HI_LS_OPTS, left for hi to choose, holds
+# the color flag this machine's own ls takes: `--color=auto` where it takes
+# that, `-G` on a Darwin too old for it, and neither where it takes neither
+# (OpenBSD's). FreeBSD's has taken `--color=auto` since 12.0, so there it is
+# asserted, not only followed.
+# shellcheck disable=SC2016 # the scripts we write out, not code to run here
+function _hi_test_ls_color() {
+  local shell="$1" t="$2/lscolor.$1" want='-F -l' os got
+  os="$(uname -s 2>/dev/null)" || os=""
+  if command ls --color=auto -d / >/dev/null 2>&1; then
+    want='-F -l --color=auto'
+  elif [ "$os" = Darwin ] && command ls -G -d / >/dev/null 2>&1; then
+    want='-F -l -G'
+  fi
+  [ "$os" != FreeBSD ] || [ "$want" = '-F -l --color=auto' ] ||
+    _hi_because "FreeBSD's ls refused --color=auto, which 12.0 and later take" || return 1
+  if [ "$shell" = fish ]; then
+    printf '%s\n' 'source "$_HI_ALIASES"; or exit 2' 'printf "%s\n" $_HI_LS_OPTS' >"$t"
+  else
+    printf '%s\n' '. "$_HI_ALIASES" || exit 2' 'printf "%s\n" "$_HI_LS_OPTS"' >"$t"
+  fi
+  got="$(env -u _HI_LS_OPTS "$shell" "$t" 2>&1)" || true
+  [ "$got" = "$want" ] || _hi_because "[$shell] \$_HI_LS_OPTS is [$got], and this ls takes [$want]"
+}
+
 function run_alias_test() {
   _hi_h1 "Testing aliases.sh across shells"
   _hi_h2 "Sampled $(wc -w <<<"$_HI_SAMPLE_ALIASES") aliases, $(wc -w <<<"$_HI_SAMPLE_VARS") variables and $(wc -l <<<"$_HI_PRESENCE_ALIASES") presence-gated aliases"
@@ -252,6 +277,7 @@ function run_alias_test() {
       _hi_case _hi_test_presence "$_hi_shell" "$_HI_WORKDIR" "$_hi_alias" $_hi_bins
     done <<<"$_HI_PRESENCE_ALIASES"
     _hi_case _hi_test_nano_alias "$_hi_shell" "$_HI_WORKDIR" "$nano_fake"
+    _hi_case _hi_test_ls_color "$_hi_shell" "$_HI_WORKDIR"
     if [ "$nvim" = yes ]; then
       _hi_case _hi_test_nvim_stays_in_tree "$_hi_shell" "$_HI_WORKDIR"
     else

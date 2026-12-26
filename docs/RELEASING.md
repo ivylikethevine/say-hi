@@ -71,18 +71,19 @@ flake passes its commit's date; `stamp.sh` refuses to guess one.
    `.github/allowed_signers` ([Signing the tag](#signing-the-tag)), or whose
    `ci.yml` push run on `main` did not conclude success (it waits for a run
    still going). A red or missing run means fix `main` and cut a new tag.
-   Once it passes, the `upgrade` job walks
+   That run has already walked
    [HI.60](GLOSSARY.md#hi60-a-shell-that-outlives-the-tree) from the previous
-   `v*` tag: a bash, zsh, and fish shell each load that release's rc, the
-   tag's tree replaces it underneath, and the rc is sourced again
+   `v*` tag, as `ci.yml`'s fast job does on every change: a bash, zsh, and
+   fish shell each load that release's rc, the new tree replaces it
+   underneath, and the rc is sourced again
    (`.github/scripts/upgrade_path.sh`); any stderr, or a path left empty,
-   refuses the build.
+   fails the change that caused it, never a tag.
 3. The `build` job builds `say-hi-1.0.0.tar.gz` from the tag and runs
    `bump.sh --tarball <that file> 1.0.0` (writes `pkgver`, `b2sums`, the
    formula `url`/`sha256`, and the derivable `.SRCINFO` lines) in its own
    disposable checkout, never committed, then `bump.sh --check`. The ci
-   group (the packaging drift guards, against the bumped manifests) and
-   the lint group run next; then it builds the deb/rpm/apk with
+   group (the packaging drift guards, against the bumped manifests) runs
+   next; then it builds the deb/rpm/apk with
    one `SHA256SUMS` over them and the tarball, and attests their provenance
    and an SBOM. Nothing has published.
 4. The `publish` job runs unattended over exactly what `build` produced (see
@@ -112,7 +113,7 @@ flake passes its commit's date; `stamp.sh` refuses to guess one.
    exists, copy the manifest by hand per [AUR](#aur).
 
 **A rehearsal** — dispatching `release.yml` with a `version` — runs `gate`
-(waiting on `manual-dispatch` approval), `upgrade`, and `build` against the
+(waiting on `manual-dispatch` approval) and `build` against the
 branch's HEAD, which needs no signed tag, and publishes nothing; `build` signs
 the rpm and apk with the real keys, as a release does.
 
@@ -250,7 +251,7 @@ instead.
 
 Every job in `release.yml` and `publish-external.yml` runs on a GitHub-hosted
 runner and starts with `step-security/harden-runner`. Every job but `brew`
-runs it in `block` with an allowlist - `gate`, `upgrade`, `build`, `demo`, and
+runs it in `block` with an allowlist - `gate`, `build`, `demo`, and
 the three that hold a publishing credential: `publish` (the signing keys and a
 `contents: write` token), `tap` (`HOMEBREW_TAP_TOKEN`), and `aur`
 (`AUR_SSH_KEY`). `brew` stays on `audit`, which records its outbound
@@ -365,7 +366,8 @@ Built by `mkpkg.sh` and attached to every release; how a user installs one is
 [PACKAGING.md's deb / rpm / apk](PACKAGING.md#deb--rpm--apk).
 
 `nfpm.yaml` takes the staged tree in one `type: tree` entry for all three, and
-`ci.yml`'s `packaging-smoke` installs the signed apk on Alpine on every code PR.
+`tests/packaging/repo_test.sh` installs the signed apk on Alpine on every code
+PR, with no `--allow-untrusted`.
 
 ### Package repository
 
@@ -381,9 +383,9 @@ Debian-only and the format is small) and runs `createrepo_c` and `apk index`
 in throwaway containers, so a dev box needs docker and gpg and nothing else.
 `publish` runs it after the upload and attaches the tree as
 `package-repo.tar.gz`; `pages.yml` unpacks that asset from the newest
-non-prerelease release into the site. `packaging-smoke` builds a repository
-on every code PR, and `tests/packaging/repo_test.sh` (the `e2e` group)
-installs from one as all three clients, signatures verified, then installs a
+non-prerelease release into the site. On every code PR
+`tests/packaging/repo_test.sh` (the `e2e` group) builds a repository and
+installs from it as all three clients, signatures verified, then installs a
 `0.0.1` build and takes the repository's `0.0.2` as an **upgrade** through
 `apt-get`, `dnf upgrade`, and `apk add -u`, with a `~/.config/say-hi/colors`
 written in between and checked after. Both versions are literals in

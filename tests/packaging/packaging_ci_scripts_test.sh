@@ -607,6 +607,7 @@ function test_local_tool_checks_name_each_parting() {
     # shellcheck source=../../.github/scripts/check_tool_versions.local.sh
     source "$_HI_ROOT/.github/scripts/check_tool_versions.local.sh"
     _HI_FLOOR_PINS='bash:3.2 ubuntu:24.04 zshusers/zsh:5.5.1'
+    _HI_IMAGE_FILES='packaging/mkrepo.sh .github/workflows/ci.yml'
     ci_local_checks
   )" || _hi_why dir || return 1
   got="$(printf '%s\n' "$out" | grep -c '^PROBLEM ')"

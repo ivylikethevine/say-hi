@@ -18,8 +18,8 @@ source "${BASH_SOURCE[0]%/*}/packaging_ci_test.sh"
 # checking it is the one packaging/gpg/say-hi.asc names; publish builds the
 # repository with mkrepo.sh under the same check and ships it as
 # package-repo.tar.gz; pages.yml serves that asset from the latest release
-# via `gh release download`, never a run artifact; and ci.yml's
-# packaging-smoke builds one on every PR.
+# via `gh release download`, never a run artifact; and the repo suite, in the
+# e2e group, builds one on every PR and installs from it.
 function test_build_job_signs_the_rpm() {
   local build
   build="$(_hi_wf_job "$_HI_RELEASE_WF" build)"
@@ -73,10 +73,16 @@ function test_pages_deploys_once_after_coverage() {
     [[ "$build" == *"needs.release-pending.outputs.tagged != 'true'"* ]] || _hi_why build _HI_PAGES_WF
 }
 
-function test_packaging_smoke_builds_the_package_repository() {
+# one build of the repository a PR: the repo suite's, which installs from what
+# it builds, and not a second in ci.yml's packaging-smoke, which builds the
+# packages and holds two builds byte-identical
+function test_the_repo_suite_builds_the_package_repository_once() {
   local got
   got="$(_hi_wf_job "$_HI_CI_WF" packaging-smoke)"
-  [[ "$got" == *'packaging/mkrepo.sh'* ]] || _hi_why got _HI_CI_WF
+  [[ "$got" != *'packaging/mkrepo.sh'* && "$got" == *'diff dist.first/SHA256SUMS dist/SHA256SUMS'* ]] ||
+    _hi_why got _HI_CI_WF || return 1
+  grep -qF 'packaging/mkrepo.sh' "$_HI_ROOT/tests/packaging/repo_test.sh" ||
+    _hi_because "tests/packaging/repo_test.sh no longer runs mkrepo.sh, so nothing builds the repository on a PR"
 }
 
 # mkrepo.sh answers --help before it asks for docker, so the flags the
@@ -649,7 +655,7 @@ function run_packaging_ci_mkpkg_tests() {
   _hi_check "pages.yml serves the package repository" test_pages_workflow_serves_the_package_repository
   _hi_check "...a release refreshes Pages itself" test_release_refreshes_pages_instead_of_relying_on_workflow_run
   _hi_check "...and Pages deploys once, after the coverage sweep" test_pages_deploys_once_after_coverage
-  _hi_check "packaging-smoke builds the repository" test_packaging_smoke_builds_the_package_repository
+  _hi_check "the repository is built once a PR, by the repo suite" test_the_repo_suite_builds_the_package_repository_once
   _hi_check "mkrepo.sh --help names the workflow flags" test_mkrepo_documents_the_flags_the_workflows_pass
   _hi_check "mkrepo.sh parses its flags before asking for docker" test_mkrepo_parses_flags_before_asking_for_docker
   _hi_check "mkrepo.sh refuses without a reachable docker" test_mkrepo_main_refuses_without_a_reachable_docker

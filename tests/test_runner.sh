@@ -104,6 +104,7 @@ if ! declare -p _HI_TESTS >/dev/null 2>&1; then
     "lint:drift_docs:lint/drift_docs_test.sh"
     "bench:bench:bench/bench_test.sh"
     "e2e:ssh:targets/ssh_test.sh"
+    "e2e:ssh_oldest:targets/ssh_oldest_test.sh"
     "e2e:ssh_disconnect:targets/ssh_disconnect_test.sh"
     "e2e:ssh_relay:targets/ssh_relay_test.sh"
     "e2e:ssh_wire:targets/ssh_wire_test.sh"
@@ -123,10 +124,11 @@ fi
 # Each suite's cost in seconds, per sharding table ($_HI_SHARD_BY): bashcov
 # (the coverage sweep; 0 for a suite it skips), gitbash (Windows arm64), e2e
 # and backends (ci.yml's shards). An unlisted suite costs 5. Refresh with
-# tests/shard_costs.sh (--coverage for bashcov).
+# tests/shard_costs.sh (--coverage for bashcov). ssh_oldest's two are
+# estimates, until a run has timed it.
 _HI_TEST_COSTS_BASHCOV="
   ssh_keep:323 framework:227 hi_payload_scan:181 kube:122
-  hi_payload_overlay:107 doctor_config:106 ssh:100 doctor_target:93
+  hi_payload_overlay:107 doctor_config:106 ssh:100 ssh_oldest:100 doctor_target:93
   ssh_relay:80 hi_payload_home:79 configure_wizard:75 install_location:71
   podman:59 plugins:50 update:46 test_lib:45
   rc:44 add_tag:43 dialects:43 load_session:43 ssh_disconnect:43
@@ -160,8 +162,8 @@ _HI_TEST_COSTS_GITBASH="
   table:4 hi_mux:2 edit:4
 "
 _HI_TEST_COSTS_E2E="
-  framework:111 ssh_keep:85 repo:52 ssh_relay:51 install_methods:43 ssh:30
-  ssh_disconnect:25 ssh_wire:21 home_prompt:15 docker:9
+  framework:111 ssh_keep:85 ssh_oldest:60 repo:52 ssh_relay:51 install_methods:43
+  ssh:30 ssh_disconnect:25 ssh_wire:21 home_prompt:15 docker:9
 "
 _HI_TEST_COSTS_BACKENDS="
   kube:98 nerdctl:28 podman:25 nomad:14

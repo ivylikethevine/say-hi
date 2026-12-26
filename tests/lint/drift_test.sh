@@ -276,7 +276,7 @@ function _hi_pin_rows() {
 
 # The base images are digest-pinned in tests/dockerfiles/ (docs/TESTING.md says
 # why), but the same images are also named as plain tags in shell and YAML -
-# tests/lib/backend.sh, docs/tapes/fixtures.sh, ci.yml's packaging smoke. Those
+# tests/lib/backend.sh, docs/tapes/fixtures.sh. Those
 # are the class dependabot cannot see: it reads Dockerfiles, so a digest bump
 # lands there and leaves every plain tag behind, and the suite quietly tests two
 # different distro versions at once. This makes the tags follow the pins.

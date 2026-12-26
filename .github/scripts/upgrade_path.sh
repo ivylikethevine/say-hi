@@ -5,9 +5,9 @@
 # rewriting say-hi in place), and the same shell sources its rc again - the
 # `tmux send-keys 'source ~/.bashrc'` into every pane. Fails on any stderr
 # from either source, and on a path variable the second source left empty or
-# pointing at nothing. release.yml's `upgrade` job runs it against the tag
-# before the one being released; a shell that is not installed is skipped,
-# loudly.
+# pointing at nothing. ci.yml's fast job runs it on every change, from the
+# nearest release tag behind the commit; a shell that is not installed is
+# skipped, loudly.
 set -euo pipefail
 
 [ $# -eq 2 ] && [ -d "$1" ] && [ -d "$2" ] || {

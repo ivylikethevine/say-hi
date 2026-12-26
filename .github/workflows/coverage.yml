@@ -242,6 +242,13 @@ jobs:
 
       - uses: ./.github/actions/setup-shells
 
+      # hi-test-sshd from the cache ci.yml's jobs keep, where it holds this
+      # recipe's: the ssh suites of this shard then skip its build. Read
+      # only: ci.yml's e2e shards are what save it.
+      - uses: ./.github/actions/sshd-image
+        with:
+          mode: restore
+
       # keyed on the version alone (every shard wants the same gem): a hit
       # skips the download and native build, `gem install` below still runs
       # and finds it already there rather than this replacing the step

@@ -1317,6 +1317,13 @@ checked because it becomes a line every target sources: nothing in it may run
 or expand beyond `$NAME`. The check and `_hi_overlay_wiring` share one parser,
 `_hi_wire_read`, so what is admitted is what is written.
 
+**A `needs` rides as a row of `_HI_NEEDS`**, a line of `wiring.sh` holding the
+tool's commands, the version, and the first of the plugin's files that rode.
+`load.sh`'s `_hi_needs_say` asks the first of those commands the target has
+its `--version` as a session starts, and names a tool older than the row's
+with the file it will not read; `hi --doctor <target>` asks the same through
+its probe.
+
 **Neither file rides.** The packer stays home
 ([HI.66](#hi66-the-packer-stays-home)), so the tree's file is cut from the
 payload (`$_HI_PAYLOAD_CUT`) and `plugins` is no member. A relay sends the
