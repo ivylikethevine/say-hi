@@ -154,8 +154,8 @@ function test_pending_set_replaces_in_place() {
     _hi_pending_set _HI_B two
     _hi_pending_set _HI_A ""
     [ "${#_HI_SETTING_PENDING[@]}" = 2 ] &&
-      [ -z "$(pending_answer _HI_A)" ] && pending_answer _HI_A &&
-      [ "$(pending_answer _HI_B)" = two ]
+      _hi_prints "" pending_answer _HI_A && pending_answer _HI_A &&
+      _hi_prints two pending_answer _HI_B
   ) || _hi_why _HI_SETTING_PENDING
 }
 
@@ -257,8 +257,8 @@ ROWS
 function test_pending_answer_reads_this_runs_answers() {
   (
     _HI_SETTING_PENDING=("_HI_A=1" "_HI_B=two words")
-    [ "$(pending_answer _HI_A)" = 1 ] &&
-      [ "$(pending_answer _HI_B)" = "two words" ] &&
+    _hi_prints 1 pending_answer _HI_A &&
+      _hi_prints "two words" pending_answer _HI_B &&
       ! pending_answer _HI_C
   ) || _hi_why
 }

@@ -58,21 +58,22 @@ function test_release_requires_green_ci_before_build() {
     [[ "$gate" == *"actions/workflows/ci.yml/runs?head_sha=\$GITHUB_SHA&event=push"* ]] &&
     [[ "$gate" == *"compare/main...\$GITHUB_SHA"* ]] &&
     [[ "$gate" == *'[ "$conclusion" = success ]'* ]] &&
-    [[ "$build" == *"needs: [gate, upgrade]"* ]] &&
+    [[ "$build" == *"    needs: gate"* ]] &&
     [[ "$build" == *"needs.gate.result == 'success'"* ]] || _hi_why gate build GITHUB_SHA
 }
 
-# HI.60 is walked before anything builds: the upgrade job, under the gate,
-# runs upgrade_path.sh from the nearest earlier v* tag to this commit, and
-# build waits on its success too
-# shellcheck disable=SC2016 # matching release.yml's literal source text
-# ...and the walk can go red. The new tree moves config/colors (paths.sh
+# HI.60 is walked on every change, not at the tag: ci.yml's fast job, on a
+# whole checkout, runs upgrade_path.sh from the nearest earlier v* tag to its
+# commit, and release.yml has no walk of its own, which only a further commit
+# could turn green (test_ci_walks_the_upgrade_from_the_previous_release).
+# The walk can go red. The new tree moves config/colors (paths.sh
 # pointed at the new name), the layout change a real release makes; swapped
 # under a live bash, it re-sources clean while common/bash.sh unsets core.sh's
 # load guard, and goes red once that `unset _hi_core_loaded` is taken out -
 # bash keeps the old path, into a tree that is gone. The control half is what
 # pins the red one on the unset rather than on the move. HEAD's tracked files
 # stand in for the previous release; bash is the dialect the line guards.
+# shellcheck disable=SC2016 # matching paths.sh's literal source text
 function test_upgrade_path_goes_red_on_a_restored_load_guard() {
   local d="$_HI_WORKDIR/upgrade" out rc=0
   mkdir -p "$d/prev" "$d/new"
@@ -97,15 +98,17 @@ function test_upgrade_path_goes_red_on_a_restored_load_guard() {
   return 1
 }
 
-function test_release_walks_the_upgrade_before_build() {
-  local upgrade build
-  upgrade="$(_hi_wf_job "$_HI_RELEASE_WF" upgrade)"
-  build="$(_hi_wf_job "$_HI_RELEASE_WF" build)"
-  [[ "$upgrade" == *"needs: gate"* ]] &&
-    [[ "$upgrade" == *"--match 'v*' \"\$GITHUB_SHA^\""* ]] &&
-    [[ "$upgrade" == *".github/scripts/upgrade_path.sh"* ]] &&
-    [[ "$build" == *"needs.upgrade.result == 'success'"* ]] &&
-    [ -x "$_HI_ROOT/.github/scripts/upgrade_path.sh" ] || _hi_why upgrade build GITHUB_SHA
+# shellcheck disable=SC2016 # matching ci.yml's literal source text
+function test_ci_walks_the_upgrade_from_the_previous_release() {
+  local fast release
+  fast="$(_hi_wf_job "$_HI_CI_WF" test-ubuntu)"
+  release="$(<"$_HI_RELEASE_WF")"
+  [[ "$fast" == *"fetch-depth: 0"* ]] &&
+    [[ "$fast" == *"--match 'v*' \"\$GITHUB_SHA^\""* ]] &&
+    [[ "$fast" == *".github/scripts/upgrade_path.sh"* ]] &&
+    [ -x "$_HI_ROOT/.github/scripts/upgrade_path.sh" ] || _hi_why fast GITHUB_SHA || return 1
+  [[ "$release" != *"upgrade_path.sh"* && "$release" != *"needs.upgrade"* ]] ||
+    _hi_because "release.yml still walks the upgrade, or waits on a job that did"
 }
 
 # The tag itself is checked before CI is: a release version, and signed by a
@@ -696,7 +699,7 @@ function run_packaging_ci_release_tests() {
   _hi_check "...a draft, published after its last asset" test_release_publishes_after_its_assets
   _hi_check "...with a demo rendered as demos.yml renders" test_release_demo_matches_the_render_job
   _hi_check "Jobs under the gate check their needs" test_release_jobs_under_the_gate_check_their_needs
-  _hi_check "release.yml walks the upgrade before it builds" test_release_walks_the_upgrade_before_build
+  _hi_check "ci.yml walks the upgrade on every change, and release.yml does not" test_ci_walks_the_upgrade_from_the_previous_release
   _hi_check_requires git "...and the walk goes red on a restored load guard" test_upgrade_path_goes_red_on_a_restored_load_guard
   _hi_check "release.yml requires green CI before it builds" test_release_requires_green_ci_before_build
   _hi_check "...and a well-formed tag signed by an allowed key" test_release_gate_verifies_the_signed_tag

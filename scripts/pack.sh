@@ -634,6 +634,27 @@ function _hi_overlay_wiring() {
   [ -z "$_hi_ow_h" ] || _hi_ow_all="${_hi_ow_all}[ \"\$_HI_CONFIG_DIR\" = \"\$_HI_ROOT/config\" ] && export _HI_HOOKS=\"$_hi_ow_h\" || true"$'\n'
   [ -z "$_hi_ow_pi" ] || _hi_ow_all="${_hi_ow_all}export _HI_PROMPT_INITS=\"$_hi_ow_pi\""$'\n'
   [ -z "$_hi_ow_pp" ] || _hi_ow_all="${_hi_ow_all}export _HI_PROMPT_PLUGINS=\"$_hi_ow_pp\""$'\n'
+  # the tool version a plugin's files need (GLOSSARY: HI.63), for a session
+  # to hold the target's tool to as it starts (load.sh's _hi_needs_say): a
+  # `<commands>|<version>|<file>` row for each such plugin, its file the first
+  # of the plugin's that rode
+  _hi_ow_h=""
+  for _hi_ow_r in ${_HI_PLUGIN_NEEDS[@]+"${_HI_PLUGIN_NEEDS[@]}"}; do
+    _hi_ow_p=""
+    for _hi_ow_i in ${_HI_PLUGIN_NAMES[@]+"${!_HI_PLUGIN_NAMES[@]}"}; do
+      [ "${_HI_PLUGIN_NAMES[_hi_ow_i]}" = "${_hi_ow_r%%|*}" ] || continue
+      _hi_ow_v="${_HI_PLUGIN_FILES[_hi_ow_i]}"
+      for _hi_ow_m; do
+        # a file by its name, a directory's (a trailing /) by what is in it
+        case "$_hi_ow_m" in "$_hi_ow_v" | "${_hi_ow_v%/}"/*) ;; *) continue ;; esac
+        [ "$_hi_ow_m" = "$_hi_ow_v" ] || [ "${_hi_ow_v%/}" != "$_hi_ow_v" ] || continue
+        _hi_ow_p="$_hi_ow_m"
+        break 2
+      done
+    done
+    [ -z "$_hi_ow_p" ] || _hi_ow_h="$_hi_ow_h${_hi_ow_h:+;}${_hi_ow_r#*|}|$_hi_ow_p"
+  done
+  [ -z "$_hi_ow_h" ] || _hi_ow_all="${_hi_ow_all}export _HI_NEEDS=\"$_hi_ow_h\""$'\n'
   printf -v "$_hi_ow_out" '%s' "${_hi_ow_all#$'\n'}"
 }
 

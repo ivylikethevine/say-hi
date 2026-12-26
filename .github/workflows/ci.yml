@@ -11,7 +11,9 @@ on:
     branches: [main]
   # Weekly re-test of what e2e-backends installs unpinned: nomad from
   # HashiCorp's apt repo, kind via helm/kind-action's install_only (only the
-  # action's SHA is pinned). The framework installers under
+  # action's SHA is pinned). That job is the whole of a scheduled run:
+  # everything else here is pinned, and was tested on the push that made
+  # main's head. The framework installers under
   # tests/dockerfiles/frameworks/ are pinned per release and bumped by hand,
   # not by this schedule; a digest bump runs the same jobs only when a base
   # image moved. Wednesday, after the Monday tool-versions and Tuesday
@@ -39,11 +41,12 @@ jobs:
 
   # `changes` runs on every event but a draft, so `needs.changes.outputs.code`
   # is one flag every code-dependent job below reads instead of repeating
-  # "nothing relevant changed" itself. It defaults to 'true' - a dedup match
-  # or the filter cleanly reporting no code changes are the only ways to
-  # 'false'; a schedule (the filter step's own `if` skips it) and
-  # a failed lookup both leave it 'true', so change detection breaking is
-  # never read as "assume nothing changed". `outputs.trusted` is the other
+  # "nothing relevant changed" itself. It defaults to 'true' - a dedup match,
+  # the filter cleanly reporting no code changes, or a schedule are the only
+  # ways to 'false'; a failed lookup leaves it 'true', so change detection
+  # breaking is never read as "assume nothing changed". `outputs.backends` is
+  # `code` with the schedule left in: e2e-backends is what the weekly run is
+  # for, and reads that instead. `outputs.trusted` is the other
   # flag: a push, or a pull_request from this repository - read by
   # test-macos's loopback, the three platform e2e-* jobs, and
   # e2e-windows-client. The `!cancelled()` jobs below name the draft clause
@@ -55,7 +58,7 @@ jobs:
   # e2e, and e2e-backends skip on a workflow-only or docs-only diff. quick-lint
   # is exempt - such a change is what it audits - and so is lint: the lint group
   # checks the Markdown itself and bench_test.sh README.md's payload badge.
-  # Both read `reuse-run` only, never `code`.
+  # Both read `reuse-run` only, never `code`, and name the schedule themselves.
   #
   # A push to main whose tree a same-repo PR run already took green (a squash
   # merge of an up-to-date PR, the usual case) is the same code twice: the
@@ -75,6 +78,7 @@ jobs:
       checks: write # carry-forward mirrors the PR run's platform checks
     outputs:
       code: ${{ steps.gate.outputs.code }}
+      backends: ${{ steps.gate.outputs.backends }}
       reuse-run: ${{ steps.reuse.outputs.run }}
       # a push, or a pull_request from this repository: a fork PR's head repository is the fork
       trusted: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
@@ -139,7 +143,9 @@ jobs:
         run: .github/scripts/find_tree_run.sh ci.yml "ci-tree-$TREE" tests package-install-sizes | tee -a "$GITHUB_OUTPUT"
 
       # `code`'s one computation, `always()` so a failed filter or reuse step
-      # still reaches it - false only where something affirmatively says so
+      # still reaches it - false only where something affirmatively says so.
+      # `backends` is the same verdict taken before the schedule's: the weekly
+      # run is e2e-backends' and no other suite job's.
       - id: gate
         if: always()
         env:
@@ -151,6 +157,8 @@ jobs:
           code=true
           [ "$FILTER_OUTCOME" != success ] || [ "$FILTER_CODE" = true ] || code=false
           [ -z "$REUSE_RUN" ] || code=false
+          echo "backends=$code" >>"$GITHUB_OUTPUT"
+          [ "$GITHUB_EVENT_NAME" != schedule ] || code=false
           echo "code=$code" >>"$GITHUB_OUTPUT"
 
       # Carry-forward: a push whose tree already went green on its PR skips
@@ -263,9 +271,11 @@ jobs:
             motd.ubuntu.com:443
             dl.google.com:443
 
+      # full history, for the release tags the upgrade walk below reads
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - uses: ./.github/actions/setup-shells
 
@@ -289,6 +299,27 @@ jobs:
           name: tests
           path: ${{ runner.temp }}/totals
           retention-days: 14
+
+      # GLOSSARY: HI.60 walked for real, on the change that would break it: a
+      # shell per dialect loads the previous release's rc, this tree replaces
+      # that one underneath it, and the rc is sourced again, failing on any
+      # stderr or a path left empty (.github/scripts/upgrade_path.sh). The
+      # previous release is the nearest v* tag behind this commit; with none,
+      # it passes. Here and not in release.yml: a walk that fails at a tag is
+      # one only a further commit could turn green.
+      - name: Walk the upgrade from the previous release
+        run: |
+          set -euo pipefail
+          prev="$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_SHA^" 2>/dev/null || true)"
+          [ -n "$prev" ] || {
+            echo "no release before $GITHUB_SHA - nothing to upgrade from"
+            exit 0
+          }
+          echo "upgrading $prev -> $GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/prev" "$RUNNER_TEMP/new"
+          git archive "$prev" | tar -x -C "$RUNNER_TEMP/prev"
+          git archive "$GITHUB_SHA" | tar -x -C "$RUNNER_TEMP/new"
+          .github/scripts/upgrade_path.sh "$RUNNER_TEMP/prev" "$RUNNER_TEMP/new"
 
   test-arm:
     name: fast suites (ubuntu-24.04-arm)
@@ -327,9 +358,13 @@ jobs:
     needs: changes
     if: >-
       !cancelled() && github.event.pull_request.draft != true
+      && github.event_name != 'schedule'
       && needs.changes.outputs.reuse-run == ''
     runs-on: ubuntu-26.04
     timeout-minutes: 12
+    # what `profile` waits on: it runs when the benchmarks went red
+    outputs:
+      bench: ${{ steps.bench.outcome }}
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
@@ -340,10 +375,19 @@ jobs:
           # salsa.debian.org is checkbashisms' download host in the mise lock
           # (mandoc comes from apt); registry.npmjs.org is
           # `npm ci --prefix .github`; the release hosts are the other pinned
-          # tools; api.osv.dev is osv-scanner's advisory lookup. lychee's
-          # blocking pass is --offline, so no linked host belongs here.
+          # tools; api.osv.dev is osv-scanner's advisory lookup. The two
+          # golang.org hosts and storage.googleapis.com serve tests/go's module,
+          # and api.github.com, raw.githubusercontent.com, and go.dev are where
+          # setup-go finds a Go the image lacks. lychee's blocking pass is
+          # --offline, so no linked host belongs here.
           allowed-endpoints: >
             github.com:443
+            api.github.com:443
+            raw.githubusercontent.com:443
+            go.dev:443
+            proxy.golang.org:443
+            sum.golang.org:443
+            storage.googleapis.com:443
             results-receiver.actions.githubusercontent.com:443
             release-assets.githubusercontent.com:443
             objects.githubusercontent.com:443
@@ -407,6 +451,12 @@ jobs:
       # tools_test.sh runs them from .github/node_modules/.bin
       - name: Install the pinned Markdown tools
         run: npm ci --prefix .github --ignore-scripts --no-audit --no-fund
+
+      # the drift suites build tests/go; the cache is its one module
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          cache-dependency-path: tests/go/go.sum
 
       - name: Run the lint group
         run: "${{ github.workspace }}/tests/test_runner.sh --group lint --require-run"
@@ -681,6 +731,7 @@ jobs:
     needs: changes
     if: >-
       !cancelled() && github.event.pull_request.draft != true
+      && github.event_name != 'schedule'
       && needs.changes.outputs.reuse-run == ''
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -828,12 +879,16 @@ jobs:
   # tests/dockerfiles/timep.Dockerfile box (tests/profile.sh's header says why a
   # container, and why the numbers are rankings rather than milliseconds).
   # Advisory: the bench above is the gate, this is what to read when it trips,
-  # so a red here - timep fetched from upstream main at run time, a box that
-  # will not build - never blocks a merge. The profiles land as an artifact.
+  # so it runs only once `lint`'s bench step has gone red, and a red here -
+  # timep fetched from upstream main at run time, a box that will not build -
+  # never blocks a merge. The profiles land as an artifact. A green bench
+  # costs no runner, and tests/profile.sh gives the same profiles locally.
   profile:
     name: hot-path profiles (timep)
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
+    needs: [changes, lint]
+    if: >-
+      !cancelled() && needs.changes.outputs.code == 'true'
+      && needs.lint.outputs.bench == 'failure'
     runs-on: ubuntu-26.04
     # a profile is stopped at 7 minutes (tests/profile.sh), with what held it
     timeout-minutes: 15
@@ -872,7 +927,11 @@ jobs:
           if-no-files-found: ignore
 
   # catches nfpm.yaml/install_tree breakage on the PR that causes it, not at
-  # the next release tag; the nix channel the same way, in the steps at the end
+  # the next release tag; the nix channel the same way, in the steps at the
+  # end. Building the package repository and installing from it, signatures
+  # checked, is tests/packaging/repo_test.sh's, in the e2e group, and
+  # installing each package on its distribution install_methods_test.sh's:
+  # this job builds, and holds two builds byte-identical.
   packaging-smoke:
     name: package build (deb, rpm, apk, nix)
     needs: changes
@@ -883,12 +942,12 @@ jobs:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: block
-          # Off this job's own audit log: the checkout, the cache, the images
-          # mkrepo builds in, and the debian/alpine packages inside them. The
-          # release hosts cover a cold nfpm download, which this run took from
+          # Off this job's own audit log: the checkout and the cache. The
+          # release hosts cover a cold nfpm download, which that run took from
           # cache. nix's installer and binary cache serve the flake, which
           # serves the nixpkgs source flake.lock names too; GitHub's API and
           # codeload are the fallback for a pinned revision the cache lacks.
+          # Nothing here pulls an image any more, so no Docker Hub row.
           allowed-endpoints: >
             github.com:443
             api.github.com:443
@@ -896,14 +955,6 @@ jobs:
             releases.nixos.org:443
             cache.nixos.org:443
             results-receiver.actions.githubusercontent.com:443
-            registry-1.docker.io:443
-            auth.docker.io:443
-            production.cloudflare.docker.com:443
-            docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
-            production.cloudfront.docker.com:443
-            docker-images-prod.6aa30f8b08e16409b46e0173d6de2f56.r2.cloudflarestorage.com:443
-            deb.debian.org:80
-            dl-cdn.alpinelinux.org:443
             release-assets.githubusercontent.com:443
             objects.githubusercontent.com:443
 
@@ -915,8 +966,9 @@ jobs:
         with:
           tools: nfpm
 
-      # a throwaway key so the smoke covers the signed shape end to end - the
-      # real key is the APK_SIGNING_KEY secret, release.yml's business only
+      # a throwaway key so the builds below are the signed shape, the apk's
+      # signature inside the byte-identical check - the real key is the
+      # APK_SIGNING_KEY secret, release.yml's business only
       - name: Generate a throwaway apk signing key
         run: |
           set -euo pipefail
@@ -927,20 +979,6 @@ jobs:
       # mkpkg.sh itself asserts one artifact per format and writes SHA256SUMS
       - name: Build the packages
         run: packaging/mkpkg.sh
-
-      # Catches "apk-tools rejects what nfpm built" (nfpm 2.47.0's tree entries
-      # once did) and proves the signature chain: the pubkey lands in /etc/apk/keys
-      # under the name nfpm.yaml stamps into the signature, and apk add must
-      # accept the package with NO --allow-untrusted. The image is
-      # tests/dockerfiles' alpine pin, by digest (check_tool_versions.local.sh
-      # reports when the two part).
-      - name: Install the signed apk on Alpine
-        run: |
-          set -euo pipefail
-          docker run --rm -v "$PWD/dist:/dist:ro" \
-            -v "$RUNNER_TEMP/smoke.rsa.pub:/etc/apk/keys/say-hi.rsa.pub:ro" \
-            alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf \
-            sh -c 'apk add /dist/say-hi_*_noarch.apk && sh -lc "hi --version" && ls /usr/share/say-hi/common/core.sh'
 
       # The reproducibility contract: the same commit builds byte-identical
       # deb/rpm/apk (SOURCE_DATE_EPOCH from HEAD plus clamped staging mtimes).
@@ -977,27 +1015,6 @@ jobs:
           path: ${{ runner.temp }}/sizes
           retention-days: 14
 
-      # The repository the release publishes, from a third build signed with a
-      # throwaway GPG key (the rpm signature carries its signing time, which is
-      # why the byte-identical check above stays on unsigned builds): every
-      # index mkrepo.sh writes, on the runner's own docker, on the PR that
-      # breaks it. Installing from the result is tests/packaging/repo_test.sh's
-      # job, in the e2e group.
-      - name: Build the package repository
-        run: |
-          set -euo pipefail
-          gnupg="$RUNNER_TEMP/gnupg"
-          mkdir -p "$gnupg"
-          chmod 700 "$gnupg"
-          GNUPGHOME="$gnupg" gpg --batch --quiet --passphrase '' \
-            --quick-generate-key 'say-hi smoke <smoke@example.invalid>' rsa4096 sign never
-          GNUPGHOME="$gnupg" gpg --batch --quiet --armor --export-secret-keys >"$RUNNER_TEMP/smoke.gpg.key"
-          mv dist dist.unsigned
-          HI_GPG_KEY="$RUNNER_TEMP/smoke.gpg.key" packaging/mkpkg.sh
-          packaging/mkrepo.sh --gpg-key "$RUNNER_TEMP/smoke.gpg.key" --apk-key "$RUNNER_TEMP/smoke.rsa" \
-            --tarball "$RUNNER_TEMP/package-repo.tar.gz"
-          echo "package-repo.tar.gz: $(tar -tzf "$RUNNER_TEMP/package-repo.tar.gz" | grep -c '[^/]$') files"
-
       # The nix channel on the PR that breaks it: the flake's package builds from
       # the committed flake.lock, its install check answers `hi --version` out of
       # the store, and `nix run` starts hi. !cancelled(), so a red package step
@@ -1020,11 +1037,11 @@ jobs:
   # PR three minutes of wall clock, and a red unit test and a red e2e show up
   # together.
   #
-  # Three shards rather than one long run: the ten e2e suites run serial
+  # Three shards rather than one long run: the eleven e2e suites run serial
   # (test_runner.sh pins its width to 1 whenever an e2e/backends/bench suite
-  # is selected), about seven minutes in all, and --shard i/n dealt by each
-  # suite's time ($_HI_SHARD_BY=e2e, $_HI_TEST_COSTS_E2E) gives each shard
-  # about two and a half.
+  # is selected), about seven minutes in all before ssh_oldest joined them,
+  # and --shard i/n dealt by each suite's time ($_HI_SHARD_BY=e2e,
+  # $_HI_TEST_COSTS_E2E) gave each shard about two and a half.
   e2e:
     name: e2e (ssh, docker, shard ${{ matrix.shard }})
     runs-on: ubuntu-26.04
@@ -1048,9 +1065,11 @@ jobs:
           # objects.githubusercontent.com, where GitHub can serve a release
           # asset instead of release-assets, and Docker Hub's other CDN
           # (production.cloudflare and its R2 bucket), which every other
-          # docker-pulling job here lists. A pull or an apt fetch that trips
-          # on a missing row fails loudly; that run's log is the one to add
-          # it from.
+          # docker-pulling job here lists. The last two are ssh_oldest's
+          # image builds: the one host each of sshd-rocky8.Dockerfile and
+          # sshd-leap160.Dockerfile pins its package manager to.
+          # A pull or an apt fetch that trips on a missing row fails loudly;
+          # that run's log is the one to add it from.
           allowed-endpoints: >
             github.com:443
             api.github.com:443
@@ -1072,6 +1091,8 @@ jobs:
             mirrors.kernel.org:443
             starship.rs:443
             mise.jdx.dev:443
+            dl.rockylinux.org:443
+            ftp.gwdg.de:443
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1092,6 +1113,12 @@ jobs:
       - name: Load the netem qdisc for the ssh suite's starved case
         run: sudo modprobe sch_netem || true
 
+      # hi-test-sshd from the cache, where one holds this recipe's: the ssh
+      # suites then skip its build (the action's header)
+      - uses: ./.github/actions/sshd-image
+        with:
+          mode: restore
+
       # --require-run: here a skip is a broken runner, not an optional
       # backend. runner_test.sh checks the matrix's slices partition the
       # e2e group. Two suites at once (_HI_E2E_WIDTH): one at a time the
@@ -1106,6 +1133,12 @@ jobs:
         run: |
           "${{ github.workspace }}/tests/test_runner.sh" --host-report --require-run --group e2e --shard "$HI_SHARD"
 
+      # after a green shard only: an image a failed run built is not one to
+      # hand the next
+      - uses: ./.github/actions/sshd-image
+        with:
+          mode: save
+
   # Two shards dealt by $_HI_TEST_COSTS_BACKENDS: kube on a runner of its own
   # for its cluster, and podman, nerdctl, and nomad, about a minute together,
   # one at a time on the other (test_runner.sh's width pin for a shared
@@ -1114,7 +1147,8 @@ jobs:
     name: e2e (podman, nerdctl, nomad, kube, shard ${{ matrix.shard }})
     runs-on: ubuntu-26.04
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    # `backends`, not `code`: the weekly run is this job's
+    if: needs.changes.outputs.backends == 'true'
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -1216,7 +1250,7 @@ jobs:
     name: e2e (podman, nomad, kube)
     needs: [changes, e2e-backends]
     if: >-
-      !cancelled() && needs.changes.outputs.code == 'true'
+      !cancelled() && needs.changes.outputs.backends == 'true'
       && needs.e2e-backends.result != 'success'
     runs-on: ubuntu-26.04
     timeout-minutes: 5

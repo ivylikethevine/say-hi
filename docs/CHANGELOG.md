@@ -16,6 +16,7 @@ in the list below, and nothing else is ever done to this file.
 - The package check no longer warns about `exa`, which eza installs beside itself for compatibility.
 - A published release can no longer be changed: its tag and assets are fixed once it is out, and GitHub attests them.
 - CI installs every pinned tool through one action, so each job makes one cache round trip for all of its tools.
+- The repo-consistency lints (`drift` and `drift_docs`) are a Go program that reads bash with a bash parser, so the lint group needs Go, which `mise install` brings, and skips them without it.
 
 From the roadmap:
 
@@ -74,6 +75,7 @@ From the roadmap:
 - The docs now say that an overlay plugin naming no `files` leaves the shipped plugin's files riding, and that an `export` in `aliases.sh` or an extension reaches child processes unless it is a `_HI_*` name.
 - Closing a kept tmux session ends the connection even where your `tmux.conf` sets `detach-on-destroy off` and the target has another session, which that setting would otherwise move you to.
 - A session starts five fewer processes on a Linux target, reading what `uname` and `nproc` answered from `/proc` where it can.
+- The kept-session suite ends a session by the test user's listed PIDs, through a helper that refuses a target of 1 or below, where it signalled every process of the account with `kill -9 -1`.
 
 ## 0.8.0 - 2026-10-26
 

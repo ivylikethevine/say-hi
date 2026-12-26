@@ -580,6 +580,86 @@ function _hi_keep_pane() {
     _hi_keep_fail "$label" "exit and y left the session or its tree" "$out"
 }
 
+# _hi_keep_signal <signal> <pid...> - <signal> to each pid in the case's
+# container, through its sh's kill. Each has to be a number above 1, or
+# nothing is sent: -1 is every process, 0 and below a group, 1 init. A pid gone
+# by then is no failure.
+function _hi_keep_signal() {
+  local sig="$1" pid
+  shift
+  [ "$#" -gt 0 ] || _hi_because "no pid to send $sig to" || return 1
+  for pid in "$@"; do
+    case "$pid" in
+    '' | *[!0-9]* | 0* | 1) _hi_because "refused to send $sig to [$pid]: not a pid above 1" || return 1 ;;
+    esac
+  done
+  # shellcheck disable=SC2016 # the container's sh expands it
+  docker exec "$_HI_KEEPTEST_C" sh -c 's=$1; shift; kill -s "$s" "$@"' sh "$sig" "$@" 2>/dev/null || true
+}
+
+# the pid of each process the test user runs in the case's container, off
+# /proc: the multiplexer's server, its panes, the tree's watcher, sshd's
+# process for the link. Read as root, so the reading is none of them.
+function _hi_keep_account_pids() {
+  # shellcheck disable=SC2016 # the container's sh expands it
+  docker exec "$_HI_KEEPTEST_C" sh -c 'u=$(id -u hitest) || exit 1
+    for f in $(grep -ls "^Uid:[[:space:]]*$u[[:space:]]" /proc/[0-9]*/status); do
+      f=${f#/proc/}
+      printf "%s\n" "${f%/status}"
+    done' 2>/dev/null || true
+}
+
+# _hi_keep_kill_account - every process of the test user's killed at once, as
+# a target going down kills them, by pid: each stopped, the listing read again
+# for a fork made before its parent stopped, and once a listing holds no new
+# pid, all of them killed
+function _hi_keep_kill_account() {
+  local -a pids=() now=()
+  local pid round new
+  _hi_read_lines pids < <(_hi_keep_account_pids)
+  for round in 1 2 3 4 5; do
+    _hi_keep_signal STOP ${pids[@]+"${pids[@]}"} || return 1
+    _hi_read_lines now < <(_hi_keep_account_pids)
+    new=0
+    for pid in ${now[@]+"${now[@]}"}; do
+      case " ${pids[*]} " in
+      *" $pid "*) ;;
+      *)
+        pids+=("$pid")
+        new=1
+        ;;
+      esac
+    done
+    if [ "$new" = 0 ]; then
+      _hi_keep_signal KILL "${pids[@]}"
+      return
+    fi
+  done
+  _hi_because "the test user's processes still forked after $round stops: ${pids[*]}"
+}
+
+# the signal helper refuses each pid that signals by reach, alone or in a list,
+# before the container is asked anything; a pid above 1 reaches it
+function _hi_keep_refuses() {
+  local label=signal-refuses calls="$_HI_WORKDIR/signal-refuses.calls" pid why=""
+  local _HI_KEEPTEST_C=none
+  : >"$calls"
+  # a stub in this case's own subshell, which records what reached it
+  function docker() { printf '%s\n' "$*" >>"$calls"; }
+  for pid in -1 0 1; do
+    _hi_keep_signal KILL "$pid" 2>/dev/null && why="$why; $pid alone was sent"
+    _hi_keep_signal KILL 2 "$pid" 2>/dev/null && why="$why; 2 $pid was sent"
+  done
+  [ ! -s "$calls" ] || why="$why; the container was asked: $(cat "$calls")"
+  _hi_keep_signal KILL 2 || why="$why; pid 2 was refused"
+  [ -s "$calls" ] || why="$why; pid 2 never reached the container"
+  if [ -n "$why" ]; then
+    _hi_case_failed "$label" "${why#; }"
+    return 1
+  fi
+  _hi_align " | [$label] -- -1, 0 and 1 refused, alone and in a list" OK "$GREEN"
+}
+
 function _hi_keep_dead() {
   local label="$1" out="$_HI_WORKDIR/$1.out"
   _hi_keep_typed "$out" _hi_keep_feed_leave --keep
@@ -590,7 +670,7 @@ function _hi_keep_dead() {
     _hi_keep_fail "$label" "the owner pane left no claim to find it dead by" || return 1
   # the multiplexer, the pane, its watcher: no exit hook runs, so nothing of
   # the session's own removes the tree
-  docker exec -u hitest "$_HI_KEEPTEST_C" sh -c 'kill -9 -1' || true
+  _hi_keep_kill_account || _hi_keep_fail "$label" "the test user's processes were not killed" || return 1
   _hi_poll_bool 40 0.5 _hi_keep_is "" ||
     _hi_keep_fail "$label" "the session outlived its processes" || return 1
   _hi_keep_count_is trees 1 || _hi_keep_fail "$label" "$(_hi_keep_count trees) trees after the kill, not the one it leaves" || return 1
@@ -630,7 +710,7 @@ function _hi_keep_lost() {
   _hi_keep_up "$label" "$out" || return 1
 
   # sshd's process for the connection is the account's too
-  docker exec -u hitest "$_HI_KEEPTEST_C" sh -c 'kill -9 -1' || true
+  _hi_keep_kill_account || _hi_keep_fail "$label" "the test user's processes were not killed" "$out" || return 1
   _hi_keep_ended "$label" "$out" 240 "the session kept in its place never closed" || return 1
   _hi_keep_retry_said "$label" "$out" || return 1
   grep -q 'the kept session on .* is gone' "$out" ||
@@ -725,7 +805,7 @@ function _hi_keep_orphan() {
 
   docker exec "$_HI_KEEPTEST_C" sh -c 'test -s /tmp/*.hi.*/say-hi/hi.pid' ||
     _hi_keep_fail "$label" "the session left no claim to find it dead by" "$out" || return 1
-  docker exec -u hitest "$_HI_KEEPTEST_C" sh -c 'kill -9 -1' || true
+  _hi_keep_kill_account || _hi_keep_fail "$label" "the test user's processes were not killed" "$out" || return 1
   _hi_keep_ended "$label" "$out" 120 "the killed session's connect never ended" || return 1
   _hi_keep_count_is trees 1 || _hi_keep_fail "$label" "$(_hi_keep_count trees) trees after the kill, not the one it leaves" || return 1
 
@@ -815,6 +895,7 @@ function run_ssh_keep_tests() {
 
   _hi_suite_begin
   _hi_par_begin "kept-session cases"
+  _hi_par_case signal-refuses _hi_keep_refuses
   for mux in tmux screen zellij; do
     _hi_bg_ok "$mux" ok
     for spec in "${_HI_KEEP_CASES[@]}"; do

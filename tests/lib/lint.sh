@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
 # The lint infra more than one tests/lint/*_test.sh needs: the file-listing
-# sweep, and the counted-file suite protocol (begin/halves/end below) that
-# every lint suite reports through. run_shellcheck (shellcheck_test.sh) uses
-# the sweep to build the *.sh list shellcheck itself reads, and
-# lint_bash32/lint_home_default/lint_liquid_docs (drift_test.sh) use it
-# through _hi_lint_mirror and _hi_jekyll_md_files. Different suites, different
-# processes - GLOSSARY: HI.34 says a suite sources test_lib.sh and nothing
-# else, so a helper more than one of them needs lives here instead of being
-# copied.
+# sweep, the counted-file suite protocol (begin/halves/end below) that every
+# lint suite reports through, and the run of tests/go/drift its two suites
+# share. Different suites, different processes - GLOSSARY: HI.34 says a suite
+# sources test_lib.sh and nothing else, so a helper more than one of them
+# needs lives here instead of being copied.
 #
 # Part of the tests/test_lib.sh harness; sourced by it, never on its own.
 # shellcheck disable=SC2329
@@ -18,18 +15,12 @@
 # and report against paths that are not the source. .claude/ is agent config
 # and local scratch; tests/scratch/ is one-off measuring and driving scripts, kept
 # to run again and held to no gate; node_modules/ is `npm ci --prefix
-# .github`'s install.
+# .github`'s install. tests/go/drift/tree.go's swept is the same list.
 function _hi_lint_find() {
   find "$_HI_ROOT" \( "$@" \) -not -path '*/.git/*' -not -path '*/node_modules/*' \
     -not -path "$_HI_ROOT/dist/*" -not -path "$_HI_ROOT/.claude/*" -not -path "$_HI_ROOT/tests/scratch/*" \
     -not -path "$_HI_ROOT/coverage-report/*" -not -path "$_HI_ROOT/coverage-v2-report/*" | sort
 }
-
-# grep's half of _hi_lint_find's exclusions: git's store, mkpkg.sh's staged
-# copy, and the coverage drivers' reports, which coverage.yml writes into the
-# checkout - SimpleCov's index.html embeds every traced source, GLOSSARY tags
-# and image pins included, and a scan of the tree read them as the tree's own
-_HI_LINT_NOT_OUTPUT=(--exclude-dir=.git --exclude-dir=dist --exclude-dir=coverage-report --exclude-dir=coverage-v2-report)
 
 # The counted-file suite protocol - the lint twin of report.sh's
 # _hi_suite_begin/_hi_suite_end, reporting files where those report cases.
@@ -66,6 +57,36 @@ function _hi_lint_cmd() {
     _hi_lint_fail "$fail" "$label" "$out"
     return 1
   fi
+}
+
+# _hi_lint_drift <tree|docs> - build tests/go/drift, run that half of its checks
+# over the tree, and print its records (tests/go/drift/report.go has the
+# format) as rows. The counts go straight into the suite's, since a return
+# status wraps at 256; a run that ends with no end record is a failure.
+# GOTOOLCHAIN=local: the go on PATH, never one fetched for this.
+function _hi_lint_drift() {
+  local bin="$_HI_WORKDIR/drift" rows="$_HI_WORKDIR/drift.rows" said="" kind a b c ended=""
+  _hi_lint_has go || return 0
+  if ! said="$(GOTOOLCHAIN=local go -C "$_HI_ROOT/tests/go" build -buildvcs=false -o "$bin" ./drift 2>&1)"; then
+    _HI_LINT_TOTAL=$((_HI_LINT_TOTAL + 1))
+    _hi_lint_fail " | tests/go/drift does not build" "drift: go build failed" "$said"
+    return 1
+  fi
+  said="$("$bin" "$_HI_ROOT" "$1" 2>&1 >"$rows")" || true
+  while IFS=$'\t' read -r kind a b c; do
+    case "$kind" in
+    head) _hi_h2 "$a" ;;
+    ok) _hi_align " | $a" "OK" "$GREEN" ;;
+    skip) _hi_skip "$a" "$b" ;;
+    fail) _hi_lint_fail " | $c" "$b" "" "$a" ;;
+    text) printf '      %s\n' "$a" ;;
+    end) _HI_LINT_TOTAL=$((_HI_LINT_TOTAL + a)) _HI_LINT_FAILED=$((_HI_LINT_FAILED + b)) ended=1 ;;
+    esac
+  done <"$rows"
+  [ -z "$ended" ] || return 0
+  _HI_LINT_TOTAL=$((_HI_LINT_TOTAL + 1))
+  _hi_lint_fail " | tests/go/drift stopped before its last check" "drift: ${said:-it ended with no word why}" "$said"
+  return 1
 }
 
 # _hi_lint_suite_begin <banner> - zero the file counters, start the clock,

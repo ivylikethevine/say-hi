@@ -502,6 +502,21 @@ function _hi_list_has() {
   return 1
 }
 
+# _hi_version_lt <a> <b> - whether version <a> is below <b>, number by number a
+# . apart, a missing number counting as 0
+function _hi_version_lt() {
+  local a="$1." b="$2." x y
+  while [ -n "$a$b" ]; do
+    x="${a%%.*}" y="${b%%.*}"
+    a="${a#*.}" b="${b#*.}"
+    if ((10#${x:-0} != 10#${y:-0})); then
+      ((10#${x:-0} < 10#${y:-0})) && return 0
+      return 1
+    fi
+  done
+  return 1
+}
+
 # _hi_term_cols <outvar> - the terminal's width, or empty: $_HI_TERM_COLS (a
 # suite's pin), else - only when stdout is a tty, so captured output keeps
 # its fixed width - $COLUMNS, then tput

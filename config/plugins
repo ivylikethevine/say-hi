@@ -51,8 +51,9 @@
 # default off keeps the plugin home, hook and files, until $_HI_PLUGINS_ON
 #         names it (hi --enable-plugin); left out, on.
 # needs   the lowest version of the tool its files take effect from, numbers
-#         a . apart (0.19.2): hi --doctor <target> warns where the target's
-#         tool is older. Left out, any version.
+#         a . apart (0.19.2): where the target's tool is older, a session
+#         says so as it starts and hi --doctor <target> warns. Left out, any
+#         version.
 #
 # A `[<group>.<name>."<member>"]` table under a plugin gives that one of its
 # files a wire, a home, or a dialect of its own.

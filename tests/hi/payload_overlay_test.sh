@@ -149,7 +149,8 @@ function test_overlay_tar_wires_the_members_it_carries() {
 export POSH_CONFIG="$_HI_CONFIG_DIR/oh-my-posh.toml" POSH_THEME="$_HI_CONFIG_DIR/oh-my-posh.toml"
 export EZA_CONFIG_DIR="$_HI_CONFIG_DIR/eza"
 export BAT_CONFIG_PATH="$_HI_CONFIG_DIR/bat/config"
-export INPUTRC="$_HI_CONFIG_DIR/inputrc"'
+export INPUTRC="$_HI_CONFIG_DIR/inputrc"
+export _HI_NEEDS="eza|0.19.2|eza/theme.yml"'
   got="$(cat "$d/wiring.sh")"
   [ "$got" = "$want" ] || _hi_because "wiring.sh: $(cat "$d/wiring.sh" 2>&1)" || return 1
   [ -f "$d/colors" ] && [ -f "$d/oh-my-posh.toml" ] || _hi_because "unpacked: $(ls "$d")"
@@ -617,6 +618,24 @@ function test_plugin_needs_is_a_version_of_its_tool() {
   ) || _hi_why _HI_PLUGIN_BAD _HI_PLUGIN_NEEDS
 }
 
+# ...and rides as a row of wiring.sh's _HI_NEEDS, for the session to hold the
+# target's tool to: its commands, the version, and the first of its files
+# that rode, a directory's by a file in it; a plugin none of whose files rode
+# has no row
+function test_plugin_needs_rides_as_a_wiring_row() {
+  local dir w=""
+  dir="$(_hi_overlay_fixture needs-wire n1.rc n2/a.rc n2/b.rc)"
+  {
+    printf '[mine.n1]\nfiles = "n1.rc"\nneeds = "1.2.3"\n'
+    printf '[mine.n2]\nfiles = "n2/"\ntool = "hx helix"\nneeds = "0.19"\n'
+    printf '[mine.n3]\nfiles = "n3.rc"\nneeds = "2.0"\n'
+  } >"$dir/plugins"
+  _HI_CONFIG_DIR="$dir" _hi_overlay_wiring w n1.rc n2/a.rc n2/b.rc
+  [[ "$w" == *'export _HI_NEEDS="n1|1.2.3|n1.rc;hx helix|0.19|n2/a.rc"'* ]] || _hi_why w dir || return 1
+  _HI_CONFIG_DIR="$dir" _hi_overlay_wiring w n2/b.rc
+  [[ "$w" == *'export _HI_NEEDS="hx helix|0.19|n2/b.rc"'* ]] || _hi_why w dir
+}
+
 # the init check is builtins alone, so a cut-down PATH turns the same rows
 # away: each character the shell reads as more than a word, and no init
 function test_plugin_init_check_runs_no_command() {
@@ -774,6 +793,7 @@ function run_hi_payload_overlay_tests() {
   _hi_check "...a plugin naming no files leaves the tree's riding" test_a_plugin_of_no_files_leaves_the_trees_files
   _hi_check "...shells keeps a hook to its shells, and env sends a variable's value" test_plugin_shells_and_env_ride_in_the_wiring
   _hi_check "...needs is a version of the plugin's tool, or turned down" test_plugin_needs_is_a_version_of_its_tool
+  _hi_check "...and rides as a wiring row naming the file that rode" test_plugin_needs_rides_as_a_wiring_row
   _hi_check "...checked with no command at all" test_plugin_init_check_runs_no_command
   _hi_check "...while local-only's toggles keep nothing home" test_local_only_toggles_keep_nothing_home
   _hi_check "The stream is comment-stripped" test_overlay_strip_removes_comments

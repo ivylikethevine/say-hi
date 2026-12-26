@@ -69,9 +69,12 @@ membership):
   its two Markdown checks skip.
 - **`bench`** — hot-path timings against ceilings, plus the payload's two size
   budgets.
-- **`e2e`** — `ssh`, `ssh_disconnect`, `ssh_relay`, `ssh_wire`,
+- **`e2e`** — `ssh`, `ssh_oldest`, `ssh_disconnect`, `ssh_relay`, `ssh_wire`,
   `install_methods`, `repo`, `docker`, `framework`, `home_prompt`, `ssh_keep`:
-  throwaway containers driving `hi.sh`'s real connection path (`_say_hi`). `ssh_wire` counts one session's bytes through a
+  throwaway containers driving `hi.sh`'s real connection path (`_say_hi`).
+  `ssh_oldest` runs a command and an interactive session under each shell of
+  the oldest releases in support, Rocky Linux 8 (RHEL 8's zsh 5.5.1),
+  Ubuntu 22.04 (fish 3.3.1) and openSUSE Leap 16.0. `ssh_wire` counts one session's bytes through a
   `ProxyCommand` and checks them against the figure hi prints on its connect
   line. `ssh_keep` holds a [kept session](GLOSSARY.md#hi65-kept-session) in
   tmux, in screen, and in zellij (alpine's package) through a dropped link and
@@ -385,9 +388,10 @@ glibc ≥ 2.38, a bash with `enable -f`, and an **exec-capable** `/dev/shm`.
 Missing any, timep exits 0 and writes arithmetic errors instead of times, so
 `profile.sh` grades the output, not the status. The checkout is mounted
 read-only; `$_HI_TIMEP` mounts a local copy of timep you have read. Read the
-ranking, not the milliseconds. `ci.yml`'s `profile` job runs it beside `bench`
-and uploads the `profiles` artifact (14 days); it is advisory
-(`continue-on-error`), the bench ceilings stay the gate.
+ranking, not the milliseconds. `ci.yml`'s `profile` job runs it once the
+bench step of `lint suites` has gone red, and uploads the `profiles` artifact
+(14 days); it is advisory (`continue-on-error`), the bench ceilings stay the
+gate.
 
 `tests/trace_volume.sh <suite>` ranks a suite's traced lines by function, the
 cost bashcov pays, and `tests/trace_sweep.sh` ranks every suite the same way:
@@ -466,7 +470,8 @@ A case that fails only on one BSD runner can be reproduced locally:
 Every image a suite builds is a real Dockerfile under
 [`tests/dockerfiles/`](https://github.com/ivylikethevine/say-hi/tree/main/tests/dockerfiles):
 `sshd-debian`, `sshd-alpine`, `sshd-fedora`, and `sshd-bash32` for the ssh
-targets, `alpine-shell` for the bare shell ones, `installed-*` for the
+targets, `sshd-rocky8`, `sshd-ubuntu2204`, and `sshd-leap160` for the oldest
+releases in support, `alpine-shell` for the bare shell ones, `installed-*` for the
 pre-installed targets (`installed-pkg` takes the `.deb`/`.rpm`/`.apk` as a
 build arg), `framework` for the thirteen shell frameworks and tools (the
 framework a build arg naming a script under `frameworks/`), `apt-client` for
@@ -480,11 +485,22 @@ image are one file plus a `--build-arg` (`PKGS`, `BASE`).
 `docs/tapes/fixtures.sh` builds its `demo-*` images from the same folder,
 spelling the path out, since a tape render does not source `test_lib.sh`.
 
+Every build prints its seconds (`_hi_build_image`). `hi-test-sshd`, the one
+image with a tag every ssh suite shares, carries a `hi.fixture` label, a sum
+of its Dockerfile and entrypoint, and is not built again while an image with
+this build's sum is there. In CI that image comes from `actions/cache`
+(`.github/actions/sshd-image`): the e2e shards and the coverage shards load
+it, and the e2e shards save it. A pull request's saved image is read by that
+pull request's later pushes alone; every pull request reads one saved on
+`main`, which a push there writes when its e2e shards run. The key is the
+image's recipe, so its packages move with its base digest.
+
 ### What is pinned, and what deliberately is not
 
 **Upstream base images are digest-pinned, non-negotiably.** Every `FROM` in
-`tests/dockerfiles/` that names an upstream image (12 of 21: alpine, ubuntu,
-debian, fedora, bash, zshusers/zsh, ohmyfish/fish) carries a `@sha256:` — what makes a failed
+`tests/dockerfiles/` that names an upstream image (15 of 24: alpine, ubuntu,
+debian, fedora, rockylinux/rockylinux, opensuse/leap, bash, zshusers/zsh,
+ohmyfish/fish) carries a `@sha256:` — what makes a failed
 e2e run reproducible and a base-image move a deliberate, reviewable act.
 `tool-versions.yml` reports a moved tag weekly, which is how a base image
 reaching EOL gets noticed. The other 9 are `FROM ${BASE}` over an image a suite or a tape
@@ -499,9 +515,8 @@ second reviewer, and no reason code says so truthfully.) Nothing in
 actions are SHA-pinned separately.
 
 **The same tags named in shell and YAML are guarded, not watched.** `alpine:`
-and `debian:` also appear as plain tags in `tests/lib/backend.sh`,
-`docs/tapes/fixtures.sh`, and `ci.yml`'s packaging smoke, where the digest
-check cannot see them; [lint checks](#the-lint-gate) 29 and 30 hold them to
+and `debian:` also appear as plain tags in `tests/lib/backend.sh` and
+`docs/tapes/fixtures.sh`, where the digest check cannot see them; [lint checks](#the-lint-gate) 29 and 30 hold them to
 the digest-pinned ones.
 
 **Every framework fetch is pinned.** Six to a release and a hash, each
@@ -623,8 +638,12 @@ skipping yellow when its tool isn't installed (CI has all eight):
 
 **`drift`** (`tests/lint/drift_test.sh`, and `drift_docs_test.sh` for the seven
 over the docs and settings: 19-22 and 25-27) — twenty-one repo-consistency
-sweeps, each
-checking that something written down elsewhere still agrees with the tree:
+sweeps, each checking that something written down elsewhere still agrees with
+the tree. They are a Go program, `tests/go/drift`, that reads bash with a bash
+parser; the two suites build it with the `go` on `PATH` (skipping yellow
+without one), print its findings, and hold it to `gofmt`, `go vet`, and its own
+tests. A new sweep is a function in the list in `main.go`, with a case in
+`drift_test.go`:
 
 - **14. The bash-3.2 grep**: no `mapfile`, associative arrays, namerefs,
   `${x,,}`, `wait -n`, or `${!a[@]+…}` — each explained in
@@ -685,12 +704,11 @@ checking that something written down elsewhere still agrees with the tree:
   count of its kin (a `source` of a path in a variable, a shell's `-c`, a
   recursive `rm`) matches its row; a row nothing matches fails too, so the
   roster only counts down.
-- **32. mise.toml**: node, bashcov and vhs in `mise.toml` are at their homes'
-  pins (`ci.yml`'s `node-version`, `coverage.yml`'s `BASHCOV_VERSION`,
-  `demos.yml`'s vhs `version:`).
+- **32. mise.toml**: node, go, bashcov and vhs in `mise.toml` are at their
+  homes' pins (`ci.yml`'s `node-version` and `go-version`, `coverage.yml`'s
+  `BASHCOV_VERSION`, `demos.yml`'s vhs `version:`).
 - **33. Case reasons**: no suite's case fails on a bare last-line assertion, a
-  silent `|| return 1`, or a compared substitution with nothing saying why;
-  the scan first runs on a case written to fail it.
+  silent `|| return 1`, or a compared substitution with nothing saying why.
 - **34. Case subjects**: every `_hi_*` a case negates or hands a reporter is
   defined somewhere in the tree, since `! f` passes on a name nothing defines.
 

@@ -7,10 +7,13 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 
 ## Where it stands
 
-- **Verified:** `tests/check.sh --fast`, actionlint, and the fast, lint and
-  bench groups pass, none skipped, with shellcheck 0.12.0 and shfmt 3.15.0,
-  and the ci group did before the two changes below; `ssh_keep` passes over
-  `common/keep.sh`, and `header` over 14. The packages' GPG key is at rest as
+- **Verified:** `tests/check.sh --fast`, actionlint, and the fast, ci, lint
+  and bench groups pass, none skipped, with shellcheck 0.12.0 and shfmt
+  3.15.0; `ssh_oldest` passes on its Rocky 8, Ubuntu 22.04 and Leap 16.0
+  images, 34 cases, and `ssh_disconnect` over `hi-test-sshd`'s label;
+  `aliases` passes on FreeBSD 15.1 (`tests/bsd_vm.sh`) under bash and zsh,
+  where it holds `ls` to `--color=auto`;
+  `ssh_keep` passes over `common/keep.sh`, and `header` over 14. The packages' GPG key is at rest as
   [RELEASING.md](RELEASING.md) has it: a restore from the offline copy
   verifies against `packaging/gpg/say-hi.asc`,
   the everyday keyring lists no secret key (the maintainer's own check, which
@@ -19,12 +22,14 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
   `/usr/bin/nano` as a link beside `/usr/bin/pico`.
 - **Not done or not run:** 14 waits on a real login; 16 on an Apple silicon
   Mac target; 22 on a real Mac and a `fedora` container; 23 on a target
-  opening on a carried theme; 24 to 26 on a target; 21
-  and 27 to 29 are researched, not started; 30 is decided, not built; 31 on an fzf 0.44 target; 32 on a RHEL 8 target; 33 on a target with an eza
-  before 0.19.2; 34 and 38 are researched, not started; 39 is not started; 2 on the 1.0.0 tag; 4 to 6 on an upstream account
-  or review. Not recorded as run: the ci group over the stall guard's KILL
-  fix and the drop of a held tree with no watcher (`common/core.sh`,
-  `load.sh`). Not run here: the e2e and backends groups over the shfmt 3.15.0
+  opening on a carried theme; 24 to 26 on a target; 21 on a macOS before 12;
+  27 to 29 are researched, not started; 30 is decided, not
+  built; 31 on an fzf 0.44 target; 32 on a RHEL 8 target; 33 on a target with
+  an eza before 0.19.2; 34 on CI's e2e shards; 38 is researched, not started;
+  39 to 41 are not started; 42 and 43 wait on a decision; 2 on the 1.0.0 tag;
+  4 to 6 on an upstream account or review. Not run: any CI run over the
+  walk, the schedule, the profile and the packaging-smoke changes of `ci.yml`
+  and `release.yml`, or over the `sshd-image` cache. Not run here: the e2e and backends groups over the shfmt 3.15.0
   reformat, `_hi_signal`, `scripts/rc.sh`'s `_hi_rc_parts` and `load.sh`'s
   `_hi_path_extend`; the `podman`, `nerdctl` and `nomad` suites, over a
   session's login zsh included; a connect on from a session to a second
@@ -38,9 +43,12 @@ of [CHANGELOG.md](CHANGELOG.md). What a release waits on is
 
 ## Order of work
 
-- 24, 25 and 26, once a target opens each tool on a carried config; 23, once a target opens on a carried theme; then 21.
-- 31 and 32 once a target shows each, then 33 once a target shows it, then 39, 34 and 38.
+- 40 and 41, which wait on nothing.
+- 34, once CI's e2e shards pass it.
+- 24, 25 and 26, once a target opens each tool on a carried config; 23, once a target opens on a carried theme; 21, once a macOS before 12 shows it.
+- 31 and 32 once a target shows each, then 33 once a target shows it, then 39 and 38.
 - 30, then 27, 29 and 28.
+- 42 and 43, once one CI run's build and step times are read.
 - 16 and 22, once a Mac target shows them; 14, once a real login shows it.
 - 2, with the 1.0.0 tag.
 - 4, 5 and 6 after it, each when its upstream allows.
@@ -98,9 +106,9 @@ Linux container, so no suite met a real Mac target.
 
 ### 21. ls colors where only -G does (S)
 
-`_HI_LS_OPTS` tries `--color=auto` alone (`common/aliases.sh`), so an `ls` that
-colors only with `-G` gets none. GNU's `-G` is "no group", so it can be tried
-only after `--color` fails, and only on Darwin.
+`_HI_LS_OPTS` tried `--color=auto` alone (`common/aliases.sh`), so an `ls` that
+colors only with `-G` got none. GNU's `-G` is "no group", so it is tried only
+after `--color` fails, and only on Darwin.
 
 - **Found:** FreeBSD's `ls` took `--color=when` in 12.0 (its release notes;
   review D16741), and its man page now has `-G` as `--color=auto` with
@@ -110,8 +118,14 @@ only after `--color` fails, and only on Darwin.
   `file_cmds-352.40.6`, which macOS 12.1 ships, and not at
   `file_cmds-321.40.3` (macOS 11). OpenBSD's `ls` has no color. What is left
   is macOS 11 and older, which Apple no longer patches.
-- **Do:** on Darwin, fall back to `-G` where `--color` fails; check FreeBSD's
-  `--color` probe in `tests/bsd_vm.sh`.
+- **Done, unticked:** `common/aliases.sh` takes `--color=auto` where `ls`
+  takes it, else `-G` on Darwin, else neither, a rung for sh, bash and zsh
+  and one for fish; `uname` is asked only where `--color` failed.
+  `alias_fallthrough`'s `run_ls_color_test` holds the three outcomes over a
+  stub `ls` and `uname` in each shell, and `aliases`' `_hi_test_ls_color`
+  holds `$_HI_LS_OPTS` to what the machine's own `ls` takes, and to
+  `--color=auto` on FreeBSD, where it passes on 15.1 under bash and zsh. No
+  macOS before 12 has listed with `-G`.
 - **Ticks when:** the `ls` alias colors on FreeBSD and on a macOS whose `ls`
   takes `-G` alone, and leaves GNU's alone.
 
@@ -165,6 +179,43 @@ less reads the binary file its own `lesskey` program compiles.
   target has run it.
   macOS 15's system less stays without your bindings.
 - **Ticks when:** a key bound in a carried lesskey works in RHEL 8's less.
+
+### 40. A packaged install's header shows its version (S)
+
+A package's version is stamped into `hi.sh`'s `_HI_RELEASE=` line alone
+(`packaging/stamp.sh`), which a shell that sources `common/` from its rc file
+never reads. There `common/header.sh`'s `_hi_header_version` falls to
+`_hi_release_or_describe` (`common/core.sh`), which finds no `.git` and no
+`hi.version`, so the version cell reads `unknown` while `hi --version` prints
+the stamp, as an Arch install at `/usr/share/say-hi` does.
+
+- **Do:** give the header and `hi --version` one source on every kind of
+  tree, with no fork added to a shell's start. A candidate: `stamp.sh` also
+  writes the tree's `hi.version`, which `_hi_release_or_describe` already
+  reads.
+- **Ticks when:** a packaged install's header shows what `hi --version`
+  prints, shortened as `_hi_shorten_describe` has it, and a case holds the two
+  equal on a stamped tree with no `.git`.
+
+### 41. The connect and disconnect banners keep to the header's width (S)
+
+The `Connected` and `Disconnected` lines of a session often come out many
+columns wider than `_HI_MAX_WIDTH`, where the header's rows under them hold to
+it. Each continues a line something else began: hi.sh's payload size and
+`load.sh`'s times ahead of `Connected`, the tree's size and the session's
+length ahead of `Disconnected`, handed to `common/header.sh`'s `banner` as its
+prefix.
+
+- **Found:** `banner` fills with `=` to `_hi_draw_width` less the prefix, the
+  change count and the label, and never with fewer than four, so a prefix
+  that leaves less room runs the line past the width. Whether that floor is
+  the cause, or the prefix handed in is shorter than what was printed, is not
+  checked.
+- **Do:** find which lines overrun and by how much, then draw both banners to
+  the width whatever the prefix holds.
+- **Ticks when:** a connect and a disconnect line are `_hi_draw_width` columns
+  wide at 80 and at a narrower terminal, with a long payload size and a long
+  session, and a case holds both.
 
 ## On hold
 
@@ -430,10 +481,17 @@ before 1.0.0 (Debian 12), and the fzf and less cases 31 and 32 work around.
   below the version, naming the file that rides (`scripts/doctor_target.sh`).
   `payload_overlay`'s `test_plugin_needs_is_a_version_of_its_tool` and
   `doctor_target`'s `test_target_holds_a_tool_to_its_plugins_needs` pass,
-  the latter over a stub eza 0.18.2; no real target has run it. Left: a
-  session saying so as it starts.
+  the latter over a stub eza 0.18.2 and six pairs of the version compare; no
+  real target has run it. A session says so too as it starts: the needs of
+  each plugin whose file rode are a row of `wiring.sh`'s `_HI_NEEDS`, and
+  `load.sh`'s `_hi_needs_say` asks the tool its version, a fork a row, and
+  names an older one with the file, after the header. `payload_overlay`'s
+  `test_plugin_needs_rides_as_a_wiring_row` and `load`'s
+  `test_session_names_a_tool_older_than_its_files_need` hold the two halves;
+  neither has run.
 - **Ticks when:** a target whose eza is older than a plugin's `needs` says so
-  in `hi --doctor`, and the suites cover the version compare.
+  in `hi --doctor` and as a session starts, and the suites cover the version
+  compare.
 
 ### 34. A target suite runs on the oldest releases in support (M)
 
@@ -442,10 +500,27 @@ The target suites run on Debian and Alpine images; none on RHEL 8, whose zsh
 Leap 16.0.
 
 - **Found:** Docker Hub's `opensuse/leap` has `16.0` and `16.1` tags, and
-  `rockylinux/rockylinux` has `8-ubi-init` and `8-ubi-micro` among its
-  first page of tags; a plain `8` tag there is not checked.
-- **Do:** a target case set on a Rocky 8 image, then Ubuntu 22.04 and Leap
-  16.0, each a row in CI's target matrix.
+  `rockylinux/rockylinux` a plain `8` tag (its tags API). `dl.rockylinux.org/pub/rocky/8/BaseOS/x86_64/os/` and
+  `cdn.opensuse.org/distribution/leap/16.0/repo/oss/x86_64/` answer; which
+  packages the Leap repository holds was not read, its listing being too long
+  to fetch.
+- **Done, unticked:** the `ssh_oldest` suite (`tests/targets/`, in the e2e
+  group) builds `sshd-rocky8`, `sshd-ubuntu2204` and `sshd-leap160`, each
+  pinned by digest, and runs a command under every login shell the image has
+  and an interactive session under each shell hi styles there, with the tree
+  gone afterwards and every transcript free of shell errors. `ci.yml`'s e2e
+  shards allow the Rocky and openSUSE package hosts. On a developer's docker
+  the three images build and every case passes. Rocky 8's sshd refuses a
+  client whose config offers only sntrup761 and mlkem768, which OpenSSH 8.0
+  has neither of, so the suite's ssh offers curve25519 as well; an sshd that
+  never answers prints one more ssh try and the container's log
+  (`tests/lib/ssh.sh`'s `_hi_sshd_container`).
+  No CI run has built the images, so the openSUSE hosts in the allowlist are
+  unread guesses, and the suite's two shard costs are estimates. Left
+  for the tick: `rockylinux/rockylinux` and `opensuse/leap` as floors of
+  `check_tool_versions.local.sh`, once `dependabot.yml` ignores them, and the
+  suite in [COMPATIBILITY.md](COMPATIBILITY.md#the-targets-os)'s glibc row.
+  A kept session on Rocky 8's tmux 2.7 is not in it.
 - **Ticks when:** CI's target suites pass on all three.
 
 ### 38. A script regenerates the compatibility matrix (S)
@@ -469,6 +544,40 @@ times out.
   empty answer as detached.
 - **Ticks when:** a kept zellij 0.44 session with no client times out, and a
   `keep` case covers the empty answer.
+
+### 42. The test images build from a layer cache (M)
+
+Every e2e shard and every coverage shard that runs an ssh suite builds its
+images from nothing: an apt, dnf, apk or zypper install and, for the
+framework images, a pinned installer's download each. `hi-test-sshd` alone is
+kept between runs, as a saved image
+([TESTING.md](TESTING.md#the-images-are-files-the-build-contexts-are-not)).
+A BuildKit layer cache on GitHub's cache backend would keep every image's
+layers until its Dockerfile or its base digest moves.
+
+- **Found:** each build prints its seconds (`_hi_build_image`); no CI run has
+  been read for them, so the builds' share of a shard is not known. Which
+  buildx driver a cache export needs is not checked against Docker's docs.
+- **To decide:** whether the seconds are worth it. A layer cache freezes an
+  image's packages when it is written, where every run now installs current
+  ones, and it puts a builder's setup in each job.
+- **Do, if yes:** `_hi_build_image` takes build arguments from the
+  environment, and the e2e and coverage shards set the builder and the cache
+  flags.
+- **Ticks when:** decided, and where the answer is yes, a shard's second run
+  builds its images from the cache.
+
+### 43. The kind node image and the nix store come from a cache (S)
+
+`e2e-backends`' kube shard pulls kind's node image and `packaging-smoke`
+fetches the flake's closure from `cache.nixos.org` on every run.
+
+- **Found:** neither is measured, in seconds or in size. Each is expected to
+  be large against the repository's cache limit, which is not checked.
+- **To decide:** whether either is worth its share of that limit, from one
+  run's step times and the two sizes.
+- **Ticks when:** decided, and where the answer is yes, a second run of the
+  job reads from the cache.
 
 ## Decisions
 

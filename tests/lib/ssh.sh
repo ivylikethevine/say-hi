@@ -22,12 +22,17 @@ function _hi_dockerfile() {
 # drops the failing step's output; set by environment, which podman ignores.
 # A tag ending in this run's $$ is the run's own, so teardown removes it,
 # half-built or not; a shared one ($_HI_SSHD_IMAGE) stays for the next suite.
+# A build says how long it took, the figure a cache would be weighed by.
 function _hi_build_image() {
-  local label="$1" tag="$2" what="$3"
+  local label="$1" tag="$2" what="$3" t0
   shift 3
   case "$tag" in *-"$$") _hi_ledger image "$tag" ;; esac
   _hi_h3 "Building $tag" "$BLUE"
-  BUILDKIT_PROGRESS=plain "${_HI_BACKEND:-docker}" build -t "$tag" "$@" >"$_HI_WORKDIR/$label.log" 2>&1 && return 0
+  t0="$(_hi_now)"
+  if BUILDKIT_PROGRESS=plain "${_HI_BACKEND:-docker}" build -t "$tag" "$@" >"$_HI_WORKDIR/$label.log" 2>&1; then
+    _hi_cecho " | $tag built in $(_hi_elapsed "$t0" "$(_hi_now)")s"
+    return 0
+  fi
   _hi_dump_log "$tag failed to build, skipping $what:" "$_HI_WORKDIR/$label.log" "$YELLOW"
   return 1
 }
@@ -58,13 +63,24 @@ function _hi_sshd_entrypoint() {
   _hi_script "$ctx/entrypoint.sh" "#!$shebang" 'set -e' "$@" "$_HI_SSHD_ENTRYPOINT_BODY"
 }
 
+# The image is built once a machine and recipe: its hi.fixture label is a sum
+# of the Dockerfile and the entrypoint it was built from, and an image that
+# carries this build's sum, left by an earlier suite or loaded from CI's cache
+# (.github/actions/sshd-image), is the image. Any other is built over.
 function _hi_sshd_image() {
-  local ctx="$_HI_WORKDIR/sshd"
+  local ctx="$_HI_WORKDIR/sshd" want have
 
   # shellcheck disable=SC2016 # entrypoint.sh content, resolved on the container
   _hi_sshd_entrypoint "$ctx" /bin/bash 'usermod -s "${LOGIN_SHELL:-/bin/bash}" hitest'
 
-  _hi_build_image sshd "$_HI_SSHD_IMAGE" "$1" \
+  want="$(cat "$(_hi_dockerfile sshd-debian)" "$ctx/entrypoint.sh" | cksum)"
+  want="${want// /-}"
+  have="$("${_HI_BACKEND:-docker}" image inspect -f '{{ index .Config.Labels "hi.fixture" }}' "$_HI_SSHD_IMAGE" 2>/dev/null)" || have=""
+  if [ "$have" = "$want" ]; then
+    _hi_cecho " | $_HI_SSHD_IMAGE is this recipe's ($want): not rebuilt"
+    return 0
+  fi
+  _hi_build_image sshd "$_HI_SSHD_IMAGE" "$1" --label "hi.fixture=$want" \
     -f "$(_hi_dockerfile sshd-debian)" "$ctx"
 }
 
@@ -100,6 +116,10 @@ function _hi_sshd_container() {
   _hi_cecho " | Waiting for sshd on 127.0.0.1:$_HI_SSH_PORT"
   if ! _hi_poll_bool 40 0.25 _hi_ssh_reachable "$_HI_SSH_PORT"; then
     _hi_cecho " | Sshd never came up" "$RED"
+    # what one more try says, and what the container said: an sshd that
+    # refuses the key, or an entrypoint that stopped (no such container)
+    _hi_ssh_reachable "$_HI_SSH_PORT" 2>&1 | sed 's/^/      ssh: /' || true
+    docker logs --tail 20 "$name" 2>&1 | sed 's/^/      /' || true
     return 1
   fi
 }
@@ -196,6 +216,29 @@ function _hi_ssh_run_case() {
   t1="$(_hi_now)"
 
   if _hi_case_result "$label" "ssh path" "$exit_code" "$t0" "$t1" "$out_file" "$_HI_TEST_MARKER" "${@:6}"; then
+    ok=1
+    _hi_post_check "$label" "$name" "$post" || ok=0
+  fi
+
+  _hi_rm_container "$name"
+  [ "$ok" -eq 1 ]
+}
+
+# <label> <image> <login_shell> [post] [feeder] - the interactive twin of
+# _hi_ssh_run_case, the only shape that reaches load(): a session under
+# <login_shell> that types a line and exits (_hi_interactive_case, <feeder>
+# its -f), then <post> in the container, as _hi_post_check runs it
+function _hi_run_interactive_case() {
+  local label="$1" image="$2" login_shell="$3" post="${4:-}" feeder="${5:-}" name ok=0
+  local _HI_SSH_PORT=""
+
+  name="${_HI_SSH_CASE_PREFIX:-hi-sshtest}-$label-$$"
+  _hi_h3 "Testing interactive session: $label ($login_shell)"
+
+  _hi_sshd_container "$name" "$image" -e "LOGIN_SHELL=$login_shell" || return 1
+  _hi_ssh_launch "$_HI_SSH_PORT"
+
+  if _hi_interactive_case ${feeder:+-f "$feeder"} "$label" "ssh path" "$_HI_TEST_MARKER" 90 "${_HI_SSH_LAUNCH_BARE[@]}"; then
     ok=1
     _hi_post_check "$label" "$name" "$post" || ok=0
   fi

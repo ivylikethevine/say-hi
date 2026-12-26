@@ -118,8 +118,9 @@ function _hi_cov_shim_sh_to_bash() {
 
 # _hi_cov_select_suites [runner args...] - fill $_HI_NAMES/$_HI_PATHS with the
 # suites the runner selects for those arguments (`--list-paths`, since the
-# tracer launches the script). `shellcheck` is always dropped: it runs linters,
-# not hi's code, and is the slowest suite by far.
+# tracer launches the script). `shellcheck` and the drift pair are always
+# dropped: they run linters, not hi's code, the one is the slowest suite by far,
+# and the others need a go that coverage.yml does not install.
 function _hi_cov_select_suites() {
   _HI_NAMES=()
   _HI_PATHS=()
@@ -129,7 +130,7 @@ function _hi_cov_select_suites() {
   # ($_HI_COV_SKIP)
   while read -r _hi_group _hi_name _hi_path; do
     [ -n "${_hi_path:-}" ] || continue
-    [ "$_hi_name" = shellcheck ] && continue
+    case "$_hi_name" in shellcheck | drift | drift_docs) continue ;; esac
     _hi_list_has "${_HI_COV_SKIP:-}" "$_hi_name" && continue
     _HI_NAMES+=("$_hi_name")
     _HI_PATHS+=("$_hi_path")

@@ -514,6 +514,31 @@ function _hi_lesskey_compile() {
   export LESSKEY="$src.bin"
 }
 
+# _hi_needs_say - a carried file the target's tool is too old to read is
+# ignored without a word, so the session says it: for each row of $_HI_NEEDS
+# (wiring.sh's, from the plugins' `needs`: `<commands>|<version>|<file>`, a ;
+# apart), the first of the commands the target has is asked its version, and
+# one below the row's is named with the file. A fork a row, only where such a
+# file rode. GLOSSARY: HI.63
+function _hi_needs_say() {
+  local rows="${_HI_NEEDS:+$_HI_NEEDS;}" r cmds need c v re='[0-9]+([.][0-9]+)+'
+  while [[ -n "$rows" ]]; do
+    r="${rows%%;*}"
+    rows="${rows#*;}"
+    cmds="${r%%|*}"
+    r="${r#*|}"
+    need="${r%%|*}"
+    for c in $cmds; do
+      command -v "$c" &>/dev/null || continue
+      v="$("$c" --version 2>&1 </dev/null)" || true
+      [[ "$v" =~ $re ]] && _hi_version_lt "${BASH_REMATCH[0]}" "$need" &&
+        _hi_cecho "hi: $c ${BASH_REMATCH[0]} is older than the $need ${r#*|} needs, so it rode and is not read" "$YELLOW" >&2
+      break
+    done
+  done
+  return 0
+}
+
 # _hi_tree_watch [step [poll]] - the tree's last resort: a detached job that
 # outlives this shell and removes the tree if both the exit hook and the
 # bootstrap's trap were killed. It ignores the hangup and is killed by the
@@ -647,6 +672,7 @@ function load() {
   else
     _hi_line_close
   fi
+  _hi_needs_say
 
   local shell_ec
   local -a shell_cmd=()

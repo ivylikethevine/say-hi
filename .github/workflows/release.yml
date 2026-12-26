@@ -177,57 +177,10 @@ jobs:
             exit 1
           }
 
-  # GLOSSARY: HI.60 walked for real before anything builds: a shell per dialect
-  # loads the previous release's rc, this tag's tree replaces it underneath,
-  # and the rc is sourced again, failing on any stderr or a path left empty
-  # (.github/scripts/upgrade_path.sh). The previous release is the nearest v*
-  # tag behind this commit; a first release has none and passes.
-  upgrade:
-    name: the upgrade from the previous release re-sources clean
-    needs: gate
-    if: ${{ !cancelled() && needs.gate.result == 'success' }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: block
-          # the checkout, the cache receiver, and setup-shells' apt - ci.yml's
-          # fast job's list, which says why each mirror is named
-          allowed-endpoints: >
-            github.com:443
-            results-receiver.actions.githubusercontent.com:443
-            azure.archive.ubuntu.com:80
-            *.ec2.archive.ubuntu.com:80
-            archive.ubuntu.com:443
-            security.ubuntu.com:443
-            esm.ubuntu.com:443
-            motd.ubuntu.com:443
-            dl.google.com:443
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - uses: ./.github/actions/setup-shells
-
-      - name: Walk the upgrade from the previous release
-        run: |
-          set -euo pipefail
-          prev="$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_SHA^" 2>/dev/null || true)"
-          [ -n "$prev" ] || {
-            echo "no release before $GITHUB_SHA - nothing to upgrade from"
-            exit 0
-          }
-          echo "upgrading $prev -> $GITHUB_SHA"
-          mkdir -p "$RUNNER_TEMP/prev" "$RUNNER_TEMP/new"
-          git archive "$prev" | tar -x -C "$RUNNER_TEMP/prev"
-          git archive "$GITHUB_SHA" | tar -x -C "$RUNNER_TEMP/new"
-          .github/scripts/upgrade_path.sh "$RUNNER_TEMP/prev" "$RUNNER_TEMP/new"
-
+  # The upgrade from the previous release (GLOSSARY: HI.60) is not walked
+  # here: ci.yml's fast job walks it on every change, and the gate above has
+  # required that run green. A tag is refused for the tag alone.
+  #
   # Everything that can fail, nothing that can publish: a bad tag fails here,
   # before publish touches the release.
   #
@@ -238,17 +191,17 @@ jobs:
   # covers the signed shape with throwaway keys.
   build:
     name: build packages
-    needs: [gate, upgrade]
-    # gate and upgrade are the verdict for both events - each result named,
-    # per the header; `!cancelled()` rather than `always()` so cancelling the
-    # run still stops the build
-    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.upgrade.result == 'success' }}
+    needs: gate
+    # gate is the verdict for both events - its result named, per the
+    # header; `!cancelled()` rather than `always()` so cancelling the run
+    # still stops the build
+    if: ${{ !cancelled() && needs.gate.result == 'success' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     environment: ${{ github.event_name == 'push' && 'release' || '' }}
-    # seven minutes for each of the ci and lint runs below, well inside the
-    # job's thirty with the build after, so a hang ends with the runner naming
-    # what was running rather than with no log
+    # seven minutes for the ci run below, well inside the job's thirty with
+    # the build after, so a hang ends with the runner naming what was running
+    # rather than with no log
     env:
       _HI_RUN_DEADLINE: "420"
     # the provenance attestation below needs these two; contents stays read
@@ -271,18 +224,15 @@ jobs:
           # and the job goes back to audit rather than growing a row that
           # rotates. tuf-repo-cdn.sigstore.dev is belt and braces: the run read
           # here signed off an embedded TUF root, and a cold one would not.
-          # salsa.debian.org is checkbashisms' download host in the mise lock,
-          # for a tag whose pins no run on main has cached (mandoc comes from
-          # apt). api.osv.dev is osv-scanner's advisory
-          # lookup in the lint group.
+          # The rows the lint group needed went with it: the linters' download
+          # hosts, the advisory lookup, npm's registry, and Docker Hub for the
+          # floor images.
           allowed-endpoints: >
             github.com:443
             api.github.com:443
             raw.githubusercontent.com:443
             release-assets.githubusercontent.com:443
             objects.githubusercontent.com:443
-            salsa.debian.org:443
-            api.osv.dev:443
             token.actions.githubusercontent.com:443
             results-receiver.actions.githubusercontent.com:443
             fulcio.sigstore.dev:443
@@ -297,12 +247,6 @@ jobs:
             esm.ubuntu.com:443
             motd.ubuntu.com:443
             dl.google.com:443
-            registry.npmjs.org:443
-            registry-1.docker.io:443
-            auth.docker.io:443
-            production.cloudflare.docker.com:443
-            docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
-            production.cloudfront.docker.com:443
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -323,22 +267,8 @@ jobs:
           echo "prerelease=$prerelease" >>"$GITHUB_OUTPUT"
           echo "debug=$debug" >>"$GITHUB_OUTPUT"
 
-      # neovim and emacs-nox: tools_test.sh lints the shipped rcs with both,
-      # same as ci.yml's lint job - --require-run below turns a missing one
-      # into a failure rather than a quiet skip
+      # zsh and fish, as ci.yml's fast job gives the ci group below
       - uses: ./.github/actions/setup-shells
-        with:
-          extra-packages: neovim emacs-nox
-
-      # the same tools ci.yml's lint job pins, and for the same reason: without
-      # them the tag build's "Run the lint group" below runs shellcheck alone,
-      # with shfmt, checkbashisms, mandoc, typos, and osv-scanner skipping for want
-      # of a binary.
-      # lychee too, though nothing here runs it: the list is part of the cache
-      # key, so keeping it identical to ci.yml's reuses that job's cache
-      - uses: ./.github/actions/setup-tools
-        with:
-          tools: shellcheck shfmt checkbashisms mandoc typos lychee osv-scanner
 
       # Built here rather than fetched: GitHub's auto-generated /archive/
       # tarball is the one released artifact with no signature or attestation,
@@ -374,24 +304,12 @@ jobs:
         run: packaging/bump.sh --check "$HI_VERSION"
 
       # after the bump, so the packaging drift guards - the ci group - run
-      # against the manifests this release ships. Not the fast group: the gate
-      # above already required CI green on this commit, fast included.
+      # against the manifests this release ships, the one thing here CI's run
+      # of this commit could not see. Not the fast group, nor the lint group:
+      # the gate above already required CI green on this commit, both
+      # included.
       - name: Run the ci suites against the bumped manifests
         run: "${{ github.workspace }}/tests/test_runner.sh --group ci"
-
-      # markdownlint-cli2 and prettier, as ci.yml's lint job installs them -
-      # without these, --require-run below fails on their skips. No npm cache:
-      # a tag build should not restore state a branch run could have written
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "24"
-          package-manager-cache: false
-
-      - name: Install the pinned Markdown tools
-        run: npm ci --prefix .github --ignore-scripts --no-audit --no-fund
-
-      - name: Run the lint group
-        run: "${{ github.workspace }}/tests/test_runner.sh --group lint --require-run"
 
       - uses: ./.github/actions/setup-tools
         with:
@@ -659,7 +577,7 @@ jobs:
       # gh attestation download, below - reads what build's attest steps wrote
       attestations: read
     # relayed rather than read straight off `build` by brew/tap below - each
-    # job under the gate keeps its `needs:` short (build's two are the one
+    # job under the gate keeps its `needs:` short (this job's two are the one
     # list), which is what lets test_release_jobs_under_the_gate_check_their_needs
     # read every job's `if:` the same simple way
     outputs:

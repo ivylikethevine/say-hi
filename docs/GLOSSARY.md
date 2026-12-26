@@ -12,7 +12,7 @@ after — instead of re-explaining. `common/`, `config/`, `load.sh`, and
 `hi.sh` use the tag wherever an oddity needs one, by convention; nothing
 enforces it. Tags point at codes, so an entry can be retitled without
 touching a tagged file; codes are never reused once retired.
-`tests/lint/drift_docs_test.sh`'s `lint_glossary_tags` fails the build if a
+The `drift_docs` suite (`tests/go/drift/docs.go`) fails the build if a
 `GLOSSARY:` tag names a code this file doesn't define, or if an entry here
 is named by no tag; a bare `HI.NN` outside a tag is not checked. This file never
 ships (`docs/` is not in `$_HI_PAYLOAD`).
@@ -514,9 +514,8 @@ case "$_hi_d" in */*) _hi_d="${_hi_d%/*}/.." ;; *) _hi_d=".." ;; esac
 With a name set, everything comes from there, core.sh included, so one
 process never runs two trees. `hi.sh` refuses, naming both variables, when
 the derived path holds no tree. A target needs no rule: its tree is the one
-hi just unpacked, and its own install is never read. `drift_test.sh`'s
-`lint_home_default` greps the tree, docs included, for the retired `$HOME`
-default.
+hi just unpacked, and its own install is never read. The `drift`
+suite greps the tree, docs included, for the retired `$HOME` default.
 
 ## HI.34 test suite preamble
 
@@ -941,8 +940,8 @@ not a setting: a shorter list buys nothing.
 
 The words are spelled twice: `common/core.sh`'s `$_HI_CONTAINER_CLIS`, read
 by `hi.sh` and `common/header.sh`, and `common/targets.sh`'s `clis`, since
-that standalone POSIX file cannot source core.sh. `tests/lint/drift_test.sh`'s
-`lint_container_family` pins the two together.
+that standalone POSIX file cannot source core.sh. The `drift` suite pins
+the two together.
 
 Two members can front one daemon — `podman-docker` ships a `docker` that
 execs podman, nerdctl and finch share a containerd — and would list every
@@ -1316,6 +1315,13 @@ rides without it). A file turned down takes nothing of its plugin with it. The w
 checked because it becomes a line every target sources: nothing in it may run
 or expand beyond `$NAME`. The check and `_hi_overlay_wiring` share one parser,
 `_hi_wire_read`, so what is admitted is what is written.
+
+**A `needs` rides as a row of `_HI_NEEDS`**, a line of `wiring.sh` holding the
+tool's commands, the version, and the first of the plugin's files that rode.
+`load.sh`'s `_hi_needs_say` asks the first of those commands the target has
+its `--version` as a session starts, and names a tool older than the row's
+with the file it will not read; `hi --doctor <target>` asks the same through
+its probe.
 
 **Neither file rides.** The packer stays home
 ([HI.66](#hi66-the-packer-stays-home)), so the tree's file is cut from the
