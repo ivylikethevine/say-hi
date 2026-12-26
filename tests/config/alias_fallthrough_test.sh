@@ -363,6 +363,30 @@ function run_tool_opts_test() {
   done
 }
 
+# The ls alias's color flag follows what its ls takes: `--color=auto` wherever
+# that is taken, `-G` on a Darwin whose ls refuses it, and neither on any
+# other system, where `-G` may not mean color (GNU's drops the group). The
+# stub ls refuses `--color` alone, and the stub uname says what the case
+# names.
+# shellcheck disable=SC2016 # the stubs' own variables
+function run_ls_color_test() {
+  _hi_h1 "The ls alias colors by what its ls takes"
+  local shell old new
+  old="$(_hi_fake_path fp_lsold ls uname)"
+  new="$(_hi_fake_path fp_lsnew ls uname)"
+  _hi_script "$old/ls" '#!/bin/sh' 'case " $* " in *" --color"*) exit 2 ;; esac' 'exit 0'
+  _hi_script "$old/uname" '#!/bin/sh' 'echo "$HI_TEST_UNAME"'
+  cp "$old/uname" "$new/uname"
+  for shell in $_HI_INSTALLED_SHELLS; do
+    _hi_run_scenario "$shell" "$old" "a Darwin ls without --color takes -G" \
+      HI_TEST_UNAME=Darwin _HI_BODY_OF=ls _HI_BODY_HAS='-F -l -G'
+    _hi_run_scenario "$shell" "$old" "an ls without --color elsewhere gets no -G" \
+      HI_TEST_UNAME=OpenBSD _HI_BODY_OF=ls _HI_BODY_HAS='-F -l' _HI_BODY_LACKS=' -G'
+    _hi_run_scenario "$shell" "$new" "a Darwin ls with --color gets no -G" \
+      HI_TEST_UNAME=Darwin _HI_BODY_OF=ls _HI_BODY_HAS='-F -l --color=auto' _HI_BODY_LACKS=' -G'
+  done
+}
+
 function run_overlay_tests() {
   _hi_h1 "The overlay aliases.sh (sourced last: its aliases win)"
   local shell
@@ -595,6 +619,7 @@ function run_alias_fallthrough_test() {
   run_preexisting_alias_test
   run_path_lookup_tests
   run_tool_opts_test
+  run_ls_color_test
   run_session_wrapper_tests
 
   _hi_suite_end "" \

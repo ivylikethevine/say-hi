@@ -39,14 +39,18 @@ mkdir -p "$vm"
 
 function say() { printf '%s\n' "$*" >&2; }
 
+# curl writes to stdout and the shell opens each file: a curl confined to
+# writing under $HOME and /tmp (AppArmor's shipped profile for it) is refused
+# an -o path in a checkout elsewhere. No --retry, which over stdout would
+# send a failed try's bytes ahead of the next one's.
 function fetch_image() {
   [ -f "$vm/$image" ] && return 0
   if [ ! -f "$vm/$image.xz" ]; then
     say "fetching $image.xz"
-    curl -fL --retry 3 -o "$vm/$image.xz.part" "$mirror/$image.xz"
+    curl -fL "$mirror/$image.xz" >"$vm/$image.xz.part"
     mv "$vm/$image.xz.part" "$vm/$image.xz"
   fi
-  curl -fsSL -o "$vm/CHECKSUM.SHA256" "$mirror/CHECKSUM.SHA256"
+  curl -fsSL "$mirror/CHECKSUM.SHA256" >"$vm/CHECKSUM.SHA256"
   want="$(sed -n "s/^SHA256 ($image.xz) = //p" "$vm/CHECKSUM.SHA256")"
   got="$(sha256sum "$vm/$image.xz" | cut -d' ' -f1)"
   [ "$want" = "$got" ] || {

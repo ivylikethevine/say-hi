@@ -155,21 +155,6 @@ function _hi_doctor_needs_rows() {
   done <<<"$1"
 }
 
-# _hi_version_lt <a> <b> - whether version <a> is below <b>, number by number a
-# . apart, a missing number counting as 0
-function _hi_version_lt() {
-  local a="$1." b="$2." x y
-  while [ -n "$a$b" ]; do
-    x="${a%%.*}" y="${b%%.*}"
-    a="${a#*.}" b="${b#*.}"
-    if ((10#${x:-0} != 10#${y:-0})); then
-      ((10#${x:-0} < 10#${y:-0})) && return 0
-      return 1
-    fi
-  done
-  return 1
-}
-
 # The target half, for every arm: what the target has, which tier a session
 # lands in, and what it costs to get there. hi.sh's _hi_transport_cmds builds
 # the probe, so this asks the question through exactly the call a real

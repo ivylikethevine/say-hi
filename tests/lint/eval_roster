@@ -1,5 +1,5 @@
-# Every eval in the payload and scripts/, and its kin, read by drift's
-# lint_eval_roster: one that has no row here fails the gate, and so does a
+# Every eval in the payload and scripts/, and its kin, read by
+# tests/go/drift/roster.go: one that has no row here fails the gate, and so does a
 # row nothing matches.
 #
 #   eval|<file>|<what it evaluates>|<the line from `eval` on, 72 characters>

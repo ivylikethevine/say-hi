@@ -260,8 +260,8 @@ function test_manifests_build_from_the_release_asset() {
 # The three manifests are committed as permanent templates - a release's
 # build job rewrites its own disposable checkout and never pushes the result
 # back (bump.sh's header). Read out of git rather than the working tree: a
-# release run calls bump.sh --tarball before it calls the fast/lint groups
-# this suite runs in, so an on-disk assertion would fail on every release.
+# release run calls bump.sh --tarball before it calls the ci group this
+# suite runs in, so an on-disk assertion would fail on every release.
 function test_committed_manifests_are_templates() {
   git -C "$_HI_ROOT" rev-parse HEAD >/dev/null 2>&1 || return 0
   local pkgbuild srcinfo formula

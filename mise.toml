@@ -2,7 +2,7 @@
 # `mise run setup` once. The CI tools are in .config/mise/conf.d/ci-tools.toml,
 # which mise reads beside this file, at the versions .config/mise/mise.lock
 # holds. Every version below is a copy of a pin whose home is elsewhere -
-# ci.yml's `node-version`, coverage.yml's BASHCOV_VERSION, demos.yml's vhs
+# ci.yml's `node-version` and `go-version`, coverage.yml's BASHCOV_VERSION, demos.yml's vhs
 # `version:` - and the lint group's `mise` drift check fails a copy that parts
 # from it. Bump the home; this file follows.
 #
@@ -13,6 +13,8 @@
 vhs = "0.12.1"
 # markdownlint-cli2 and prettier are .github/package-lock.json's (`mise run setup`)
 node = "24"
+# builds tests/go, the lint group's drift checks
+go = "1.27"
 # floats in CI too (the runner's own); only runs bashcov
 ruby = "3"
 "gem:bashcov" = "4.0.3"

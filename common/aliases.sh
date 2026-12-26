@@ -67,8 +67,15 @@ command -v shift >/dev/null 2>&1 &&
 # `--color=auto` where ls takes it) otherwise, then $_HI_EZA_ADD or
 # $_HI_LS_ADD. $_HI_LS_FLAGS is what the alias runs. Time format:
 # https://docs.rs/chrono/latest/chrono/format/strftime/index.html
+# `-G` colors a Darwin ls too old for `--color` (before macOS 12), tried
+# there alone and second: GNU's `-G` drops the group. One rung per dialect,
+# as above.
 [ -z "$_HI_EZA_OPTS" ] && export _HI_EZA_OPTS='-F -1 -l -m --group-directories-first --smart-group --time-style="+%b %d %Y %H:%M"' || true
-[ -z "$_HI_LS_OPTS" ] && export _HI_LS_OPTS='-F -l' && command ls --color=auto -d / >/dev/null 2>&1 && export _HI_LS_OPTS='-F -l --color=auto' || true
+[ -z "$_HI_LS_OPTS" ] && command ls --color=auto -d / >/dev/null 2>&1 && export _HI_LS_OPTS='-F -l --color=auto' || true
+# shellcheck disable=SC2006 # backticks for fish's parser
+[ -z "$FISH_VERSION" ] && [ -z "$_HI_LS_OPTS" ] && [ "`uname -s 2>/dev/null`" = Darwin ] && command ls -G -d / >/dev/null 2>&1 && export _HI_LS_OPTS='-F -l -G' || true
+[ -n "$FISH_VERSION" ] && [ -z "$_HI_LS_OPTS" ] && command -v uname >/dev/null 2>&1 && uname -s | string match -q Darwin && command ls -G -d / >/dev/null 2>&1 && export _HI_LS_OPTS='-F -l -G' || true
+[ -z "$_HI_LS_OPTS" ] && export _HI_LS_OPTS='-F -l' || true
 export _HI_LS_FLAGS="$_HI_LS_OPTS" _HI_EZA_FLAGS="$_HI_EZA_OPTS"
 [ -n "$_HI_LS_ADD" ] && export _HI_LS_FLAGS="$_HI_LS_OPTS $_HI_LS_ADD" || true
 [ -n "$_HI_EZA_ADD" ] && export _HI_EZA_FLAGS="$_HI_EZA_OPTS $_HI_EZA_ADD" || true

@@ -23,9 +23,12 @@ mkdir "$XDG_RUNTIME_DIR"
 # $HOME too, before core.sh, so the developer's ~/.vimrc and the like never
 # ride and no shell reads their ~/.zshenv. docker and podman keep their real
 # config and storage through their own variables (podman would otherwise
-# build storage no cleanup can remove). _HI_TEST_KEEP_HOME=1 skips this.
+# build storage no cleanup can remove), and go its two caches, or the lint
+# group would fetch and compile its module on every run. _HI_TEST_KEEP_HOME=1
+# skips this.
 if [ "${_HI_TEST_KEEP_HOME:-0}" != 1 ]; then
   [ ! -d "$HOME/.docker" ] || export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}"
+  export GOPATH="${GOPATH:-$HOME/go}" GOCACHE="${GOCACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/go-build}"
   export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
   export HOME="$_HI_TEST_ROOT/home"
   mkdir "$HOME"

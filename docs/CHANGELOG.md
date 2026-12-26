@@ -16,6 +16,7 @@ in the list below, and nothing else is ever done to this file.
 - The package check no longer warns about `exa`, which eza installs beside itself for compatibility.
 - A published release can no longer be changed: its tag and assets are fixed once it is out, and GitHub attests them.
 - CI installs every pinned tool through one action, so each job makes one cache round trip for all of its tools.
+- The repo-consistency lints (`drift` and `drift_docs`) are a Go program that reads bash with a bash parser, so the lint group needs Go, which `mise install` brings, and skips them without it.
 
 From the roadmap:
 

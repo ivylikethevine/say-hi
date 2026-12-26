@@ -18,25 +18,6 @@ set -euo pipefail
 # shellcheck source=../test_lib.sh
 source "${_HI_TEST_LIB:-${BASH_SOURCE[0]%/*}/../test_lib.sh}"
 
-function _hi_run_interactive_case() {
-  local label="$1" image="$2" login_shell="$3" post="${4:-}" feeder="${5:-}" name ok=0
-  local _HI_SSH_PORT=""
-
-  name="hi-sshtest-$label-$$"
-  _hi_h3 "Testing interactive session: $label ($login_shell)"
-
-  _hi_sshd_container "$name" "$image" -e "LOGIN_SHELL=$login_shell" || return 1
-  _hi_ssh_launch "$_HI_SSH_PORT"
-
-  if _hi_interactive_case ${feeder:+-f "$feeder"} "$label" "ssh path" "$_HI_TEST_MARKER" 90 "${_HI_SSH_LAUNCH_BARE[@]}"; then
-    ok=1
-    _hi_post_check "$label" "$name" "$post" || ok=0
-  fi
-
-  _hi_rm_container "$name"
-  [ "$ok" -eq 1 ]
-}
-
 # The transcript of a forced-command case, read after the batch: the marker
 # hi's command would have printed has to be *absent*, since the session
 # handed over is the host's own program and not a shell that ran anything.

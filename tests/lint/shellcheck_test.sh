@@ -243,8 +243,7 @@ function run_shellcheck() {
   fi
 
   # the .git/dist exclusions and why they are there live on _hi_lint_find
-  # (tests/lib/lint.sh), which drift_test.sh's lint_home_default reads through
-  # too
+  # (tests/lib/lint.sh)
   _hi_read_lines _HI_SH_FILES < <(_hi_lint_find -name '*.sh')
   _hi_lint_suite_begin "Running shellcheck on ${#_HI_SH_FILES[@]} files"
   _HI_LINT_TOTAL="${#_HI_SH_FILES[@]}"

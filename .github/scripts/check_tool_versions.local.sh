@@ -7,10 +7,13 @@
 #   vhs            vhs-action's `version:` input - the action's SHA does not
 #                  cover the binary it downloads
 #   just-the-docs  the Pages theme, fetched by jekyll-build-pages at deploy
+#   sh             the bash parser tests/go builds against, its go.mod's one
+#                  requirement; a bump takes `go -C tests/go mod tidy` after
 # shellcheck disable=SC2034 # read by check_tool_versions.sh
 CI_WORKFLOW_ROSTER='bashcov|.github/workflows/coverage.yml|BASHCOV_VERSION: "\([0-9][0-9.]*\)"|github:infertux/bashcov|
 vhs|.github/workflows/demos.yml|version: v\([0-9][0-9.]*\)|github:charmbracelet/vhs|
-just-the-docs|_config.yml|remote_theme: just-the-docs/just-the-docs@v\([0-9][0-9.]*\)|github:just-the-docs/just-the-docs|'
+just-the-docs|_config.yml|remote_theme: just-the-docs/just-the-docs@v\([0-9][0-9.]*\)|github:just-the-docs/just-the-docs|
+sh|tests/go/go.mod|mvdan.cc/sh/v3 v\([0-9][0-9.]*\)|github:mvdan/sh|'
 
 # The fixtures are the only Dockerfiles. Images named outside one (shell,
 # workflow YAML) are ci_local_checks' below: the FROM/image: extraction
@@ -25,12 +28,12 @@ CI_MANIFESTS='npm|.github/package.json'
 # Files that run a digest-pinned image outside a Dockerfile. The digest
 # section cannot read them, so each digest must be one of the tests/dockerfiles
 # pins, which it does report - this reports the two parting after a repin.
-_HI_IMAGE_FILES='packaging/mkrepo.sh .github/workflows/ci.yml'
+_HI_IMAGE_FILES='packaging/mkrepo.sh'
 
 # The floors (and fish's ceiling) the docker `ignore:` rules in
 # .github/dependabot.yml hold still: each must still be a fixture pin, and
 # each ignore must still protect one of these.
-_HI_FLOOR_PINS='bash:3.2 zshusers/zsh:5.5.1 ohmyfish/fish:3.3.1 ubuntu:24.04 ubuntu:26.04'
+_HI_FLOOR_PINS='bash:3.2 zshusers/zsh:5.5.1 ohmyfish/fish:3.3.1 ubuntu:22.04 ubuntu:24.04 ubuntu:26.04'
 
 function ci_local_checks() {
   local pins ignores f refs ref hex floor image pinned

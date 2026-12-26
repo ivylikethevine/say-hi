@@ -557,6 +557,25 @@ function test_lesskey_is_compiled_for_a_less_before_582() {
     _hi_why got got2 got3
 }
 
+# a tool older than the version a carried file needs is named as the session
+# starts, with the file: the first of the row's commands the target has is
+# the one asked (eza, whose version is on its second line), and a tool at
+# the version, or one the target lacks, gets no line
+function test_session_names_a_tool_older_than_its_files_need() {
+  local dir="$_HI_WORKDIR/needs" got
+  _hi_script "$dir/bin/eza" '#!/bin/sh' "printf 'eza - a modern ls\nv0.18.2 [+git]\n'"
+  _hi_script "$dir/bin/lsd" '#!/bin/sh' "echo 'lsd 1.0.0'"
+  got="$(env -i PATH="$dir/bin:$(_hi_real_path shell-tools id awk getent sh)" HOME="$_HI_WORKDIR" \
+    _HI_HOME="$_HI_HOME" "$BASH" -c '
+    _HI_LOAD_NO_INIT=1
+    source "$_HI_HOME/say-hi/load.sh"
+    _HI_NEEDS="exa eza|0.19.2|eza/theme.yml;lsd|1.0.0|lsd/colors.yaml;hi-no-such-tool|2.0|gone.rc"
+    _hi_needs_say 2>&1' 2>/dev/null)"
+  [[ "$got" == *"hi: eza 0.18.2 is older than the 0.19.2 eza/theme.yml needs, so it rode and is not read"* ]] ||
+    _hi_because "no line for the old eza: $got" || return 1
+  [[ "$got" != *lsd* && "$got" != *gone.rc* ]] || _hi_because "a line for a tool that is new enough, or not there: $got"
+}
+
 # _hi_shell_case <installed> <env-pairs> - _hi_shell_answer with the env pairs
 # taken from one table field, a ; between them so a value may hold a space
 function _hi_shell_case() {
@@ -820,6 +839,7 @@ EOF
   _hi_check "...and one in ~/.local/bin" test_session_shell_finds_a_shell_in_a_user_bin
   _hi_check "An fzf before 0.47 takes the fzfrc's options in \$FZF_DEFAULT_OPTS" test_fzf_options_ride_in_the_variable_below_047
   _hi_check "A less before 582 gets the lesskey compiled, where lesskey is there" test_lesskey_is_compiled_for_a_less_before_582
+  _hi_check "A tool older than a carried file needs is named as the session starts" test_session_names_a_tool_older_than_its_files_need
 
   _hi_suite_end "load.sh"
 }
