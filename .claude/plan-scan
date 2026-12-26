@@ -15,6 +15,10 @@
 #            scans each rule draft local/rules/NAME.md of the current repo and
 #            moves each that passes into .claude/rules/; one that fails stays,
 #            with its findings printed.
+#   --replace NAME...
+#            as --promote, for a rule already in .claude/rules/: each draft
+#            that passes takes the place of the rule of its name; one that
+#            fails stays, and the rule is left as it was.
 # A line directly under <!-- plan-allow --> is not reported.
 #
 # Scope: .md files under docs/plans/, .claude/rules/ and local/rules/ (rule
@@ -67,9 +71,12 @@ case ${1-} in
     exit 0
     ;;
 esac
-hook=0 promote=0
-[ "${1-}" = --hook ] && hook=1 && shift
-[ "${1-}" = --promote ] && promote=1 && shift
+hook=0 promote=0 replace=0
+case ${1-} in
+  --hook) hook=1 && shift ;;
+  --promote) promote=1 && shift ;;
+  --replace) promote=1 replace=1 && shift ;;
+esac
 
 die() {
   printf 'plan-scan: %s\n' "$1" >&2
@@ -144,13 +151,19 @@ if [ "$hook" = 1 ]; then
       die "$self does not match $sums, so it has drifted from the version recorded there; restore it or record the new version"
   fi
 elif [ "$promote" = 1 ]; then
-  [ $# -gt 0 ] || die "--promote needs a rule name"
+  mode=--promote
+  [ "$replace" = 1 ] && mode=--replace
+  [ $# -gt 0 ] || die "$mode needs a rule name"
   top=$(git rev-parse --show-toplevel 2>/dev/null) || die "not in a git repo"
   for n; do
     shift
     n=${n%.md}
     [ -f "$top/local/rules/$n.md" ] || die "no draft at local/rules/$n.md"
-    [ -e "$top/.claude/rules/$n.md" ] && die ".claude/rules/$n.md already exists"
+    if [ "$replace" = 1 ]; then
+      [ -f "$top/.claude/rules/$n.md" ] || die "no rule at .claude/rules/$n.md to replace; --promote adds a new one"
+    elif [ -e "$top/.claude/rules/$n.md" ]; then
+      die ".claude/rules/$n.md already exists; --replace updates it"
+    fi
     set -- "$@" "$top/local/rules/$n.md"
   done
 elif [ $# -eq 0 ]; then
@@ -411,8 +424,12 @@ if [ "$promote" = 1 ]; then
   for file; do
     if grep -q -F -e "$file:" "$out"; then
       printf 'plan-scan: %s failed the scan and stays in local/rules/\n' "${file##*/}" >&2
-    elif mkdir -p "$top/.claude/rules" && mv -- "$file" "$top/.claude/rules/"; then
-      printf 'plan-scan: moved %s to .claude/rules/\n' "${file##*/}"
+    elif mkdir -p "$top/.claude/rules" && mv -f -- "$file" "$top/.claude/rules/"; then
+      if [ "$replace" = 1 ]; then
+        printf 'plan-scan: replaced .claude/rules/%s with its draft\n' "${file##*/}"
+      else
+        printf 'plan-scan: moved %s to .claude/rules/\n' "${file##*/}"
+      fi
     else
       missing=1
     fi
