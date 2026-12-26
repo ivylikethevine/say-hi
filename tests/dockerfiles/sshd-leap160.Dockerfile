@@ -10,7 +10,14 @@
 # _hi_sshd_entrypoint - it carries the throwaway pubkey and the sshd flags, so
 # it cannot be checked in beside this file.
 FROM opensuse/leap:16.0@sha256:709fcfbedc4c14104f43dfcdf601342d947c25051c8f9242bbff7d08965b52b4
-RUN zypper --non-interactive install --no-recommends \
+# One fixed host in place of cdn.opensuse.org, which redirects files to a
+# different mirror per request while ci.yml's e2e harden-runner blocks on a
+# fixed list. Removing the openSUSE service drops its repos (openh264 too,
+# which nothing here needs) so no refresh restores them.
+RUN zypper --non-interactive removeservice openSUSE \
+    && zypper --non-interactive addrepo \
+      https://ftp.gwdg.de/pub/opensuse/distribution/leap/16.0/repo/oss/x86_64/ oss \
+    && zypper --non-interactive install --no-recommends \
       openssh-server shadow zsh fish \
     && zypper clean --all \
     && mkdir -p /etc/ssh \
