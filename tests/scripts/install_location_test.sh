@@ -147,19 +147,25 @@ function test_a_clone_under_another_name_installs_and_doctors() {
 }
 
 function test_fish_resolves_the_nested_tree() {
-  _hi_strip_ansi "$(_hi_loc_shell fish 'printf %s "$_HI_ROOT"')"
+  printf '%s' "$(_hi_strip_ansi "$(_hi_loc_shell fish 'printf %s "$_HI_ROOT"')")"
 }
 
 function test_bash_has_his_prompt() {
-  [ -n "$(_hi_loc_shell bash 'printf %s "${HI_PS1:-}"')" ]
+  local got
+  got="$(_hi_loc_shell bash 'printf %s "${HI_PS1:-}"')"
+  [ -n "$got" ] || _hi_why got
 }
 
 function test_zsh_has_his_prompt() {
-  [[ "$(_hi_loc_shell zsh 'printf %s "$PS1"')" == *'%~'* ]]
+  local got
+  got="$(_hi_loc_shell zsh 'printf %s "$PS1"')"
+  [[ "$got" == *'%~'* ]] || _hi_why got
 }
 
 function test_fish_has_his_prompt() {
-  [ "$(_hi_strip_ansi "$(_hi_loc_shell fish 'functions -q fish_prompt; and echo yes')")" = yes ]
+  local got
+  got="$(_hi_strip_ansi "$(_hi_loc_shell fish 'functions -q fish_prompt; and echo yes')")"
+  [ "$got" = yes ] || _hi_why got
 }
 
 # _hi_loc_renders_the_header <shell> <script> - the banner, as that shell reaches it. The

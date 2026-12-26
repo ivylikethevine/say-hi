@@ -556,7 +556,7 @@ function test_the_stub_runs_the_script_once_it_lands() {
 # in its place ends a stub no probe ever woke, leaving no directory
 function test_the_piped_stub_takes_its_word_from_stdin() {
   local d="$_HI_WORKDIR/pipe.boot" out="$_HI_WORKDIR/pipe.out" got feed_script='cat; echo boot'
-  _hi_stub_orders "$d" "$out" $'through\nboot' pipe || return 1
+  _hi_stub_orders "$d" "$out" $'through\nboot' pipe || _hi_why d || return 1
   sh -c "$(_hi_overlap_stub "$d.eof" pipe)" </dev/null >"$out" 2>&1 &
   _hi_wait_pid "$!" 10
   got="$(cat "$out")"

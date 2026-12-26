@@ -7,10 +7,13 @@
 #   vhs            vhs-action's `version:` input - the action's SHA does not
 #                  cover the binary it downloads
 #   just-the-docs  the Pages theme, fetched by jekyll-build-pages at deploy
+#   sh             the bash parser tests/go builds against, its go.mod's one
+#                  requirement; a bump takes `go -C tests/go mod tidy` after
 # shellcheck disable=SC2034 # read by check_tool_versions.sh
 CI_WORKFLOW_ROSTER='bashcov|.github/workflows/coverage.yml|BASHCOV_VERSION: "\([0-9][0-9.]*\)"|github:infertux/bashcov|
 vhs|.github/workflows/demos.yml|version: v\([0-9][0-9.]*\)|github:charmbracelet/vhs|
-just-the-docs|_config.yml|remote_theme: just-the-docs/just-the-docs@v\([0-9][0-9.]*\)|github:just-the-docs/just-the-docs|'
+just-the-docs|_config.yml|remote_theme: just-the-docs/just-the-docs@v\([0-9][0-9.]*\)|github:just-the-docs/just-the-docs|
+sh|tests/go/go.mod|mvdan.cc/sh/v3 v\([0-9][0-9.]*\)|github:mvdan/sh|'
 
 # The fixtures are the only Dockerfiles. Images named outside one (shell,
 # workflow YAML) are ci_local_checks' below: the FROM/image: extraction

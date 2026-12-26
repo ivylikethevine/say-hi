@@ -638,8 +638,12 @@ skipping yellow when its tool isn't installed (CI has all eight):
 
 **`drift`** (`tests/lint/drift_test.sh`, and `drift_docs_test.sh` for the seven
 over the docs and settings: 19-22 and 25-27) — twenty-one repo-consistency
-sweeps, each
-checking that something written down elsewhere still agrees with the tree:
+sweeps, each checking that something written down elsewhere still agrees with
+the tree. They are a Go program, `tests/go/drift`, that reads bash with a bash
+parser; the two suites build it with the `go` on `PATH` (skipping yellow
+without one), print its findings, and hold it to `gofmt`, `go vet`, and its own
+tests. A new sweep is a function in the list in `main.go`, with a case in
+`drift_test.go`:
 
 - **14. The bash-3.2 grep**: no `mapfile`, associative arrays, namerefs,
   `${x,,}`, `wait -n`, or `${!a[@]+…}` — each explained in
@@ -700,12 +704,11 @@ checking that something written down elsewhere still agrees with the tree:
   count of its kin (a `source` of a path in a variable, a shell's `-c`, a
   recursive `rm`) matches its row; a row nothing matches fails too, so the
   roster only counts down.
-- **32. mise.toml**: node, bashcov and vhs in `mise.toml` are at their homes'
-  pins (`ci.yml`'s `node-version`, `coverage.yml`'s `BASHCOV_VERSION`,
-  `demos.yml`'s vhs `version:`).
+- **32. mise.toml**: node, go, bashcov and vhs in `mise.toml` are at their
+  homes' pins (`ci.yml`'s `node-version` and `go-version`, `coverage.yml`'s
+  `BASHCOV_VERSION`, `demos.yml`'s vhs `version:`).
 - **33. Case reasons**: no suite's case fails on a bare last-line assertion, a
-  silent `|| return 1`, or a compared substitution with nothing saying why;
-  the scan first runs on a case written to fail it.
+  silent `|| return 1`, or a compared substitution with nothing saying why.
 - **34. Case subjects**: every `_hi_*` a case negates or hands a reporter is
   defined somewhere in the tree, since `! f` passes on a name nothing defines.
 

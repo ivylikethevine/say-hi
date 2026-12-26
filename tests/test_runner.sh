@@ -136,15 +136,15 @@ _HI_TEST_COSTS_BASHCOV="
   home_prompt:35 rc_prompt:34 hi_cache:31 targets:31 install_methods:30
   test_runner_ci:29 hi_help:24 preview:24 bench:22 header_whole:22
   packaging_ci_scripts:22 preview_packages:22 aliases:21 doctor_report:21
-  load:21 configure:20 convert_settings:20 drift_docs:20 hi_container:20
+  load:21 configure:20 convert_settings:20 hi_container:20
   hi_keep:20 packaging_ci_mkpkg:20 ssh_wire:20 core_identity:19
   targets_complete:19 hi_prompt:18 install:18 packaging_ci_workflows:18
   test_lib_report:18 core:17 core_target:17 header_bare:17 header_check:17
-  hi:17 nerdctl:17 nomad:17 repo:17 test_lib_par:17 alias_fallthrough:16 drift:16
+  hi:17 nerdctl:17 nomad:17 repo:17 test_lib_par:17 alias_fallthrough:16
   git_prompt:16 hi_helpers:16 packaging_ci_release:16 rc_lines:16 tools:16
   hi_dispatch:15 hi_mux:15 table:15 env_prompt:14 header:14 hi_remote:14
   packaging_ci:14 doctor:13 packaging:13 paths:12 exports:11 edit:11
-  configure_pty:0
+  configure_pty:0 drift:0 drift_docs:0
 "
 _HI_TEST_COSTS_GITBASH="
   update:187 test_runner:183 doctor_target:181 hi_payload_scan:177

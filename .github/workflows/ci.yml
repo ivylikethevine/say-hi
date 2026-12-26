@@ -375,10 +375,19 @@ jobs:
           # salsa.debian.org is checkbashisms' download host in the mise lock
           # (mandoc comes from apt); registry.npmjs.org is
           # `npm ci --prefix .github`; the release hosts are the other pinned
-          # tools; api.osv.dev is osv-scanner's advisory lookup. lychee's
-          # blocking pass is --offline, so no linked host belongs here.
+          # tools; api.osv.dev is osv-scanner's advisory lookup. The two
+          # golang.org hosts and storage.googleapis.com serve tests/go's module,
+          # and api.github.com, raw.githubusercontent.com, and go.dev are where
+          # setup-go finds a Go the image lacks. lychee's blocking pass is
+          # --offline, so no linked host belongs here.
           allowed-endpoints: >
             github.com:443
+            api.github.com:443
+            raw.githubusercontent.com:443
+            go.dev:443
+            proxy.golang.org:443
+            sum.golang.org:443
+            storage.googleapis.com:443
             results-receiver.actions.githubusercontent.com:443
             release-assets.githubusercontent.com:443
             objects.githubusercontent.com:443
@@ -442,6 +451,12 @@ jobs:
       # tools_test.sh runs them from .github/node_modules/.bin
       - name: Install the pinned Markdown tools
         run: npm ci --prefix .github --ignore-scripts --no-audit --no-fund
+
+      # the drift suites build tests/go; the cache is its one module
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          cache-dependency-path: tests/go/go.sum
 
       - name: Run the lint group
         run: "${{ github.workspace }}/tests/test_runner.sh --group lint --require-run"

@@ -146,7 +146,7 @@ function test_target_color_memoizes_the_domain() {
     unset _HI_TARGET_COLOR_MEMO
     DOMAIN="user@somehost.example"
     _hi_target_color
-    [ "$_HI_TARGET_COLOR_MEMO" = "$(_hi_resolve_color hostname somehost.example)" ]
+    _hi_prints "$_HI_TARGET_COLOR_MEMO" _hi_resolve_color hostname somehost.example
   ) || _hi_why
 }
 
@@ -158,15 +158,14 @@ function test_command_append_shapes() {
     printf 'existing\n' >"$f"
     line="$(_hi_command_append "'$f'")"
     sh -c "$line" || _hi_why line || return 1
-    [ "$(cat "$f")" = "existing
-ls -la; exit" ]
+    _hi_prints $'existing\nls -la; exit' cat "$f"
   ) || _hi_why f line
 }
 
 function test_command_fish_flag_quotes_for_sh() {
   (
     unset CMDARG
-    [ -z "$(_hi_command_fish_flag)" ]
+    _hi_prints "" _hi_command_fish_flag
   ) || _hi_why || return 1
   (
     CMDARG="echo don't; exit"

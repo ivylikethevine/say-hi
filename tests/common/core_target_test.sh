@@ -178,19 +178,14 @@ function test_local_identity_prefers_the_shipped_verdict() {
   _HI_LOCAL_HOSTNAME=shipped-host _hi_prints shipped-host _hi_local_hostname || return 1
   (
     unset _HI_LOCAL_USER _HI_LOCAL_HOSTNAME
-    [ "$(_hi_local_username)" = "$(_hi_whoami)" ] &&
-      [ "$(_hi_local_hostname)" = "$(_hi_hostname)" ]
+    _hi_prints "$(_hi_whoami)" _hi_local_username &&
+      _hi_prints "$(_hi_hostname)" _hi_local_hostname
   ) || _hi_why
 }
 
 function test_ascii_flag_ships_the_verdict() {
-  { (
-    _HI_ASCII=1
-    [ "$(_hi_ascii_flag)" = 1 ]
-  ) && (
-    _HI_ASCII=0
-    [ "$(_hi_ascii_flag)" = 0 ]
-  ); } || _hi_why
+  _HI_ASCII=1 _hi_prints 1 _hi_ascii_flag || return 1
+  _HI_ASCII=0 _hi_prints 0 _hi_ascii_flag
 }
 
 # never auto-detected: the setting and the program both have to say yes, the
@@ -228,7 +223,7 @@ function test_prompt_tool_needs_setting_program_and_shell() {
     # answering for the other (common/bash.sh's _hi_prompt_fw once did)
     got2="$(_HI_PROMPT_TOOL="oh-my-bash bash-it" _hi_prompt_tool bash)"
     [ "$got2" = oh-my-bash ] || _hi_why got2 || exit 1
-    [ "$(_HI_PROMPT_TOOL="bash-it oh-my-bash" _hi_prompt_tool bash)" = bash-it ]
+    _HI_PROMPT_TOOL="bash-it oh-my-bash" _hi_prints bash-it _hi_prompt_tool bash
   ) || _hi_why
 }
 
@@ -249,7 +244,7 @@ function test_prompt_tool_per_shell_entries() {
     ! _HI_PROMPT_TOOL="zsh:hi" PATH="$p" _hi_prompt_tool zsh || _hi_why p || exit 1
     ! _HI_PROMPT_TOOL="zsh:starship" _HI_REMOTE_SESSION=1 PATH="$p" _hi_prompt_tool bash || _hi_why p || exit 1
     # a missing pick falls through to the rest
-    [ "$(_HI_PROMPT_TOOL="bash:powerline-go oh-my-posh" PATH="$p" _hi_prompt_tool bash)" = oh-my-posh ]
+    _HI_PROMPT_TOOL="bash:powerline-go oh-my-posh" PATH="$p" _hi_prints oh-my-posh _hi_prompt_tool bash
   ) || _hi_why p || return 1
   { _HI_PROMPT_TOOL="zsh:hi" _hi_prompt_named_hi zsh && ! _HI_PROMPT_TOOL="zsh:hi" _hi_prompt_named_hi bash &&
     _HI_PROMPT_TOOL="bash:starship hi" _hi_prompt_named_hi fish; } || _hi_why
@@ -371,14 +366,14 @@ function test_host_color_memo_and_escape_agree() {
     _HI_TARGET_COLOR=blue
     got="$(_hi_host_color)"
     [ "$got" = blue ] || _hi_why got || exit 1
-    [ "$(_hi_host_escape)" = "$(_hi_color_escape blue)" ]
+    _hi_prints "$(_hi_color_escape blue)" _hi_host_escape
   ) || _hi_why
 }
 
 function test_user_color_resolves_like_resolve_color() {
   (
     unset _HI_USER_COLOR _HI_TARGET_TAG
-    [ "$(_hi_user_color)" = "$(_hi_resolve_color username "$(_hi_whoami)")" ]
+    _hi_prints "$(_hi_resolve_color username "$(_hi_whoami)")" _hi_user_color
   ) || _hi_why
 }
 
@@ -390,7 +385,7 @@ function test_escape_var_forms_fill_the_caller() {
     local h u
     _hi_host_escape h
     _hi_user_escape u
-    [ "$h" = "$(_hi_host_escape)" ] && [ "$u" = "$(_hi_user_escape)" ]
+    _hi_prints "$h" _hi_host_escape && _hi_prints "$u" _hi_user_escape
   ) || _hi_why h u
 }
 
@@ -400,15 +395,17 @@ function test_escape_var_forms_fill_the_caller() {
 function test_release_or_describe_prefers_the_stamp() {
   (
     _HI_RELEASE=1.2.3
-    [ "$(_hi_release_or_describe)" = 1.2.3 ]
+    _hi_prints 1.2.3 _hi_release_or_describe
   ) || _hi_why
 }
 
 function test_release_or_describe_falls_back_to_git() {
+  local got
   (
     unset _HI_RELEASE
     [ -d "$_HI_ROOT/.git" ] || return 0 # nothing to fall back to in a tarball checkout
-    [ -n "$(_hi_release_or_describe)" ]
+    got="$(_hi_release_or_describe)"
+    [ -n "$got" ] || _hi_why got
   ) || _hi_why -6
 }
 
@@ -434,7 +431,7 @@ function test_release_or_describe_empty_without_either() {
   (
     unset _HI_RELEASE
     _HI_ROOT="$dir"
-    [ -z "$(_hi_release_or_describe)" ]
+    _hi_prints "" _hi_release_or_describe
   ) || _hi_why dir
 }
 

@@ -154,7 +154,7 @@ function test_bump_asset_url_follows_the_pkgbuild_url() {
   (
     _hi_bump_env
     _hi_rewrite "$_HI_PKGBUILD" 's|^url=.*|url="https://example.invalid/renamed"|'
-    [ "$(asset_url 9.9.9)" = "https://example.invalid/renamed/releases/download/v9.9.9/say-hi-9.9.9.tar.gz" ]
+    _hi_prints "https://example.invalid/renamed/releases/download/v9.9.9/say-hi-9.9.9.tar.gz" asset_url 9.9.9
   ) || _hi_why _HI_PKGBUILD
 }
 

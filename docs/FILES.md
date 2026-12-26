@@ -164,6 +164,7 @@ All **dev**; [TESTING.md](TESTING.md) is the full layout.
 | `tests/<dir>/*_test.sh`              | One suite per tested area, in a directory named for what it tests (`common/`, `hi/`, `load/`, `scripts/`, `config/`, `packaging/`, `harness/`). |
 | `tests/<dir>/<suite>/`               | Data files one suite reads, beside it (`scripts/convert_settings/`: the name:N packages and comma colors files).                                |
 | `tests/lint/`                        | The lint group: shellcheck, the zsh and fish dialects, formatters and editor rcs, drift checks.                                                 |
+| `tests/go/`                          | The drift checks' program, in Go, and its tests.                                                                                                |
 | `tests/bench/`                       | Hot-path timings and the payload size budget.                                                                                                   |
 | `tests/targets/`                     | The e2e and backends groups: ssh, docker, podman, nomad, kube, install methods, frameworks.                                                     |
 | `tests/dockerfiles/`                 | Every image those suites build: sshd targets, shell floors, installed-target variants, frameworks.                                              |
