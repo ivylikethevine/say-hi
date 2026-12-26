@@ -1065,10 +1065,13 @@ jobs:
           # objects.githubusercontent.com, where GitHub can serve a release
           # asset instead of release-assets, and Docker Hub's other CDN
           # (production.cloudflare and its R2 bucket), which every other
-          # docker-pulling job here lists. The last three are ssh_oldest's
-          # image builds, read off no log yet: dl.rockylinux.org is the one
-          # host sshd-rocky8.Dockerfile pins dnf to, and the two openSUSE
-          # names are where zypper's repositories are expected to resolve.
+          # docker-pulling job here lists. The last five are ssh_oldest's
+          # image builds: dl.rockylinux.org is the one host
+          # sshd-rocky8.Dockerfile pins dnf to; leap:16.0's zypper reads
+          # repo-oss over plain http from cdn.opensuse.org:80 and
+          # repo-openh264 from codecs.opensuse.org, and fails the build when
+          # either is refused; the two :443 openSUSE rows are read off no
+          # log yet.
           # A pull or an apt fetch that trips on a missing row fails loudly;
           # that run's log is the one to add it from.
           allowed-endpoints: >
@@ -1093,6 +1096,8 @@ jobs:
             starship.rs:443
             mise.jdx.dev:443
             dl.rockylinux.org:443
+            cdn.opensuse.org:80
+            codecs.opensuse.org:443
             cdn.opensuse.org:443
             download.opensuse.org:443
 
