@@ -51,7 +51,9 @@ jobs:
           # Off this job's own audit log: the pinned images' registries, and
           # trivy's database and version check. The release hosts serve the
           # trivy binary on a setup-tools cache miss, which a warm-cache audit
-          # log never shows. A rotating
+          # log never shows. ghcr.io and the host its layers come from are
+          # where trivy fetches its database when mirror.gcr.io fails, which
+          # no log of a run with a healthy mirror shows either. A rotating
           # run-actions-N-azure-*.actions.githubusercontent.com host also
           # appeared; no fixed row covers it, and this job is advisory.
           allowed-endpoints: >
@@ -64,6 +66,8 @@ jobs:
             auth.docker.io:443
             production.cloudfront.docker.com:443
             mirror.gcr.io:443
+            ghcr.io:443
+            pkg-containers.githubusercontent.com:443
             check.trivy.dev:443
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
