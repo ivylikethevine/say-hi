@@ -14,6 +14,25 @@ import (
 // red label alone is no evidence, and a flake's rerun may pass. These checks
 // read every function named test_* of a suite for an arm that says nothing.
 
+const (
+	// casePrefix starts a case's name, helperPrefix a helper's.
+	casePrefix   = "test_"
+	helperPrefix = "_hi_"
+	// returnWord is the command, and kindReturn the kind of slip it makes.
+	returnWord = "return"
+	// The kinds of slip, as silentArms, bareCases and loneFailures name them.
+	kindReturn     = "return"
+	kindLast       = "last"
+	kindSubst      = "subst"
+	kindDropped    = "dropped"
+	kindWrapper    = "wrapper"
+	kindTranscript = "transcript"
+	// quoteCap is how much of a statement a slip quotes, in characters.
+	quoteCap = 160
+	// lookBack is how many steps before a return may say why for it.
+	lookBack = 3
+)
+
 // A slip is one such arm.
 type slip struct {
 	file string
@@ -35,119 +54,157 @@ type script struct {
 }
 
 func parseScript(name, src string) (script, error) {
-	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(src), name)
-	return script{name, src, f}, err
+	file, err := parseBash(name, src)
+
+	return script{name, src, file}, err
 }
 
-func (s script) slip(fn, kind string, n syntax.Node) slip {
-	text := strings.Join(strings.Fields(s.src[n.Pos().Offset():n.End().Offset()]), " ")
-	if r := []rune(text); len(r) > 160 {
-		text = string(r[:160])
+func (s script) slip(caseName, kind string, node syntax.Node) slip {
+	text := strings.Join(strings.Fields(s.src[node.Pos().Offset():node.End().Offset()]), " ")
+	if runes := []rune(text); len(runes) > quoteCap {
+		text = string(runes[:quoteCap])
 	}
-	return slip{s.name, int(n.Pos().Line()), fn, kind, text}
+
+	return slip{s.name, int(node.Pos().Line()), caseName, kind, text}
 }
 
 // functions is a script's own functions, those inside another left out.
 func (s script) functions() []*syntax.FuncDecl {
 	var out []*syntax.FuncDecl
+
 	for _, st := range s.file.Stmts {
 		if f, ok := st.Cmd.(*syntax.FuncDecl); ok {
 			out = append(out, f)
 		}
 	}
+
 	return out
 }
 
-func isCase(f *syntax.FuncDecl) bool { return strings.HasPrefix(f.Name.Value, "test_") }
+func isCase(f *syntax.FuncDecl) bool { return strings.HasPrefix(f.Name.Value, casePrefix) }
 
-// find reports whether visit holds for n or anything in it, a nested
+// find reports whether visit holds for node or anything in it, a nested
 // function's body aside.
-func find(n syntax.Node, visit func(syntax.Node) bool) bool {
-	hit := false
-	syntax.Walk(n, func(n syntax.Node) bool {
-		if _, nested := n.(*syntax.FuncDecl); hit || nested || n == nil {
+func find(node syntax.Node, visit func(syntax.Node) bool) bool {
+	seen := false
+
+	syntax.Walk(node, func(inner syntax.Node) bool {
+		if _, nested := inner.(*syntax.FuncDecl); seen || nested || inner == nil {
 			return false
 		}
-		hit = visit(n)
-		return !hit
+
+		seen = visit(inner)
+
+		return !seen
 	})
-	return hit
+
+	return seen
 }
 
 // here is find without what runs in a $( ) or <( ): it prints to its reader,
 // and its return is its own.
-func here(n syntax.Node, visit func(syntax.Node) bool) bool {
-	hit := false
-	syntax.Walk(n, func(n syntax.Node) bool {
-		switch n.(type) {
+func here(node syntax.Node, visit func(syntax.Node) bool) bool {
+	seen := false
+
+	syntax.Walk(node, func(inner syntax.Node) bool {
+		switch inner.(type) {
 		case nil, *syntax.FuncDecl, *syntax.CmdSubst, *syntax.ProcSubst:
 			return false
+		default:
+			seen = seen || visit(inner)
+
+			return !seen
 		}
-		hit = hit || visit(n)
-		return !hit
 	})
-	return hit
+
+	return seen
 }
 
-func calls(n syntax.Node, match func(*syntax.CallExpr) bool) bool {
-	return find(n, func(n syntax.Node) bool {
-		c, ok := n.(*syntax.CallExpr)
+func calls(node syntax.Node, match func(*syntax.CallExpr) bool) bool {
+	return find(node, func(inner syntax.Node) bool {
+		c, ok := inner.(*syntax.CallExpr)
+
 		return ok && match(c)
 	})
 }
 
 // multiline is a node laid out over several lines.
-func multiline(n syntax.Node) bool { return n.Pos().Line() != n.End().Line() }
+func multiline(node syntax.Node) bool { return node.Pos().Line() != node.End().Line() }
 
-var reporter = regexp.MustCompile(`^_hi_(because|why|cecho|prints|refused|says|var_is|arrives|show_[a-z_]+|dump_[a-z_]+)$`)
+var reporter = regexp.MustCompile(`^_hi_(because|why|cecho|prints|refused|says|var_is|arrives|` +
+	`show_[a-z_]+|dump_[a-z_]+)$`)
+
+func isReporter(c *syntax.CallExpr) bool { return reporter.MatchString(arg(c, nameWord)) }
 
 // reports holds for a statement that prints: a reporter called in it, or a
 // printf or echo that is neither captured, piped, nor sent to a file.
-func reports(n syntax.Node) bool {
-	if calls(n, func(c *syntax.CallExpr) bool { return reporter.MatchString(arg(c, 0)) }) {
+func reports(node syntax.Node) bool {
+	if calls(node, isReporter) {
 		return true
 	}
+
 	piped := map[*syntax.Stmt]bool{}
-	return here(n, func(n syntax.Node) bool {
-		st, ok := n.(*syntax.Stmt)
-		if !ok {
-			return false
-		}
-		if b, ok := st.Cmd.(*syntax.BinaryCmd); ok && isPipe(b) {
-			piped[b.X], piped[b.Y] = true, piped[st]
-		}
-		c := callOf(st)
-		if arg(c, 0) != "echo" && arg(c, 0) != "printf" || arg(c, 1) == "-v" {
-			return false
-		}
-		return !piped[st] && !slices.ContainsFunc(st.Redirs, toFile)
+
+	return here(node, func(inner syntax.Node) bool {
+		stmt, ok := inner.(*syntax.Stmt)
+
+		return ok && prints(stmt, piped)
 	})
+}
+
+// prints holds for an echo or printf that is neither captured, piped, nor
+// sent to a file. A pipe it meets marks its two sides in piped, which the
+// walk reaches after it.
+func prints(stmt *syntax.Stmt, piped map[*syntax.Stmt]bool) bool {
+	if bin, ok := stmt.Cmd.(*syntax.BinaryCmd); ok && isPipe(bin) {
+		piped[bin.X], piped[bin.Y] = true, piped[stmt]
+	}
+
+	call := callOf(stmt)
+	if name := arg(call, nameWord); name != "echo" && name != "printf" ||
+		arg(call, argWord) == "-v" {
+		return false
+	}
+
+	return !piped[stmt] && !slices.ContainsFunc(stmt.Redirs, toFile)
 }
 
 func isPipe(b *syntax.BinaryCmd) bool { return b.Op == syntax.Pipe || b.Op == syntax.PipeAll }
 
-func toFile(r *syntax.Redirect) bool {
-	switch r.Op {
+func toFile(redir *syntax.Redirect) bool {
+	switch redir.Op {
 	case syntax.RdrOut, syntax.AppOut, syntax.RdrAll, syntax.AppAll, syntax.RdrClob:
-		return r.N == nil || r.N.Value == "1"
+		return redir.N == nil || redir.N.Value == "1"
+	default:
+		return false
 	}
-	return false
+}
+
+// toNull is a redirection of the output to /dev/null.
+func toNull(redir *syntax.Redirect) bool {
+	to, _ := literal(redir.Word)
+
+	return toFile(redir) && to == "/dev/null"
 }
 
 // returnsOne holds for a statement that fails its function itself.
-func returnsOne(n syntax.Node) bool {
-	return here(n, func(n syntax.Node) bool {
-		c, ok := n.(*syntax.CallExpr)
+func returnsOne(node syntax.Node) bool {
+	return here(node, func(inner syntax.Node) bool {
+		c, ok := inner.(*syntax.CallExpr)
+
 		return ok && isReturnOne(c)
 	})
 }
 
-func isReturnOne(c *syntax.CallExpr) bool { return arg(c, 0) == "return" && arg(c, 1) == "1" }
+func isReturnOne(c *syntax.CallExpr) bool {
+	return arg(c, nameWord) == returnWord && arg(c, argWord) == "1"
+}
 
-// orElse is every `x || y` in n.
-func orElse(n syntax.Node, visit func(x, y *syntax.Stmt) bool) bool {
-	return find(n, func(n syntax.Node) bool {
-		b, ok := n.(*syntax.BinaryCmd)
+// orElse is every `x || y` in node.
+func orElse(node syntax.Node, visit func(x, y *syntax.Stmt) bool) bool {
+	return find(node, func(inner syntax.Node) bool {
+		b, ok := inner.(*syntax.BinaryCmd)
+
 		return ok && b.Op == syntax.OrStmt && visit(b.X, b.Y)
 	})
 }
@@ -156,7 +213,8 @@ func callOf(st *syntax.Stmt) *syntax.CallExpr {
 	if c, ok := st.Cmd.(*syntax.CallExpr); ok {
 		return c
 	}
-	return &syntax.CallExpr{}
+
+	return &syntax.CallExpr{Assigns: nil, Args: nil}
 }
 
 // lastOf is the right end of a chain of ||, &&, and |.
@@ -164,142 +222,179 @@ func lastOf(st *syntax.Stmt) *syntax.Stmt {
 	if b, ok := st.Cmd.(*syntax.BinaryCmd); ok {
 		return lastOf(b.Y)
 	}
+
 	return st
 }
 
 // tests holds for a [ ] or [[ ]].
-func tests(n syntax.Node) bool {
-	switch n := n.(type) {
+func tests(node syntax.Node) bool {
+	switch node := node.(type) {
 	case *syntax.TestClause:
 		return true
 	case *syntax.CallExpr:
-		return arg(n, 0) == "["
+		return arg(node, nameWord) == "["
+	default:
+		return false
 	}
-	return false
 }
 
-// hidden is each test in n that compares a command substitution and is then
-// reported, from however far out: _hi_why prints the statement and its
+// hidden is each test in node that compares a command substitution and is
+// then reported, from however far out: _hi_why prints the statement and its
 // variables, so the value that was wrong is in neither. Captured into a
 // variable on the line above, or handed to _hi_prints, the reason has it.
-func hidden(n syntax.Node) []syntax.Node {
+func hidden(node syntax.Node) []syntax.Node {
 	var out []syntax.Node
-	orElse(n, func(x, y *syntax.Stmt) bool {
-		if name := arg(callOf(y), 0); name != "_hi_why" && name != "_hi_because" {
-			return false
+
+	orElse(node, func(x, y *syntax.Stmt) bool {
+		if name := arg(callOf(y), nameWord); name == "_hi_why" || name == "_hi_because" {
+			out = comparisons(out, x)
 		}
-		find(x, func(n syntax.Node) bool {
-			if tests(n) && !slices.Contains(out, n) && find(n, isCmdSubst) {
-				out = append(out, n)
-			}
-			return false
-		})
+
 		return false
 	})
+
 	return out
 }
 
-func isCmdSubst(n syntax.Node) bool {
-	_, ok := n.(*syntax.CmdSubst)
+// comparisons adds to out each test in stmt that compares a command
+// substitution and is not in out yet.
+func comparisons(out []syntax.Node, stmt *syntax.Stmt) []syntax.Node {
+	find(stmt, func(node syntax.Node) bool {
+		if tests(node) && !slices.Contains(out, node) && find(node, isCmdSubst) {
+			out = append(out, node)
+		}
+
+		return false
+	})
+
+	return out
+}
+
+func isCmdSubst(node syntax.Node) bool {
+	_, ok := node.(*syntax.CmdSubst)
+
 	return ok
 }
 
 func hasFlag(c *syntax.CallExpr, flag string) bool {
-	return slices.ContainsFunc(c.Args[1:], func(w *syntax.Word) bool {
+	return slices.ContainsFunc(c.Args[argWord:], func(w *syntax.Word) bool {
 		s, _ := literal(w)
+
 		return strings.HasPrefix(s, "-") && !strings.HasPrefix(s, "--") && strings.Contains(s, flag)
 	})
 }
 
 // asserts holds for a statement that is nothing but a check.
-func asserts(st *syntax.Stmt) bool {
-	if st.Negated || tests(st.Cmd) {
+func asserts(stmt *syntax.Stmt) bool {
+	if stmt.Negated || tests(stmt.Cmd) {
 		return true
 	}
-	if b, ok := st.Cmd.(*syntax.BinaryCmd); ok && isPipe(b) {
+
+	if bin, ok := stmt.Cmd.(*syntax.BinaryCmd); ok && isPipe(bin) {
 		// the statement's own redirections are its last command's
-		last := lastOf(b.Y)
-		c := callOf(last)
-		switch arg(c, 0) {
-		case "python3":
-			return arg(c, 1) == "-c"
-		case "grep":
-			return hasFlag(c, "q") || slices.ContainsFunc(last.Redirs, func(r *syntax.Redirect) bool {
-				to, _ := literal(r.Word)
-				return toFile(r) && to == "/dev/null"
-			})
-		}
-		return false
+		return assertsLast(lastOf(bin.Y))
 	}
-	c := callOf(st)
-	switch arg(c, 0) {
+
+	call := callOf(stmt)
+
+	switch arg(call, nameWord) {
 	case "cmp", "diff":
 		return true
 	case "grep":
-		return hasFlag(c, "q")
+		return hasFlag(call, "q")
+	default:
+		return false
 	}
-	return false
+}
+
+// assertsLast holds for a pipe's last command where it is a check.
+func assertsLast(last *syntax.Stmt) bool {
+	call := callOf(last)
+
+	switch arg(call, nameWord) {
+	case "python3":
+		return arg(call, argWord) == "-c"
+	case "grep":
+		return hasFlag(call, "q") || slices.ContainsFunc(last.Redirs, toNull)
+	default:
+		return false
+	}
 }
 
 // silentLast holds for a last statement whose status is the case's with
 // nothing following to explain it.
-func silentLast(st *syntax.Stmt) bool {
-	switch cmd := st.Cmd.(type) {
-	case *syntax.CallExpr:
-		name := arg(cmd, 0)
-		switch {
-		case name == "return" && (len(cmd.Args) == 1 || arg(cmd, 1) == "0"), name == ":", name == "true",
-			strings.HasPrefix(name, "test_"):
-			return false
-		}
-	case *syntax.BinaryCmd:
-		if end := arg(callOf(cmd.Y), 0); cmd.Op == syntax.OrStmt && (end == "true" || end == ":") {
-			return false
-		}
-		// x || { ... } over several lines, whose arms are read one by one
-		if splits(cmd.Y) {
-			return false
-		}
-	case *syntax.FuncDecl:
-		return false
-	case *syntax.Block, *syntax.Subshell:
-		// one with its output sent away has nothing left to say
-		if splits(st) && len(st.Redirs) == 0 {
-			return false
-		}
-	default:
-		if splits(st) {
-			return false
-		}
-	}
-	return !returnsOne(st) && !reports(st)
+func silentLast(stmt *syntax.Stmt) bool {
+	return !excused(stmt) && !returnsOne(stmt) && !reports(stmt)
 }
 
-func compound(st *syntax.Stmt) bool {
-	switch st.Cmd.(type) {
-	case *syntax.Block, *syntax.Subshell, *syntax.IfClause, *syntax.WhileClause, *syntax.ForClause, *syntax.CaseClause:
+// excused holds for a last statement whose status needs no reason: one that
+// cannot fail, a function, or one whose parts are steps read one by one.
+func excused(stmt *syntax.Stmt) bool {
+	switch cmd := stmt.Cmd.(type) {
+	case *syntax.CallExpr:
+		return passes(cmd)
+	case *syntax.BinaryCmd:
+		// x || { ... } over several lines, whose arms are read one by one
+		return cmd.Op == syntax.OrStmt && isNoop(arg(callOf(cmd.Y), nameWord)) || splits(cmd.Y)
+	case *syntax.FuncDecl:
 		return true
+	case *syntax.Block, *syntax.Subshell:
+		// one with its output sent away has nothing left to say
+		return splits(stmt) && len(stmt.Redirs) == none
+	default:
+		return splits(stmt)
 	}
-	return false
+}
+
+// passes is a call that cannot fail: a bare return or `return 0`, a no-op,
+// or another case.
+func passes(call *syntax.CallExpr) bool {
+	name := arg(call, nameWord)
+	if name == returnWord {
+		return len(call.Args) == one || arg(call, argWord) == "0"
+	}
+
+	return isNoop(name) || strings.HasPrefix(name, casePrefix)
+}
+
+func isNoop(name string) bool { return name == "true" || name == ":" }
+
+func compound(stmt *syntax.Stmt) bool {
+	switch stmt.Cmd.(type) {
+	case *syntax.Block, *syntax.Subshell, *syntax.IfClause,
+		*syntax.WhileClause, *syntax.ForClause, *syntax.CaseClause:
+		return true
+	default:
+		return false
+	}
+}
+
+// blockOf is the statements of a { } or a ( ), or nil.
+func blockOf(stmt *syntax.Stmt) []*syntax.Stmt {
+	switch cmd := stmt.Cmd.(type) {
+	case *syntax.Block:
+		return cmd.Stmts
+	case *syntax.Subshell:
+		return cmd.Stmts
+	default:
+		return nil
+	}
 }
 
 // splits holds for a statement whose parts are steps of their own: a compound
 // one over several lines, or an `x || y` either side of which is one.
-func splits(st *syntax.Stmt) bool {
-	if b, ok := st.Cmd.(*syntax.BinaryCmd); ok && !isPipe(b) {
-		return splits(b.X) || splits(b.Y)
+func splits(stmt *syntax.Stmt) bool {
+	if bin, ok := stmt.Cmd.(*syntax.BinaryCmd); ok && !isPipe(bin) {
+		return splits(bin.X) || splits(bin.Y)
 	}
-	var inside []*syntax.Stmt
-	switch cmd := st.Cmd.(type) {
-	case *syntax.Block:
-		inside = cmd.Stmts
-	case *syntax.Subshell:
-		inside = cmd.Stmts
-	default:
-		return compound(st) && multiline(st)
+
+	inside := blockOf(stmt)
+	if inside == nil {
+		return compound(stmt) && multiline(stmt)
 	}
+
 	// `{ a &&` carried over lines is one condition, not a block of steps
-	return inside[0].Pos().Line() != st.Pos().Line() || slices.ContainsFunc(inside, splits)
+	return inside[first].Pos().Line() != stmt.Pos().Line() || slices.ContainsFunc(inside, splits)
 }
 
 // A step is one statement of a case in source order; a compound one laid out
@@ -310,66 +405,103 @@ type step struct {
 	fails   bool
 }
 
-func leaf(n syntax.Node) step { return step{n, reports(n), returnsOne(n)} }
+func leaf(node syntax.Node) step { return step{node, reports(node), returnsOne(node)} }
+
+// boundary is the step an arm's pattern, or a compound's end, stands for.
+func boundary() step { return step{node: nil, reports: false, fails: false} }
 
 func steps(stmts []*syntax.Stmt) []step {
-	var out []step
+	out := make([]step, none, len(stmts))
 	for _, st := range stmts {
 		out = append(out, stepsOf(st)...)
 	}
+
 	return out
 }
 
-func stepsOf(st *syntax.Stmt) []step {
-	if _, nested := st.Cmd.(*syntax.FuncDecl); nested {
+func stepsOf(stmt *syntax.Stmt) []step {
+	if _, nested := stmt.Cmd.(*syntax.FuncDecl); nested {
 		return nil
 	}
-	if !splits(st) {
-		return []step{leaf(st)}
+
+	if !splits(stmt) {
+		return []step{leaf(stmt)}
 	}
-	var out []step
-	switch cmd := st.Cmd.(type) {
-	case *syntax.BinaryCmd:
-		return append(stepsOf(cmd.X), stepsOf(cmd.Y)...)
-	case *syntax.Block:
-		out = steps(cmd.Stmts)
-	case *syntax.Subshell:
-		out = steps(cmd.Stmts)
-	case *syntax.WhileClause:
-		out = append(steps(cmd.Cond), steps(cmd.Do)...)
-	case *syntax.ForClause:
-		out = steps(cmd.Do)
-	case *syntax.CaseClause:
-		for _, item := range cmd.Items {
-			out = append(append(out, step{}), steps(item.Stmts)...)
-		}
-	case *syntax.IfClause:
-		for c := cmd; c != nil; c = c.Else {
-			out = append(append(out, steps(c.Cond)...), steps(c.Then)...)
-		}
+
+	if bin, ok := stmt.Cmd.(*syntax.BinaryCmd); ok {
+		return append(stepsOf(bin.X), stepsOf(bin.Y)...)
 	}
+
 	// its end is a step too, as an arm's pattern is: what was said before it is
 	// that much further from what follows
-	return append(out, step{})
+	return append(innerSteps(stmt.Cmd), boundary())
+}
+
+// innerSteps is the steps inside a compound command.
+func innerSteps(cmd syntax.Command) []step {
+	switch cmd := cmd.(type) {
+	case *syntax.Block:
+		return steps(cmd.Stmts)
+	case *syntax.Subshell:
+		return steps(cmd.Stmts)
+	case *syntax.WhileClause:
+		return append(steps(cmd.Cond), steps(cmd.Do)...)
+	case *syntax.ForClause:
+		return steps(cmd.Do)
+	case *syntax.CaseClause:
+		return armSteps(cmd)
+	case *syntax.IfClause:
+		return branchSteps(cmd)
+	default:
+		return nil
+	}
+}
+
+// armSteps is a case clause's steps, each arm's after a boundary.
+func armSteps(clause *syntax.CaseClause) []step {
+	out := make([]step, none, len(clause.Items))
+	for _, item := range clause.Items {
+		out = append(append(out, boundary()), steps(item.Stmts)...)
+	}
+
+	return out
+}
+
+// branchSteps is an if's steps: each branch's condition, then its body.
+func branchSteps(clause *syntax.IfClause) []step {
+	var out []step
+	for branch := clause; branch != nil; branch = branch.Else {
+		out = append(append(out, steps(branch.Cond)...), steps(branch.Then)...)
+	}
+
+	return out
+}
+
+// listOf is the statement list a node holds as a block of steps, or nil.
+func listOf(node syntax.Node) []*syntax.Stmt {
+	switch node := node.(type) {
+	case *syntax.Block:
+		return node.Stmts
+	case *syntax.Subshell:
+		return node.Stmts
+	case *syntax.WhileClause:
+		return node.Do
+	case *syntax.ForClause:
+		return node.Do
+	case *syntax.IfClause:
+		return node.Then
+	case *syntax.CaseItem:
+		return node.Stmts
+	default:
+		return nil
+	}
 }
 
 // blocks calls visit on each statement list of a case, nested ones included.
-func blocks(n syntax.Node, visit func([]*syntax.Stmt)) {
-	here(n, func(n syntax.Node) bool {
-		switch n := n.(type) {
-		case *syntax.Block:
-			visit(n.Stmts)
-		case *syntax.Subshell:
-			visit(n.Stmts)
-		case *syntax.WhileClause:
-			visit(n.Do)
-		case *syntax.ForClause:
-			visit(n.Do)
-		case *syntax.IfClause:
-			visit(n.Then)
-		case *syntax.CaseItem:
-			visit(n.Stmts)
-		}
+func blocks(node syntax.Node, visit func([]*syntax.Stmt)) {
+	here(node, func(inner syntax.Node) bool {
+		visit(listOf(inner))
+
 		return false
 	})
 }
@@ -390,36 +522,73 @@ func blocks(n syntax.Node, visit func([]*syntax.Stmt)) {
 // helper's call.
 func (s script) silentArms() []slip {
 	var out []slip
-	for _, f := range s.functions() {
-		b, ok := f.Body.Cmd.(*syntax.Block)
-		if !isCase(f) || !ok || len(b.Stmts) == 0 || !multiline(f) {
-			continue
+
+	for _, fn := range s.functions() {
+		body, ok := fn.Body.Cmd.(*syntax.Block)
+		if isCase(fn) && ok && len(body.Stmts) > none && multiline(fn) {
+			out = append(out, s.caseArms(fn.Name.Value, fn.Body, body.Stmts)...)
 		}
-		name, body := f.Name.Value, steps(b.Stmts)
-		if last := b.Stmts[len(b.Stmts)-1]; silentLast(last) {
-			out = append(out, s.slip(name, "last", last))
-		}
-		for i, st := range body {
-			if st.node == nil {
-				continue
-			}
-			said := slices.ContainsFunc(body[max(0, i-3):i+1], func(p step) bool { return p.reports })
-			late := orElse(st.node, func(x, _ *syntax.Stmt) bool { return isReturnOne(callOf(lastOf(x))) })
-			if st.fails && !said || late {
-				out = append(out, s.slip(name, "return", st.node))
-			}
-		}
-		for _, n := range hidden(f.Body) {
-			out = append(out, s.slip(name, "subst", n))
-		}
-		blocks(f.Body, func(stmts []*syntax.Stmt) {
-			for i := 0; i+1 < len(stmts); i++ {
-				if asserts(stmts[i]) {
-					out = append(out, s.slip(name, "dropped", stmts[i]))
-				}
-			}
-		})
 	}
+
+	return out
+}
+
+// caseArms is silentArms over one case, its body and that body's statements.
+func (s script) caseArms(name string, body *syntax.Stmt, stmts []*syntax.Stmt) []slip {
+	var out []slip
+	if last := stmts[len(stmts)-one]; silentLast(last) {
+		out = append(out, s.slip(name, kindLast, last))
+	}
+
+	out = append(out, s.returns(name, steps(stmts))...)
+	for _, node := range hidden(body) {
+		out = append(out, s.slip(name, kindSubst, node))
+	}
+
+	return append(out, s.dropped(name, body)...)
+}
+
+// returns is a slip for each of a case's steps that returns silently.
+func (s script) returns(name string, body []step) []slip {
+	var out []slip
+
+	for at := range body {
+		if silentReturn(body, at) {
+			out = append(out, s.slip(name, kindReturn, body[at].node))
+		}
+	}
+
+	return out
+}
+
+// silentReturn holds for a step that fails its case with no reporter in it
+// or the steps before it, or with its reporter after the return.
+func silentReturn(body []step, pos int) bool {
+	if body[pos].node == nil {
+		return false
+	}
+
+	window := body[max(none, pos-lookBack) : pos+one]
+	said := slices.ContainsFunc(window, func(prior step) bool { return prior.reports })
+	late := orElse(body[pos].node, func(x, _ *syntax.Stmt) bool {
+		return isReturnOne(callOf(lastOf(x)))
+	})
+
+	return body[pos].fails && !said || late
+}
+
+// dropped is a slip for each check with statements after it in its block.
+func (s script) dropped(name string, body *syntax.Stmt) []slip {
+	var out []slip
+
+	blocks(body, func(stmts []*syntax.Stmt) {
+		for idx, stmt := range stmts {
+			if idx+one < len(stmts) && asserts(stmt) {
+				out = append(out, s.slip(name, kindDropped, stmt))
+			}
+		}
+	})
+
 	return out
 }
 
@@ -428,154 +597,264 @@ func (s script) silentArms() []slip {
 // wrapper is a function that ends in "$@" with lowercase locals
 // (`_hi_ctl_case test_...`).
 func (s script) bareCases() []slip {
-	locals := func(f *syntax.FuncDecl) []string {
-		var names []string
-		find(f.Body, func(n syntax.Node) bool {
-			if d, ok := n.(*syntax.DeclClause); ok && d.Variant.Value == "local" {
-				for _, a := range d.Args {
-					if a.Name != nil {
-						names = append(names, a.Name.Value)
-					}
-				}
-			}
-			return false
-		})
-		return names
-	}
-	owner := map[string]string{}
-	wrappers := map[string]bool{}
-	for _, f := range s.functions() {
-		b, ok := f.Body.Cmd.(*syntax.Block)
-		if !ok || len(b.Stmts) == 0 || !isAllArgs(b.Stmts[len(b.Stmts)-1]) {
-			continue
-		}
-		for _, v := range locals(f) {
-			if v[0] >= 'a' && v[0] <= 'z' {
-				owner[v] = f.Name.Value
-				wrappers[f.Name.Value] = true
-			}
+	wrapped := s.wrapperLocals()
+	through := s.registrations()
+
+	var out []slip
+
+	for _, fn := range s.functions() {
+		if isCase(fn) && !wrapped.wrappers[through[fn.Name.Value]] {
+			out = append(out, s.unwrapped(fn, wrapped.owner)...)
 		}
 	}
+
+	return out
+}
+
+// A wrapping maps each lowercase local of a wrapper to the wrapper, and names
+// every wrapper.
+type wrapping struct {
+	owner    map[string]string
+	wrappers map[string]bool
+}
+
+func (s script) wrapperLocals() wrapping {
+	wrapped := wrapping{owner: map[string]string{}, wrappers: map[string]bool{}}
+
+	for _, decl := range s.functions() {
+		if endsInAllArgs(decl) {
+			wrapped.add(decl)
+		}
+	}
+
+	return wrapped
+}
+
+// add takes in a wrapper's lowercase locals, and the wrapper where it has one.
+func (w wrapping) add(decl *syntax.FuncDecl) {
+	for _, name := range locals(decl) {
+		if isLower(name[first]) {
+			w.owner[name] = decl.Name.Value
+			w.wrappers[decl.Name.Value] = true
+		}
+	}
+}
+
+func isLower(char byte) bool { return char >= 'a' && char <= 'z' }
+
+// endsInAllArgs is a function whose last statement is "$@".
+func endsInAllArgs(fn *syntax.FuncDecl) bool {
+	body, ok := fn.Body.Cmd.(*syntax.Block)
+
+	return ok && len(body.Stmts) > none && isAllArgs(body.Stmts[len(body.Stmts)-one])
+}
+
+// locals is every name a function declares local.
+func locals(fn *syntax.FuncDecl) []string {
+	var out []string
+
+	find(fn.Body, func(node syntax.Node) bool {
+		if decl, ok := node.(*syntax.DeclClause); ok && decl.Variant.Value == "local" {
+			out = append(out, declared(decl)...)
+		}
+
+		return false
+	})
+
+	return out
+}
+
+func declared(decl *syntax.DeclClause) []string {
+	var out []string
+
+	for _, assign := range decl.Args {
+		if assign.Name != nil {
+			out = append(out, assign.Name.Value)
+		}
+	}
+
+	return out
+}
+
+// registrations maps each case a _hi_* call is handed to, as the word after
+// it, to that call's word.
+func (s script) registrations() map[string]string {
 	through := map[string]string{}
-	syntax.Walk(s.file, func(n syntax.Node) bool {
-		if c, ok := n.(*syntax.CallExpr); ok {
-			for i := range c.Args {
-				if by, name := arg(c, i), arg(c, i+1); strings.HasPrefix(by, "_hi_") && strings.HasPrefix(name, "test_") {
-					through[name] = by
-				}
-			}
+
+	syntax.Walk(s.file, func(node syntax.Node) bool {
+		if call, ok := node.(*syntax.CallExpr); ok {
+			register(call, through)
 		}
+
 		return true
 	})
-	var out []slip
-	for _, f := range s.functions() {
-		name := f.Name.Value
-		if !isCase(f) || wrappers[through[name]] {
-			continue
-		}
-		reads, sets := map[string]bool{}, map[string]bool{}
-		syntax.Walk(f.Body, func(n syntax.Node) bool {
-			switch n := n.(type) {
-			case *syntax.ParamExp:
-				if n.Param != nil {
-					reads[n.Param.Value] = true
-				}
-			case *syntax.Assign:
-				if n.Name != nil {
-					sets[n.Name.Value] = true
-				}
-			case *syntax.WordIter:
-				sets[n.Name.Value] = true
-			}
-			return true
-		})
-		for _, v := range sortedKeys(owner) {
-			if reads[v] && !sets[v] {
-				out = append(out, slip{s.name, int(f.Pos().Line()), name, "wrapper",
-					fmt.Sprintf("reads $%s, a local of %s, and is not registered through it", v, owner[v])})
-			}
+
+	return through
+}
+
+func register(call *syntax.CallExpr, through map[string]string) {
+	for idx := range call.Args {
+		by, name := arg(call, idx), arg(call, idx+one)
+		if strings.HasPrefix(by, helperPrefix) && strings.HasPrefix(name, casePrefix) {
+			through[name] = by
 		}
 	}
+}
+
+// unwrapped is a slip for each wrapper's local that a case reads and does not
+// set.
+func (s script) unwrapped(decl *syntax.FuncDecl, owner map[string]string) []slip {
+	use := uses(decl.Body)
+
+	var out []slip
+
+	for _, name := range sortedKeys(owner) {
+		if use.reads[name] && !use.sets[name] {
+			text := fmt.Sprintf("reads $%s, a local of %s, and is not registered through it",
+				name, owner[name])
+			line := int(decl.Pos().Line())
+			out = append(out, slip{s.name, line, decl.Name.Value, kindWrapper, text})
+		}
+	}
+
 	return out
+}
+
+// A usage is the names a function body reads and the ones it sets.
+type usage struct {
+	reads, sets map[string]bool
+}
+
+func uses(body *syntax.Stmt) usage {
+	use := usage{reads: map[string]bool{}, sets: map[string]bool{}}
+	syntax.Walk(body, use.visit)
+
+	return use
+}
+
+func (u usage) visit(node syntax.Node) bool {
+	switch node := node.(type) {
+	case *syntax.ParamExp:
+		mark(u.reads, node.Param)
+	case *syntax.Assign:
+		mark(u.sets, node.Name)
+	case *syntax.WordIter:
+		mark(u.sets, node.Name)
+	default:
+	}
+
+	return true
+}
+
+func mark(names map[string]bool, name *syntax.Lit) {
+	if name != nil {
+		names[name.Value] = true
+	}
 }
 
 // isAllArgs holds for the statement "$@".
 func isAllArgs(st *syntax.Stmt) bool {
 	c := callOf(st)
-	if len(c.Args) != 1 || len(c.Args[0].Parts) != 1 {
+
+	return len(c.Args) == one && isQuotedParam(c.Args[first], "@")
+}
+
+// isQuotedParam holds for a word that is one quoted expansion of one of names.
+func isQuotedParam(word *syntax.Word, names ...string) bool {
+	if len(word.Parts) != one {
 		return false
 	}
-	q, ok := c.Args[0].Parts[0].(*syntax.DblQuoted)
-	return ok && len(q.Parts) == 1 && isParam(q.Parts[0], "@")
+
+	quoted, ok := word.Parts[first].(*syntax.DblQuoted)
+
+	return ok && len(quoted.Parts) == one && isParam(quoted.Parts[first], names...)
 }
 
 func isParam(p syntax.WordPart, names ...string) bool {
 	e, ok := p.(*syntax.ParamExp)
+
 	return ok && e.Param != nil && slices.Contains(names, e.Param.Value)
 }
 
 var transcript = regexp.MustCompile(`^_hi_(show_transcript|show_target|dump_log)`)
 
+func isTranscript(c *syntax.CallExpr) bool { return transcript.MatchString(arg(c, nameWord)) }
+
+func isRed(w *syntax.Word) bool { return isQuotedParam(w, "RED", "BRRED") }
+
+func isRedLine(c *syntax.CallExpr) bool {
+	return arg(c, nameWord) == "_hi_cecho" && slices.ContainsFunc(c.Args, isRed)
+}
+
 // loneFailures is every function that prints a failure in red with no
 // transcript, target listing, or log beside it.
 func (s script) loneFailures() []slip {
 	var out []slip
-	for _, f := range s.functions() {
-		if calls(f.Body, func(c *syntax.CallExpr) bool { return transcript.MatchString(arg(c, 0)) }) {
-			continue
+
+	for _, fn := range s.functions() {
+		if !calls(fn.Body, isTranscript) {
+			out = append(out, s.firstRed(fn)...)
 		}
-		find(f.Body, func(n syntax.Node) bool {
-			c, ok := n.(*syntax.CallExpr)
-			if !ok || arg(c, 0) != "_hi_cecho" || !slices.ContainsFunc(c.Args, isRed) {
-				return false
-			}
-			out = append(out, s.slip(f.Name.Value, "transcript", c))
-			return true
-		})
 	}
+
 	return out
 }
 
-func isRed(w *syntax.Word) bool {
-	if len(w.Parts) != 1 {
-		return false
-	}
-	q, ok := w.Parts[0].(*syntax.DblQuoted)
-	return ok && len(q.Parts) == 1 && isParam(q.Parts[0], "RED", "BRRED")
+// firstRed is the first failure a function prints in red, if any.
+func (s script) firstRed(decl *syntax.FuncDecl) []slip {
+	var out []slip
+
+	find(decl.Body, func(node syntax.Node) bool {
+		call, ok := node.(*syntax.CallExpr)
+		if !ok || !isRedLine(call) {
+			return false
+		}
+
+		out = append(out, s.slip(decl.Name.Value, kindTranscript, call))
+
+		return true
+	})
+
+	return out
 }
 
 func (t *tree) suites() ([]script, error) {
 	var out []script
+
 	for _, rel := range t.under("tests") {
 		if !strings.HasSuffix(rel, "_test.sh") {
 			continue
 		}
+
 		src, err := t.text(rel)
 		if err != nil {
 			return nil, err
 		}
-		s, err := parseScript(rel, src)
+
+		suite, err := parseScript(rel, src)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, s)
+
+		out = append(out, suite)
 	}
+
 	return out, nil
 }
 
-func checkCaseReasons(t *tree, r *report) error {
-	suites, err := t.suites()
-	if err != nil {
-		return err
-	}
-	for _, c := range []struct {
-		scan            func(script) []slip
-		in              string
-		ok, what, label string
-	}{
+// A caseScan is one scan of checkCaseReasons, the suites it reads (all where
+// in is ""), and its rows.
+type caseScan struct {
+	scan            func(script) []slip
+	in              string
+	ok, what, label string
+}
+
+func caseScans(suites int) []caseScan {
+	return []caseScan{
 		{
 			script.silentArms, "",
-			fmt.Sprintf("every failing arm of %d suites' cases says why", len(suites)),
+			fmt.Sprintf("every failing arm of %d suites' cases says why", suites),
 			"says nothing, or not the value, when it fails",
 			`end it in _hi_because "<why>" or _hi_why <variable>..., a substitution captured first`,
 		},
@@ -591,91 +870,149 @@ func checkCaseReasons(t *tree, r *report) error {
 			"a failure line with no transcript beside it",
 			"add _hi_show_transcript or _hi_show_target",
 		},
-	} {
-		var bad []finding
-		for _, s := range suites {
-			if c.in != "" && path.Dir(s.name) != c.in {
-				continue
-			}
-			for _, sl := range c.scan(s) {
-				bad = append(bad, finding{
-					verdict: found,
-					left:    fmt.Sprintf("%s:%d: %s - %s|%s|%s", sl.file, sl.line, c.what, sl.fn, sl.kind, sl.text),
-					label:   fmt.Sprintf("case reasons: %s:%d %s (%s) - %s", sl.file, sl.line, sl.fn, sl.kind, c.label),
-				})
-			}
-		}
-		r.check(c.ok, bad...)
 	}
+}
+
+func (c caseScan) findings(suites []script) []finding {
+	var bad []finding
+
+	for _, suite := range suites {
+		if c.in != "" && path.Dir(suite.name) != c.in {
+			continue
+		}
+
+		for _, sl := range c.scan(suite) {
+			bad = append(bad, c.row(sl))
+		}
+	}
+
+	return bad
+}
+
+func (c caseScan) row(sl slip) finding {
+	return sighting(
+		fmt.Sprintf("%s:%d: %s - %s|%s|%s", sl.file, sl.line, c.what, sl.fn, sl.kind, sl.text),
+		fmt.Sprintf("case reasons: %s:%d %s (%s) - %s", sl.file, sl.line, sl.fn, sl.kind, c.label),
+	)
+}
+
+func checkCaseReasons(src *tree, rep *report) error {
+	suites, err := src.suites()
+	if err != nil {
+		return err
+	}
+
+	for _, scan := range caseScans(len(suites)) {
+		rep.check(scan.ok, scan.findings(suites)...)
+	}
+
 	return nil
 }
 
 var (
 	helperName = regexp.MustCompile(`^_hi_[a-z0-9_]+$`)
-	helperDef  = regexp.MustCompile(`function (_hi_[a-z0-9_]+)|(?:^|[^A-Za-z0-9_])(_hi_[a-z0-9_]+)\(\)`)
-	prefixed   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
+	helperDef  = regexp.MustCompile(
+		`function (_hi_[a-z0-9_]+)|(?:^|[^A-Za-z0-9_])(_hi_[a-z0-9_]+)\(\)`)
+	prefixed = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
 )
 
 // subjects is every _hi_* a script negates or hands a reporter to run.
 func (s script) subjects() []string {
 	var out []string
-	add := func(name string) {
-		if helperName.MatchString(name) {
+
+	syntax.Walk(s.file, func(node syntax.Node) bool {
+		if name := subject(node); helperName.MatchString(name) {
 			out = append(out, name)
 		}
-	}
-	syntax.Walk(s.file, func(n syntax.Node) bool {
-		switch n := n.(type) {
-		case *syntax.Stmt:
-			if n.Negated {
-				add(arg(callOf(n), 0))
-			}
-		case *syntax.CallExpr:
-			switch arg(n, 0) {
-			case "_hi_prints", "_hi_var_is", "_hi_says", "_hi_refused":
-				for i := 2; i < len(n.Args); i++ {
-					if word, _ := literal(n.Args[i]); !prefixed.MatchString(word) {
-						add(arg(n, i))
-						break
-					}
-				}
-			}
-		}
+
 		return true
 	})
+
 	return out
+}
+
+// subject is the command node negates, or the one it hands a reporter to
+// run, or "".
+func subject(node syntax.Node) string {
+	switch node := node.(type) {
+	case *syntax.Stmt:
+		if node.Negated {
+			return arg(callOf(node), nameWord)
+		}
+
+		return ""
+	case *syntax.CallExpr:
+		return reported(node)
+	default:
+		return ""
+	}
+}
+
+// reported is the command a reporter runs: its first word past the expected
+// value that is no VAR= prefix, or "".
+func reported(call *syntax.CallExpr) string {
+	runners := []string{"_hi_prints", "_hi_var_is", "_hi_says", "_hi_refused"}
+	if !slices.Contains(runners, arg(call, nameWord)) {
+		return ""
+	}
+
+	for idx := secondArg; idx < len(call.Args); idx++ {
+		if word, _ := literal(call.Args[idx]); !prefixed.MatchString(word) {
+			return arg(call, idx)
+		}
+	}
+
+	return ""
+}
+
+// helpers is every _hi_* function the tree defines, matched as text.
+func (t *tree) helpers() map[string]bool {
+	defined := map[string]bool{}
+	files := t.under("hi.sh", "load.sh", "common", "scripts", "tests", "packaging")
+
+	for _, h := range t.grep(helperDef, files) {
+		for _, m := range helperDef.FindAllStringSubmatch(h.text, every) {
+			defined[m[group]+m[secondGroup]] = true
+		}
+	}
+
+	return defined
+}
+
+// undefined is every subject of the suites that defined lacks.
+func undefined(suites []script, defined map[string]bool) map[string]bool {
+	missing := map[string]bool{}
+
+	for _, suite := range suites {
+		for _, name := range suite.subjects() {
+			if !defined[name] {
+				missing[name] = true
+			}
+		}
+	}
+
+	return missing
 }
 
 // checkCaseSubjects: a negated helper passes on a name nothing defines (`! f`
 // is true at exit 127), so every one a case negates or reports through has to
 // be defined somewhere. The definitions are matched as text: a stub's is in a
 // fixture's quotes, and some files are another shell's.
-func checkCaseSubjects(t *tree, r *report) error {
-	suites, err := t.suites()
+func checkCaseSubjects(src *tree, rep *report) error {
+	suites, err := src.suites()
 	if err != nil {
 		return err
 	}
-	defined := map[string]bool{}
-	for _, h := range t.grep(helperDef, t.under("hi.sh", "load.sh", "common", "scripts", "tests", "packaging")) {
-		for _, m := range helperDef.FindAllStringSubmatch(h.text, -1) {
-			defined[m[1]+m[2]] = true
-		}
-	}
-	missing := map[string]bool{}
-	for _, s := range suites {
-		for _, name := range s.subjects() {
-			if !defined[name] {
-				missing[name] = true
-			}
-		}
-	}
-	var bad []finding
+
+	missing := undefined(suites, src.helpers())
+
+	bad := make([]finding, none, len(missing))
 	for _, name := range sortedKeys(missing) {
-		bad = append(bad, finding{
-			verdict: found, left: "a case runs " + name + ", which nothing defines",
-			label: "case subjects: " + name + " is defined nowhere, so the case passes",
-		})
+		bad = append(bad, sighting("a case runs "+name+", which nothing defines",
+			"case subjects: "+name+" is defined nowhere, so the case passes"))
 	}
-	r.check("every helper a case negates or reports through is defined", bad...)
+
+	rep.check("every helper a case negates or reports through is defined", bad...)
+
 	return nil
 }
