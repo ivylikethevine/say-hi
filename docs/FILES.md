@@ -73,6 +73,7 @@ Each file is marked with where it goes:
 | `.shellcheckrc`, `.hadolint.yaml`                                           | dev     | shellcheck resolves `source` beside the sourcing file; hadolint's rules for `tests/dockerfiles/`. |
 | `.markdownlint.yaml`, `.prettierrc.yaml`, `.prettierignore`, `.moxide.toml` | dev     | Markdown lint and formatting, kept in agreement.                                                  |
 | `.typos.toml`, `lychee.toml`                                                | dev     | The spelling check's allowlist; both link checks' settings.                                       |
+| `.golangci.yml`                                                             | dev     | golangci-lint's settings for the Go in `tests/go`; synced, never edited here.                     |
 | `.scorecard.yml`                                                            | dev     | OpenSSF Scorecard annotations.                                                                    |
 
 ### common/ and config/

@@ -647,8 +647,9 @@ over the docs and settings: 20-23 and 26-28) — twenty-one repo-consistency
 sweeps, each checking that something written down elsewhere still agrees with
 the tree. They are a Go program, `tests/go/drift`, that reads bash with a bash
 parser; the two suites build it with the `go` on `PATH` (skipping yellow
-without one), print its findings, and hold it to `gofmt`, `go vet`, and its own
-tests. A new sweep is a function in the list in `main.go`, with a case in
+without one), print its findings, and hold it to `gofmt`, `go vet`, its own
+tests, and golangci-lint with every linter `.golangci.yml` leaves on (skipping
+yellow without the tool). A new sweep is a function in the list in `main.go`, with a case in
 `drift_test.go`:
 
 - **15. The bash-3.2 grep**: no `mapfile`, associative arrays, namerefs,
