@@ -1,0 +1,10 @@
+{
+  "name": "ci-typecheck",
+  "private": true,
+  "license": "MIT",
+  "description": "Pins the type checker (typescript, and node's types at CI's node major) the lint group runs over .github/prettier-plugin-docs.mjs, with a lockfile, for `npm ci --prefix .github/typecheck`.",
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2"
+  }
+}

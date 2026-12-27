@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -10,69 +11,119 @@ import (
 	"testing"
 )
 
+const (
+	// slipFields are a slip's fields a scan's row keeps, slipKind its kind's.
+	slipFields = 3
+	slipKind   = 2
+	// recordLabel is a fail record's label field.
+	recordLabel = 2
+	// dirMode and fileMode are a planted tree's.
+	dirMode  = 0o700
+	fileMode = 0o600
+	docsDir  = "docs"
+	digestA  = "@sha256:aa"
+	digestB  = "@sha256:bb"
+	images   = "tests/dockerfiles/"
+	suffix   = ".Dockerfile"
+)
+
 // scan runs one of the case scans over a suite's text and gives each slip as
 // "<line> <case> <kind>".
-func scan(t *testing.T, by func(script) []slip, src string) []string {
+func scan(t *testing.T, scanner func(script) []slip, src string) []string {
 	t.Helper()
-	s, err := parseScript("fixture_test.sh", src)
+
+	suite, err := parseScript("fixture_test.sh", src)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out []string
-	for _, sl := range by(s) {
-		out = append(out, strings.Join(strings.Split(sl.String(), "|")[:3], "|"))
+
+	slips := scanner(suite)
+
+	out := make([]string, none, len(slips))
+	for _, sl := range slips {
+		out = append(out, strings.Join(strings.Split(sl.String(), bar)[:slipFields], bar))
 	}
+
 	return out
 }
 
 func wants(t *testing.T, got []string, want ...string) {
 	t.Helper()
+
 	if !slices.Equal(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }
 
+// kindsOf is the kinds silentArms finds in a case of body, in order.
+func kindsOf(t *testing.T, body string) string {
+	t.Helper()
+
+	rows := scan(t, script.silentArms, "function test_x() {\n"+body+"\n}\n")
+
+	kinds := make([]string, none, len(rows))
+	for _, row := range rows {
+		kinds = append(kinds, strings.Split(row, bar)[slipKind])
+	}
+
+	return strings.Join(kinds, " ")
+}
+
 func TestSilentArms(t *testing.T) {
-	for _, c := range []struct{ name, body, kind string }{
-		{"a bare last assertion", `[ "$a" = "$b" ]`, "last"},
-		{"a bare last condition over lines", "{ [ \"$a\" ] &&\n[ \"$b\" ]; }", "last"},
+	t.Parallel()
+
+	for _, each := range []struct{ name, body, kind string }{
+		{"a bare last assertion", `[ "$a" = "$b" ]`, kindLast},
+		{"a bare last condition over lines", "{ [ \"$a\" ] &&\n[ \"$b\" ]; }", kindLast},
 		{"a last assertion that says why", `[ -n "$a" ] || _hi_why a`, ""},
-		{"a reporter's name in quotes", `[ "$a" = 'echo hi; _hi_why' ]`, "last"},
-		{"text piped to a check", `printf '%s' "$a" | grep -q x`, "last"},
-		{"text sent to a file", `printf x >"$a"`, "last"},
+		{"a reporter's name in quotes", `[ "$a" = 'echo hi; _hi_why' ]`, kindLast},
+		{"text piped to a check", `printf '%s' "$a" | grep -q x`, kindLast},
+		{"text sent to a file", `printf x >"$a"`, kindLast},
 		{"text printed", `printf x`, ""},
 		{"text printed on stderr", `echo x >&2`, ""},
 		{"a last loop", "for a in b; do\n[ \"$a\" ]\ndone", ""},
-		{"a silent return", "true || return 1\n_hi_why a", "return"},
+		{"a silent return", "true || return 1\n_hi_why a", kindReturn},
 		{"a return that says why", "true || _hi_because x || return 1\n_hi_why a", ""},
-		{"a return after what a block printed", "true || {\n_hi_cecho x\nrm y\nreturn 1\n}\n_hi_why a", ""},
-		{"a return four steps after a report", "_hi_why a\na=1\nb=1\nc=1\ntrue || return 1\n_hi_why a", "return"},
-		{"a reporter after its return", "true || return 1 || _hi_why a\n_hi_why a", "return"},
+		{
+			"a return after what a block printed",
+			"true || {\n_hi_cecho x\nrm y\nreturn 1\n}\n_hi_why a", "",
+		},
+		{
+			"a return four steps after a report",
+			"_hi_why a\na=1\nb=1\nc=1\ntrue || return 1\n_hi_why a", kindReturn,
+		},
+		{"a reporter after its return", "true || return 1 || _hi_why a\n_hi_why a", kindReturn},
 		{"a quoted return", "f 'return 1'\n_hi_why a", ""},
 		{"a stub's return", "function f() { return 1; }\n_hi_why a", ""},
-		{"a compared substitution", `[ "$(cat "$a")" = x ] || _hi_why a`, "subst"},
-		{"a substitution compared inside a subshell", "(\na=1\n[ \"$(f)\" = x ]\n) || _hi_why || return 1\n_hi_why a", "subst"},
-		{"a substitution captured inside a subshell", "(\na=\"$(f)\"\n[ \"$a\" = x ] || _hi_why a\n) || _hi_why", ""},
+		{"a compared substitution", `[ "$(cat "$a")" = x ] || _hi_why a`, kindSubst},
+		{
+			"a substitution compared inside a subshell",
+			"(\na=1\n[ \"$(f)\" = x ]\n) || _hi_why || return 1\n_hi_why a", kindSubst,
+		},
+		{
+			"a substitution captured inside a subshell",
+			"(\na=\"$(f)\"\n[ \"$a\" = x ] || _hi_why a\n) || _hi_why", "",
+		},
 		{"a compared arithmetic expansion", `[ "$((a + 1))" = 2 ] || _hi_why a`, ""},
-		{"a dropped pipe", "printf x | grep y >/dev/null\n_hi_why a", "dropped"},
-		{"a dropped negation", "! f\n_hi_why a", "dropped"},
-		{"a dropped test with an && inside it", "[[ a && b ]]\n_hi_why a", "dropped"},
+		{"a dropped pipe", "printf x | grep y >/dev/null\n_hi_why a", kindDropped},
+		{"a dropped negation", "! f\n_hi_why a", kindDropped},
+		{"a dropped test with an && inside it", "[[ a && b ]]\n_hi_why a", kindDropped},
 		{"a check an if takes", "if [ a ]; then\n_hi_why a\nfi", ""},
 		{"a heredoc's text", "cat <<X\n[ a ]\nreturn 1\nX\n_hi_why a", ""},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			var kinds []string
-			for _, row := range scan(t, script.silentArms, "function test_x() {\n"+c.body+"\n}\n") {
-				kinds = append(kinds, strings.Split(row, "|")[2])
-			}
-			if got := strings.Join(kinds, " "); got != c.kind {
-				t.Errorf("found %q, want %q, in:\n%s", got, c.kind, c.body)
+		t.Run(each.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := kindsOf(t, each.body); got != each.kind {
+				t.Errorf("found %q, want %q, in:\n%s", got, each.kind, each.body)
 			}
 		})
 	}
 }
 
 func TestBareCases(t *testing.T) {
+	t.Parallel()
+
 	wants(t, scan(t, script.bareCases, `function _hi_w_case() {
   local dir=/x
   "$@"
@@ -96,6 +147,8 @@ function run() {
 }
 
 func TestLoneFailures(t *testing.T) {
+	t.Parallel()
+
 	wants(t, scan(t, script.loneFailures, `function lone() {
   _hi_cecho "it failed" "$RED"
 }
@@ -110,7 +163,9 @@ function green() {
 }
 
 func TestSubjects(t *testing.T) {
-	s, err := parseScript("x", `! _hi_a
+	t.Parallel()
+
+	suite, err := parseScript("x", `! _hi_a
 true || ! X=1 _hi_b y
 _hi_prints want Y="$z" _hi_c arg
 _hi_says "a _hi_no" _hi_d
@@ -120,144 +175,190 @@ echo '! _hi_no'
 	if err != nil {
 		t.Fatal(err)
 	}
-	wants(t, s.subjects(), "_hi_a", "_hi_b", "_hi_c", "_hi_d")
+
+	wants(t, suite.subjects(), "_hi_a", "_hi_b", "_hi_c", "_hi_d")
+}
+
+// sees is whether a pattern of table matches line.
+func sees(table []spelling, line string) bool {
+	return slices.ContainsFunc(table, func(row spelling) bool {
+		return regexp.MustCompile(row.pattern).MatchString(line)
+	})
 }
 
 // Each pattern sees the spelling it is for, and not the one to write instead.
 func TestSpellings(t *testing.T) {
-	for _, c := range []struct {
+	t.Parallel()
+
+	old, port, home := bash32(), portable(), homeDefault()
+	for _, each := range []struct {
 		table     []spelling
 		bad, good string
 	}{
-		{bash32, `mapfile -t a`, `_hi_read_lines a`},
-		{bash32, `declare -gA m`, `declare -a m`},
-		{bash32, `local -n ref=x`, `local n=x`},
-		{bash32, `x="${y,,}"`, `x="${y%,}"`},
-		{bash32, `wait -n`, `wait "$n"`},
-		{bash32, `${!a[@]+"${!a[@]}"}`, `"${!a[@]}"`},
-		{bash32, `${x//${m%%/*}/y}`, `${x//$d/y}`},
-		{portable, `echo -e x`, `printf x`},
-		{portable, `date +%-e`, `date +%e`},
-		{portable, `sed -n -r p`, `sed -E p`},
-		{portable, `sed -i p f`, `sed -n p f`},
-		{portable, `grep -oP x`, `grep -oE x`},
-		{portable, `readlink -f x`, `readlink x`},
-		{portable, `xargs -0 -r rm`, `xargs -0 rm`},
-		{portable, `head -n -1`, `head -n 1`},
-		{portable, `sed 's/a\|b/x/'`, `sed -E 's/a\|b/x/'`},
-		{portable, `grep 'a\|b'`, `grep -E 'a\|b'`},
-		{portable, `printf -v x ''`, `printf -v x '%s' ''`},
-		{portable, `awk '{ gensub(/a/, "b") }'`, `awk '{ gsub(/a/, "b") }'`},
-		{portable, `mktemp -t hi.name`, `mktemp -t hi.name.XXXXXX`},
-		{homeDefault, `${_HI_HOME:-$HOME}`, `${_HI_HOME:-$dir}`},
-		{homeDefault, `set -gx _HI_HOME ~`, `set -gx _HI_HOME $dir`},
+		{old, `mapfile -t a`, `_hi_read_lines a`},
+		{old, `declare -gA m`, `declare -a m`},
+		{old, `local -n ref=x`, `local n=x`},
+		{old, `x="${y,,}"`, `x="${y%,}"`},
+		{old, `wait -n`, `wait "$n"`},
+		{old, `${!a[@]+"${!a[@]}"}`, `"${!a[@]}"`},
+		{old, `${x//${m%%/*}/y}`, `${x//$d/y}`},
+		{port, `echo -e x`, `printf x`},
+		{port, `date +%-e`, `date +%e`},
+		{port, `sed -n -r p`, `sed -E p`},
+		{port, `sed -i p f`, `sed -n p f`},
+		{port, `grep -oP x`, `grep -oE x`},
+		{port, `readlink -f x`, `readlink x`},
+		{port, `xargs -0 -r rm`, `xargs -0 rm`},
+		{port, `head -n -1`, `head -n 1`},
+		{port, `sed 's/a\|b/x/'`, `sed -E 's/a\|b/x/'`},
+		{port, `grep 'a\|b'`, `grep -E 'a\|b'`},
+		{port, `printf -v x ''`, `printf -v x '%s' ''`},
+		{port, `awk '{ gensub(/a/, "b") }'`, `awk '{ gsub(/a/, "b") }'`},
+		{port, `mktemp -t hi.name`, `mktemp -t hi.name.XXXXXX`},
+		{home, `${_HI_HOME:-$HOME}`, `${_HI_HOME:-$dir}`},
+		{home, `set -gx _HI_HOME ~`, `set -gx _HI_HOME $dir`},
 	} {
-		seen := func(line string) bool {
-			return slices.ContainsFunc(c.table, func(s spelling) bool { return regexp.MustCompile(s.pattern).MatchString(line) })
+		if !sees(each.table, each.bad) {
+			t.Errorf("no pattern sees %s", each.bad)
 		}
-		if !seen(c.bad) {
-			t.Errorf("no pattern sees %s", c.bad)
-		}
-		if seen(c.good) {
-			t.Errorf("a pattern takes %s", c.good)
+
+		if sees(each.table, each.good) {
+			t.Errorf("a pattern takes %s", each.good)
 		}
 	}
 }
 
 func TestLiquid(t *testing.T) {
-	var got []string
-	for _, f := range liquid("a.md", strings.Split("{{ x }}\n<!-- {% raw %} -->\n{{ y }}\n<!-- {% endraw %} -->\n{% z\n{% raw %}", "\n")) {
-		got = append(got, f.label)
+	t.Parallel()
+
+	page := "{{ x }}\n<!-- {% raw %} -->\n{{ y }}\n<!-- {% endraw %} -->\n{% z\n{% raw %}"
+	bad := liquid("a.md", strings.Split(page, newline))
+
+	got := make([]string, none, len(bad))
+	for _, red := range bad {
+		got = append(got, red.label)
 	}
-	wants(t, got, "liquid docs: a.md:1", "liquid docs: a.md:5", "liquid docs: a.md unclosed {% raw %}")
+
+	wants(t, got, "liquid docs: a.md:1", "liquid docs: a.md:5",
+		"liquid docs: a.md unclosed {% raw %}")
 }
 
 func TestLinks(t *testing.T) {
-	page := "[a](b.md#c) ![d](<e.png> \"t\")\n[f]: g.md?h\n<a href=\"i/j\">\n`[k](l)`\n```\n[m](n)\n```\n[o](https://p) [q](#r) [s](/t)"
-	var got []string
-	for _, l := range links(strings.Split(page, "\n")) {
-		got = append(got, l.target)
+	t.Parallel()
+
+	page := "[a](b.md#c) ![d](<e.png> \"t\")\n[f]: g.md?h\n<a href=\"i/j\">\n`[k](l)`\n" +
+		"```\n[m](n)\n```\n[o](https://p) [q](#r) [s](/t)"
+	parsed := links(strings.Split(page, newline))
+
+	got := make([]string, none, len(parsed))
+	for _, each := range parsed {
+		got = append(got, each.target)
 	}
+
 	wants(t, got, "b.md", "e.png", "g.md", "i/j")
 }
 
 func TestOffSite(t *testing.T) {
-	j := jekyll{dirs: []string{"docs/tapes/"}, files: []string{"docs/tldr.md"}}
-	for _, c := range []struct {
+	t.Parallel()
+
+	site := jekyll{dirs: []string{"docs/tapes/"}, files: []string{"docs/tldr.md"}, gifs: true}
+	for _, each := range []struct {
 		dir, target string
 		off         bool
 	}{
-		{"docs", "HELP.md", false},
-		{"docs", "../README.md", false},
-		{"docs", "../..", true},
+		{docsDir, "HELP.md", false},
+		{docsDir, "../README.md", false},
+		{docsDir, "../..", true},
 		{".", "../x", true},
-		{"docs", "../.github/x.yml", true},
-		{"docs", "tldr.md", true},
-		{"docs", "tapes", true},
-		{"docs", "tapes/generate.sh", true},
-		{"docs", "tapes/demo.gif", false},
+		{docsDir, "../.github/x.yml", true},
+		{docsDir, "tldr.md", true},
+		{docsDir, "tapes", true},
+		{docsDir, "tapes/generate.sh", true},
+		{docsDir, "tapes/demo.gif", false},
 	} {
-		if why := j.offSite(c.dir, c.target, true); (why != "") != c.off {
-			t.Errorf("%s from %s: %q", c.target, c.dir, why)
+		if why := site.offSite(each.dir, each.target); (why != "") != each.off {
+			t.Errorf("%s from %s: %q", each.target, each.dir, why)
 		}
 	}
-	if j.offSite("docs", "tapes/demo.gif", false) == "" {
+
+	site.gifs = false
+	if site.offSite(docsDir, "tapes/demo.gif") == "" {
 		t.Error("a GIF is on the site with no overlay to put it there")
 	}
 }
 
 func TestRosterRows(t *testing.T) {
-	wants(t, rosterRows([]string{"# x", "", "eval|a.sh|own|eval \"$x|y\"", "eval|a.sh|mine|eval z", "rm -r|a.sh|2"}),
+	t.Parallel()
+
+	lines := []string{
+		"# x", "", "eval|a.sh|own|eval \"$x|y\"", "eval|a.sh|mine|eval z", "rm -r|a.sh|2",
+	}
+	wants(t, rosterRows(lines),
 		`eval|a.sh|eval "$x|y"`, "unknown|eval|a.sh|mine|eval z", "rm -r|a.sh|2")
 }
 
 // plant is a tree of the given files.
 func plant(t *testing.T, files map[string]string) *tree {
 	t.Helper()
+
 	root := t.TempDir()
-	files["hi.sh"] += "\n"
-	for rel, text := range files {
-		p := filepath.Join(root, rel)
-		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+	planted := maps.Clone(files)
+	planted[hiScript] += newline
+
+	for rel, text := range planted {
+		dest := filepath.Join(root, rel)
+
+		// gosec reads a taint into some of a test's own paths and not others,
+		// so each passes it, and nolintlint where gosec had nothing to say
+		//nolint:gosec,nolintlint // G703: the test's own folder
+		err := os.MkdirAll(filepath.Dir(dest), dirMode)
+		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+
+		//nolint:gosec,nolintlint // G703: the test's own folder
+		err = os.WriteFile(dest, []byte(text), fileMode)
+		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	tr, err := openTree(root)
+
+	checkout, err := openTree(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return tr
+
+	return checkout
 }
 
 // reds is the label of each red row a check writes over a tree.
 func reds(t *testing.T, run func(*tree, *report) error, files map[string]string) []string {
 	t.Helper()
+
 	var out bytes.Buffer
-	if err := run(plant(t, files), &report{out: &out}); err != nil {
+
+	err := run(plant(t, files), newReport(&out))
+	if err != nil {
 		t.Fatal(err)
 	}
+
 	var labels []string
-	for _, line := range strings.Split(out.String(), "\n") {
-		if f := strings.Split(line, "\t"); f[0] == "fail" {
-			labels = append(labels, f[2])
+
+	for line := range strings.SplitSeq(out.String(), newline) {
+		if fields := strings.Split(line, tab); fields[first] == "fail" {
+			labels = append(labels, fields[recordLabel])
 		}
 	}
+
 	return labels
 }
 
-const (
-	digestA = "@sha256:aa"
-	digestB = "@sha256:bb"
-	images  = "tests/dockerfiles/"
-	suffix  = ".Dockerfile"
-)
-
 func TestDockerfiles(t *testing.T) {
+	t.Parallel()
+
 	wants(t, reds(t, checkDockerfiles, map[string]string{
-		"tests/a_test.sh":          "_hi_dockerfile used\n_hi_dockerfile \"fw-$x\"\n_hi_dockerfile \"gone\"\n",
+		"tests/a_test.sh": "_hi_dockerfile used\n_hi_dockerfile \"fw-$x\"\n" +
+			"_hi_dockerfile \"gone\"\n",
 		images + "used" + suffix:   "# x\nFROM a\n",
 		images + "fw-x" + suffix:   "ARG a\n",
 		images + "orphan" + suffix: "FROM a\n",
@@ -266,17 +367,22 @@ func TestDockerfiles(t *testing.T) {
 }
 
 func TestImagePins(t *testing.T) {
+	t.Parallel()
+
 	files := map[string]string{
 		"common/core.sh":      "_HI_PROMPT_TABLE=(\n  'starship|bash'\n)\n",
 		images + "a" + suffix: "FROM bash:5" + digestA + "\n",
 		images + "b" + suffix: "FROM bash:5" + digestB + "\n",
-		"tests/x.sh":          "# run bash:3\nrun bash:5 \"bash:starship\" no:bash:ssh\nrun bash:4\n",
+		"tests/x.sh": "# run bash:3\nrun bash:5 \"bash:starship\" no:bash:ssh\n" +
+			"run bash:4\n",
 	}
 	wants(t, reds(t, checkImageTags, files), "image tag drift: bash (pinned bash:5)")
 	wants(t, reds(t, checkImageDigests, files), "image digest drift: bash:5")
 }
 
 func TestGlossaryTags(t *testing.T) {
+	t.Parallel()
+
 	tag := "# GLOSSARY" + ": "
 	wants(t, reds(t, checkGlossaryTags, map[string]string{
 		glossary:         "## HI.01 a\n## HI.02 b\n",
@@ -286,8 +392,10 @@ func TestGlossaryTags(t *testing.T) {
 }
 
 func TestPortablePairs(t *testing.T) {
+	t.Parallel()
+
 	wants(t, reds(t, checkPortablePairs, map[string]string{
-		"hi.sh":         "set -euo pipefail\na | grep -q b\na || grep -q b\n",
+		hiScript:        "set -euo pipefail\na | grep -q b\na || grep -q b\n",
 		"common/off.sh": "set -euo pipefail\nset +euo pipefail\n",
 		"tests/a.sh":    "a | grep -q b\nstat -c %a f || stat -f %Lp f\nstat -c %a f\n",
 	}), "one-userland spelling: stat -c without stat -f", "strict mode left on (HI.15): hi.sh",
@@ -296,11 +404,15 @@ func TestPortablePairs(t *testing.T) {
 
 // A field with a tab or nothing in it would shift the columns the shell reads.
 func TestRecords(t *testing.T) {
+	t.Parallel()
+
 	var out bytes.Buffer
-	r := &report{out: &out}
-	r.check("fine")
-	r.check("", finding{left: "a\tb", text: []string{""}})
-	r.end()
+
+	rep := newReport(&out)
+	rep.check("fine")
+	rep.check("", finding{verdict: "", left: "a\tb", label: "", text: []string{""}})
+	rep.end()
+
 	if want := "ok\tfine\nfail\tFAILED\t-\ta b\ntext\t-\nend\t2\t1\n"; out.String() != want {
 		t.Errorf("got %q, want %q", out.String(), want)
 	}

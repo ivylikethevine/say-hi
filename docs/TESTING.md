@@ -65,8 +65,8 @@ membership):
   fast job runs it; `release.yml` runs it against the bumped manifests.
 - **`lint`** — [the lint gate](#the-lint-gate): its own ubuntu CI job, beside
   `fast`'s; the macOS, Windows, and BSD jobs run `fast` alone, since linting
-  text does not depend on the userland. Run `npm ci --prefix .github` first, or
-  its two Markdown checks skip.
+  text does not depend on the userland. Run `mise run setup` first (its two
+  `npm ci`s), or its two Markdown checks and its type check skip.
 - **`bench`** — hot-path timings against ceilings, plus the payload's two size
   budgets.
 - **`e2e`** — `ssh`, `ssh_oldest`, `ssh_disconnect`, `ssh_relay`, `ssh_wire`,
@@ -540,7 +540,7 @@ shipping an image with the framework missing.
 
 ## The lint gate
 
-`--group lint` is five suites, thirty-four checks between them. Each suite is
+`--group lint` is five suites, thirty-five checks between them. Each suite is
 its own process (`shellcheck`, `dialects`, `tools`, `drift`, `drift_docs`)
 with its own tally in the summary table, so a failure in one never hides what the others
 found.
@@ -557,7 +557,9 @@ weekly: Dependabot opens no version-update pull request, so its one tracking
 issue is where such a bump starts. `.github/scripts/check_tool_versions.local.sh`
 adds this repo's inline pins and image checks. markdownlint-cli2 and prettier are pinned in
 `.github/package-lock.json` instead, installed by `npm ci --prefix .github`
-and run from `.github/node_modules/.bin`. After the group, the same job runs
+and run from `.github/node_modules/.bin`; typescript and node's types are
+pinned the same way in `.github/typecheck/`, a package file of their own.
+After the group, the same job runs
 lychee (settings in `lychee.toml`) offline over the tracked Markdown, so a
 broken relative link or `#fragment` fails the PR that makes it;
 `link-check.yml`'s weekly sweep checks the external URLs.
@@ -606,8 +608,8 @@ image no longer carries the version the check claims.
   image is upstream's `zshusers/zsh:5.5.1`, since a distro apt install failed
   on hosted runners only.
 
-**`tools`** (`tests/lint/tools_test.sh`) — eight external-tool wrappers, each
-skipping yellow when its tool isn't installed (CI has all eight):
+**`tools`** (`tests/lint/tools_test.sh`) — nine external-tool wrappers, each
+skipping yellow when its tool isn't installed (CI has all nine):
 
 - **6. shfmt** over the same `*.sh` list, style from `.editorconfig`. Fix a
   red run with `shfmt -w` on the paths it names, not `shfmt -w .`, which also
@@ -635,81 +637,86 @@ skipping yellow when its tool isn't installed (CI has all eight):
   any other formatting, and a flag with no usage row fails outright. Fix with
   `prettier --write --plugin ./.github/prettier-plugin-docs.mjs` on the paths
   it names.
+- **14. tsc** over `.github/prettier-plugin-docs.mjs`, by its JSDoc types and
+  prettier's own declarations (`.github/typecheck/tsconfig.json`), so a wrong
+  node shape or argument in the plugin fails here and not when prettier next
+  runs. `npm ci --prefix .github/typecheck` installs it.
 
 **`drift`** (`tests/lint/drift_test.sh`, and `drift_docs_test.sh` for the seven
-over the docs and settings: 19-22 and 25-27) — twenty-one repo-consistency
+over the docs and settings: 20-23 and 26-28) — twenty-one repo-consistency
 sweeps, each checking that something written down elsewhere still agrees with
 the tree. They are a Go program, `tests/go/drift`, that reads bash with a bash
 parser; the two suites build it with the `go` on `PATH` (skipping yellow
-without one), print its findings, and hold it to `gofmt`, `go vet`, and its own
-tests. A new sweep is a function in the list in `main.go`, with a case in
+without one), print its findings, and hold it to `gofmt`, `go vet`, its own
+tests, and golangci-lint with every linter `.golangci.yml` leaves on (skipping
+yellow without the tool). A new sweep is a function in the list in `main.go`, with a case in
 `drift_test.go`:
 
-- **14. The bash-3.2 grep**: no `mapfile`, associative arrays, namerefs,
+- **15. The bash-3.2 grep**: no `mapfile`, associative arrays, namerefs,
   `${x,,}`, `wait -n`, or `${!a[@]+…}` — each explained in
   [GLOSSARY.md](GLOSSARY.md) by its `GLOSSARY: HI.NN` tag.
-- **15. One-userland spellings**: [SYNTAX.md](SYNTAX.md)'s enforced rows -
+- **16. One-userland spellings**: [SYNTAX.md](SYNTAX.md)'s enforced rows -
   `echo -e`, `sed -r` and `-i`, `grep -P`, `readlink -f`, `xargs -r`,
   `head -n -N`, `date %-X`, gawk-only functions, `mktemp -t` with no X's, and
   basic-sed alternation.
-- **16. Paired spellings**: `stat -c` only beside its `stat -f` twin, and
+- **17. Paired spellings**: `stat -c` only beside its `stat -f` twin, and
   strict mode switched off again in every file an interactive shell sources
   ([HI.15](GLOSSARY.md#hi15-strict-mode-bracketing)).
-- **17. The `$HOME` default sweep**: nothing may fall back to `$HOME` when it
+- **18. The `$HOME` default sweep**: nothing may fall back to `$HOME` when it
   derives the say-hi tree — over `*.zsh`, `*.fish`, and `*.md` too, since the
   docs teach the rule as much as the code obeys it.
-- **18. Ignored payload**: no file the payload or a package ships is one
+- **19. Ignored payload**: no file the payload or a package ships is one
   `.gitignore` swallows, asked of git itself — the suites read the working
   tree, so nothing else would notice it never reached a commit.
-- **19. GLOSSARY tags**: every `GLOSSARY: HI.NN` in the tree names a code
+- **20. GLOSSARY tags**: every `GLOSSARY: HI.NN` in the tree names a code
   GLOSSARY.md defines, and every entry is referenced; matched by code, not
   title.
-- **20. The settings rows**: every row of `scripts/settings` (the rows
+- **21. The settings rows**: every row of `scripts/settings` (the rows
   [SETTINGS.md](SETTINGS.md)'s _Every setting_ table is written from and
   `hi --configure` reads its items from) names a variable the shipped tree
   still reads, and none is one the doc's _Not settings_ lists.
-- **21. The defaults block**: each `_HI_*_DEFAULT` in `common/core.sh` is its
+- **22. The defaults block**: each `_HI_*_DEFAULT` in `common/core.sh` is its
   row's `<default>` where the row states a value, no bash or zsh file reads a
   setting or a block name with a literal default of its own, and
   `common/targets.sh`'s two copies match the block.
-- **22. The `<check>` column**: every row's `<check>` is a kind
+- **23. The `<check>` column**: every row's `<check>` is a kind
   `scripts/lib.sh`'s `_hi_setting_check` knows, the rows whose check is
   `toggle` are `common/core.sh`'s `$_HI_TOGGLES`, and names follow polarity
   ([CONTRIBUTING.md](CONTRIBUTING.md#what-a-review-will-bounce-on)).
-- **23. The docker-compatible family**: `common/core.sh`'s `$_HI_CONTAINER_CLIS`
+- **24. The docker-compatible family**: `common/core.sh`'s `$_HI_CONTAINER_CLIS`
   and `common/targets.sh`'s copy name the same CLIs
   ([HI.51](GLOSSARY.md#hi51-docker-compatible-cli-family)), since neither file
   can read the other.
-- **24. The runtime directory**: `common/core.sh`'s `_hi_runtime_dir` and
+- **25. The runtime directory**: `common/core.sh`'s `_hi_runtime_dir` and
   `common/targets.sh`'s cache directory build the same path, with the same
   ownership guards, in their two dialects.
-- **25. Liquid syntax**: no page the Pages build renders may carry a raw
+- **26. Liquid syntax**: no page the Pages build renders may carry a raw
   Liquid delimiter outside a guarded span — Liquid tokenizes before Markdown,
   so a fence gives no shelter.
-- **26. Site links**: a relative link on a page the site builds lands on a
+- **27. Site links**: a relative link on a page the site builds lands on a
   page the site builds too, not a dot-path or anything `_config.yml` excludes
   (which renders on GitHub and 404s on Pages); link those as absolute
   github.com URLs.
-- **27. The tldr page**: every `hi --flag` example in `docs/tldr.md` names a
+- **28. The tldr page**: every `hi --flag` example in `docs/tldr.md` names a
   `common/flags` row, and there are at most eight examples (the upstream cap).
-- **28. tests/dockerfiles/**: every image definition has a caller and vice
+- **29. tests/dockerfiles/**: every image definition has a caller and vice
   versa.
-- **29. Image tags**: every plain image tag named in shell or YAML is one of
+- **30. Image tags**: every plain image tag named in shell or YAML is one of
   the digest-pinned `FROM` tags in `tests/dockerfiles/`.
-- **30. Image digests**: two Dockerfiles pinning the same `image:tag` agree on
-  its digest — check 29 strips digests before comparing, so it can't see one
+- **31. Image digests**: two Dockerfiles pinning the same `image:tag` agree on
+  its digest — check 30 strips digests before comparing, so it can't see one
   tag pinned two ways.
-- **31. The eval roster**: every `eval` in the payload and `scripts/` has a
+- **32. The eval roster**: every `eval` in the payload and `scripts/` has a
   row in `tests/lint/eval_roster` saying what it evaluates, and every file's
   count of its kin (a `source` of a path in a variable, a shell's `-c`, a
   recursive `rm`) matches its row; a row nothing matches fails too, so the
   roster only counts down.
-- **32. mise.toml**: node, go, bashcov and vhs in `mise.toml` are at their
+- **33. mise.toml**: node, go, bashcov and vhs in `mise.toml` are at their
   homes' pins (`ci.yml`'s `node-version` and `go-version`, `coverage.yml`'s
   `BASHCOV_VERSION`, `demos.yml`'s vhs `version:`).
-- **33. Case reasons**: no suite's case fails on a bare last-line assertion, a
+- **34. Case reasons**: no suite's case fails on a bare last-line assertion, a
   silent `|| return 1`, or a compared substitution with nothing saying why.
-- **34. Case subjects**: every `_hi_*` a case negates or hands a reporter is
+- **35. Case subjects**: every `_hi_*` a case negates or hands a reporter is
   defined somewhere in the tree, since `! f` passes on a name nothing defines.
 
 ## Test levers

@@ -373,8 +373,8 @@ jobs:
           # checkout, the cache, setup-shells' apt, and an image pull. Four are
           # added for a cold run the log could not show - it hit every cache.
           # salsa.debian.org is checkbashisms' download host in the mise lock
-          # (mandoc comes from apt); registry.npmjs.org is
-          # `npm ci --prefix .github`; the release hosts are the other pinned
+          # (mandoc comes from apt); registry.npmjs.org is the two `npm ci`
+          # under .github; the release hosts are the other pinned
           # tools; api.osv.dev is osv-scanner's advisory lookup. The two
           # golang.org hosts and storage.googleapis.com serve tests/go's module,
           # and api.github.com, raw.githubusercontent.com, and go.dev are where
@@ -436,21 +436,30 @@ jobs:
       # release.yml's build job passes the identical list, which is the cache key
       - uses: ./.github/actions/setup-tools
         with:
-          tools: shellcheck shfmt checkbashisms mandoc typos lychee osv-scanner
+          tools: shellcheck shfmt checkbashisms mandoc typos lychee osv-scanner golangci-lint
 
       # markdownlint-cli2 needs node 22+, which the runner's default may not be;
-      # the npm cache is keyed on the lockfile the step below installs from
+      # the npm cache is keyed on the lockfiles the two steps below install
+      # from
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
           cache: npm
-          cache-dependency-path: .github/package-lock.json
+          cache-dependency-path: |
+            .github/package-lock.json
+            .github/typecheck/package-lock.json
 
       # markdownlint-cli2 and prettier with their whole dependency tree, from
       # .github/package-lock.json (tool-versions.yml reports its drift);
       # tools_test.sh runs them from .github/node_modules/.bin
       - name: Install the pinned Markdown tools
         run: npm ci --prefix .github --ignore-scripts --no-audit --no-fund
+
+      # typescript and node's types, from .github/typecheck/package-lock.json
+      # (tool-versions.yml reports its drift too); tools_test.sh runs tsc from
+      # .github/typecheck/node_modules/.bin over prettier's plugin
+      - name: Install the pinned type checker
+        run: npm ci --prefix .github/typecheck --ignore-scripts --no-audit --no-fund
 
       # the drift suites build tests/go; the cache is its one module
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0

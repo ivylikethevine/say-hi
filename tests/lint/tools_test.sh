@@ -3,11 +3,11 @@
 # tool is installed, and skip yellow when it isn't: shfmt as a formatting
 # gate, checkbashisms over the #!/bin/sh files, mandoc over the man page, vim
 # over the editors demo's vimrc, typos over the whole tree, osv-scanner over
-# the lockfiles, and markdownlint and prettier over the Markdown. CI always
-# has them (setup-tools installs each from the mise lock, mandoc from apt;
-# `npm ci --prefix .github` the two
-# node tools), so a local skip here is a local-only gap, never a green run
-# that CI would have failed.
+# the lockfiles, markdownlint and prettier over the Markdown, and tsc over
+# prettier's plugin. CI always has them (setup-tools installs each from the
+# mise lock, mandoc from apt; `npm ci --prefix .github` the two Markdown
+# tools and `npm ci --prefix .github/typecheck` tsc), so a local skip here is
+# a local-only gap, never a green run that CI would have failed.
 set -euo pipefail
 
 # shellcheck source=../test_lib.sh
@@ -197,8 +197,26 @@ function lint_prettier() {
     --check --plugin ./.github/prettier-plugin-docs.mjs
 }
 
+# tsc over .github/prettier-plugin-docs.mjs, by its JSDoc types and prettier's
+# own declarations (.github/typecheck/tsconfig.json names the file), so a wrong
+# node shape or argument there fails here and not when prettier next runs. No
+# version on the OK line: .github/typecheck/package-lock.json already pins it.
+# Skips yellow when the pinned copy is not installed or there is no node to
+# run it; `npm ci --prefix .github/typecheck` installs it.
+function lint_typecheck() {
+  local bin="$_HI_ROOT/.github/typecheck/node_modules/.bin/tsc"
+  _hi_h2 "Checking the prettier plugin's types (tsc, settings in .github/typecheck)"
+  if [ ! -x "$bin" ] || ! command -v node >/dev/null 2>&1; then
+    _hi_skip tsc "not installed (npm ci --prefix .github/typecheck)"
+    return 0
+  fi
+  _hi_lint_cmd " | tsc: .github/prettier-plugin-docs.mjs type-checks" \
+    " | tsc: type errors below" \
+    "the prettier plugin's types (tsc -p .github/typecheck)" "$bin" -p .github/typecheck
+}
+
 function run_tools() {
-  _hi_lint_suite_begin "Checking external-tool lints (shfmt, checkbashisms, mandoc, vim, typos, osv-scanner, markdownlint, prettier)"
+  _hi_lint_suite_begin "Checking external-tool lints (shfmt, checkbashisms, mandoc, vim, typos, osv-scanner, markdownlint, prettier, tsc)"
   _hi_workdir toolstest
 
   # the same *.sh list shellcheck_test.sh builds, needed here too since shfmt
@@ -210,7 +228,7 @@ function run_tools() {
   _hi_read_lines _HI_MD_FILES < <(_hi_md_files 2>/dev/null)
 
   _hi_lint_halves lint_shfmt lint_checkbashisms lint_manpage lint_vim_rc lint_typos lint_osv \
-    lint_markdownlint lint_prettier
+    lint_markdownlint lint_prettier lint_typecheck
   _hi_lint_suite_end
 }
 
