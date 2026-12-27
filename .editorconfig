@@ -17,6 +17,10 @@ indent_size = 4
 [*.rs]
 indent_size = 4
 
+# gofmt's indent
+[{*.go,go.mod}]
+indent_style = tab
+
 # plan-scan is kept byte for byte with copies elsewhere whose style indents case
 # branches
 [plan-scan]

@@ -1,6 +1,6 @@
 # Names what dependabot could move: the SHA-pinned `uses:` in the workflows
-# and composite actions, the Markdown tools' npm lock, and the digest-pinned
-# base images in tests/dockerfiles.
+# and composite actions, the Markdown tools' and the type checker's npm locks,
+# and the digest-pinned base images in tests/dockerfiles.
 #
 # What this file cannot cover, and what covers it instead:
 #
@@ -9,10 +9,10 @@
 #   * The inline pins in .github/scripts/check_tool_versions.local.sh (bashcov, vhs, the
 #     just-the-docs theme): tool-versions.yml reports their drift in the same
 #     tracking issue, with the same 7-day cooldown.
-#   * The same base images run outside a Dockerfile (packaging/mkrepo.sh,
-#     ci.yml's packaging smoke): check_tool_versions.local.sh reports them
-#     parting from the tests/dockerfiles digests, and tests/lint/drift_test.sh
-#     keeps every plain image tag one of those pins.
+#   * The same base images run outside a Dockerfile (packaging/mkrepo.sh):
+#     check_tool_versions.local.sh reports them parting from the
+#     tests/dockerfiles digests, and tests/lint/drift_test.sh keeps every
+#     plain image tag one of those pins.
 #   * Whether an image bump fixes anything: the docker ecosystem is
 #     version-updates-only (GHSA has no container ecosystem), and a digest is
 #     just a digest. image-scan.yml measures that with trivy.
@@ -49,7 +49,11 @@ updates:
 
   # .github/package.json -> package-lock.json (markdownlint-cli2, prettier)
   - package-ecosystem: npm
-    directory: /.github
+    directories:
+      - /.github
+      # typecheck/package.json -> its lock (typescript, node's types), a
+      # package file of the repository's own
+      - /.github/typecheck
     schedule:
       interval: weekly
       day: monday
@@ -94,10 +98,22 @@ updates:
           - "version-update:semver-major"
           - "version-update:semver-minor"
           - "version-update:semver-patch"
-      # ubuntu 26.04 is the fish ceiling (fish4.Dockerfile) and 24.04 the apt
-      # client CI's runners match (apt-client.Dockerfile); one ignore cannot
-      # tell them apart, so both stay put and moving either is a hand edit
+      # ubuntu 26.04 is the fish ceiling (fish4.Dockerfile), 24.04 the apt
+      # client CI's runners match (apt-client.Dockerfile) and 22.04 the oldest
+      # LTS in support (sshd-ubuntu2204.Dockerfile); one ignore cannot tell
+      # them apart, so all three stay put and moving one is a hand edit
       - dependency-name: ubuntu
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+      # rockylinux/rockylinux:8 is the oldest RHEL in support
+      # (sshd-rocky8.Dockerfile)
+      - dependency-name: rockylinux/rockylinux
+        update-types:
+          - "version-update:semver-major"
+      # opensuse/leap:16.0 is the oldest Leap in support
+      # (sshd-leap160.Dockerfile)
+      - dependency-name: opensuse/leap
         update-types:
           - "version-update:semver-major"
           - "version-update:semver-minor"
