@@ -47,8 +47,8 @@ public issue or pull request.
 ## The gate
 
 ```sh
-npm ci --prefix .github   # once, or the lint group skips its Markdown checks
 mise install              # once: the lint group's tools on PATH, at CI's pins
+mise run setup            # once: its two npm ci, or its Markdown and type checks skip
 mise run gate             # the fast and lint groups, inherited _HI_* cleared
 ```
 

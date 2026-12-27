@@ -7,6 +7,9 @@
 // `--check` with the same flag fails a doc whose generated part is stale, so a
 // new heading, setting, or flag needs no edit of the doc. .prettierrc.yaml
 // does not name the plugin: that file is kept byte-identical across repos.
+//
+// The JSDoc types are checked: the lint group runs `tsc -p .github/typecheck`
+// over this file, against prettier's own declarations.
 import { readFileSync } from "node:fs";
 import { parsers as markdownParsers } from "prettier/plugins/markdown";
 
@@ -15,6 +18,7 @@ const builtin = markdownParsers.markdown;
 // The anchor the published site gives a heading: links reduced to their
 // text, `*` and backticks dropped, lowercased, anything but [a-z0-9 _-]
 // dropped, spaces to `-` - so ` - ` between words is `--`.
+/** @param {string} text */
 function anchor(text) {
   return text
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
@@ -27,8 +31,15 @@ function anchor(text) {
 
 // A heading's ATX level and text, or null; a fenced block's lines are its
 // content, not the page's structure.
+/** @typedef {{ line: number, level: number, text: string }} Heading */
+/**
+ * @param {string[]} lines
+ * @returns {Heading[]}
+ */
 function headings(lines) {
+  /** @type {Heading[]} */
   const out = [];
+  /** @type {string | null} */
   let fence = null;
   lines.forEach((line, i) => {
     const f = line.match(/^ {0,3}(`{3,}|~{3,})/);
@@ -44,6 +55,7 @@ function headings(lines) {
   return out;
 }
 
+/** @param {string} text */
 function writeContents(text) {
   const lines = text.split("\n");
   const heads = headings(lines);
@@ -67,6 +79,7 @@ function writeContents(text) {
 // line a row of scripts/settings: <section> | <name> | <default> | ... |
 // <what it does>, its section giving the "set by" cell. <what it does> is
 // the sixth column and the last.
+/** @param {string} text */
 function writeSettings(text) {
   const lines = text.split("\n");
   const at = lines.indexOf("## Every setting");
@@ -77,6 +90,7 @@ function writeSettings(text) {
     start++;
   }
   if (start === lines.length) return text;
+  /** @type {string[][]} */
   let rows;
   try {
     rows = tableRows("../scripts/settings", " | ");
@@ -100,6 +114,10 @@ function writeSettings(text) {
 }
 
 // The rows of a table file, comments and blanks left out.
+/**
+ * @param {string} path
+ * @param {string} [sep]
+ */
 function tableRows(path, sep = "|") {
   return readFileSync(new URL(path, import.meta.url), "utf8")
     .split("\n")
@@ -108,6 +126,7 @@ function tableRows(path, sep = "|") {
 }
 
 // Prose from a table cell: nothing in it reads as markup.
+/** @param {string} text */
 function plain(text) {
   return text.replace(/[\\`*_<>[\]]/g, "\\$&");
 }
@@ -115,6 +134,7 @@ function plain(text) {
 const usageImages = "https://ivylikethevine.github.io/say-hi/docs/tapes";
 // what a row's <needs> adds to its section; `scripts` is USAGE.md's rule, and
 // `-` (works in a session too) is listed once above the sections
+/** @type {Record<string, string>} */
 const usageNeeds = {
   git: "Needs a git checkout, which a package is not.",
 };
@@ -123,6 +143,7 @@ const usageNeeds = {
 // common/flags, with docs/tapes/usage's examples as images docs/tapes/usage.sh
 // renders and pages.yml serves. A flag either file lacks is an error, so a new
 // flag cannot pass the lint gate without an example row.
+/** @param {string} text */
 function writeUsage(text) {
   const lines = text.split("\n");
   const at = lines.indexOf("## Every command");
@@ -131,6 +152,7 @@ function writeUsage(text) {
   while (end < lines.length && !/^## /.test(lines[end])) end++;
   // a <flag>=<word> row is a completion word, no flag of its own
   const flags = tableRows("../common/flags").filter((f) => !f[0].includes("="));
+  /** @type {Map<string, string[]>} */
   const examples = new Map();
   let last = "";
   for (const [flag, example = ""] of tableRows("../docs/tapes/usage")) {
@@ -139,8 +161,9 @@ function writeUsage(text) {
     // usage.sh numbers a flag's images by counting adjacent rows
     if (flag !== last && examples.has(flag))
       throw new Error(`docs/tapes/usage: ${flag}'s rows are not together`);
-    if (!examples.has(flag)) examples.set(flag, []);
-    examples.get(flag).push(example);
+    const list = examples.get(flag) ?? [];
+    examples.set(flag, list);
+    list.push(example);
     last = flag;
   }
   const anywhere = flags.filter((f) => f[2] === "-").map((f) => `\`${f[0]}\``);
@@ -179,11 +202,16 @@ function writeUsage(text) {
   return lines.join("\n");
 }
 
+/** @type {NonNullable<import("prettier").Plugin["parsers"]>} */
 export const parsers = {
   markdown: {
     ...builtin,
     preprocess(text, options) {
-      const pre = builtin.preprocess ? builtin.preprocess(text, options) : text;
+      // the built-in preprocess returns its text at once, where prettier's
+      // type allows a promise of it
+      const pre = builtin.preprocess
+        ? /** @type {string} */ (builtin.preprocess(text, options))
+        : text;
       return writeSettings(writeContents(writeUsage(pre)));
     },
   },

@@ -2,8 +2,8 @@ name: Dependency review
 
 # The action diffs the dependency graph between a PR's base and head, so it
 # only means anything on a pull request. Fails on a newly added dependency
-# with a high or critical advisory - the workflows' actions and
-# .github/package-lock.json here. No paths filter: a workflow-only diff is how
+# with a high or critical advisory - the workflows' actions and the two
+# lockfiles under .github/ here. No paths filter: a workflow-only diff is how
 # a new action arrives.
 #
 # Its own workflow rather than a ci.yml job: ci.yml also runs on every push to

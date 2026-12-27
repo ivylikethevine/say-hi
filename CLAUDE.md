@@ -20,13 +20,14 @@ From the checkout root, with no inherited `_HI_*` set
 ([below](#_hi_home-points-at-this-checkout)):
 
 ```sh
-npm ci --prefix .github   # once, and after the lockfile moves
+npm ci --prefix .github             # once, and after the lockfile moves
+npm ci --prefix .github/typecheck   # the same, for the plugin's type check
 _HI_HOME="$(dirname "$PWD")" tests/test_runner.sh --group fast   # ~15s
 _HI_HOME="$(dirname "$PWD")" tests/test_runner.sh --group lint   # ~30s
 ```
 
-Without the `npm ci`, the lint group skips markdownlint and prettier yellow, and
-CI, which has them, fails what that run let through. Run both groups at the
+Without the two `npm ci`, the lint group skips markdownlint, prettier and tsc
+yellow, and CI, which has them, fails what that run let through. Run both groups at the
 **end** of a multi-step change; after touching a shipped file add
 `--group bench`. Before calling an ssh or container change done, try
 `--group e2e` and `--group backends` too, and read the STATUS/SKIP columns: a
@@ -170,5 +171,6 @@ are all machine-read by a suite, and `README.md`'s payload badge by
 - **Tool pins** are `.config/mise/mise.lock`'s, synced in with
   `.config/mise/conf.d/ci-tools.toml`: neither is edited here, and no pin
   goes in a workflow; markdownlint-cli2 and prettier are
-  `.github/package-lock.json`'s
+  `.github/package-lock.json`'s, and typescript
+  `.github/typecheck/package-lock.json`'s
   ([docs/TESTING.md's _The lint gate_](docs/TESTING.md#the-lint-gate)).

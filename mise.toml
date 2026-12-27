@@ -11,7 +11,8 @@
 
 [tools]
 vhs = "0.12.1"
-# markdownlint-cli2 and prettier are .github/package-lock.json's (`mise run setup`)
+# markdownlint-cli2 and prettier are .github/package-lock.json's, and typescript
+# .github/typecheck/package-lock.json's (`mise run setup`)
 node = "24"
 # builds tests/go, the lint group's drift checks
 go = "1.27"
@@ -26,8 +27,8 @@ ruby.compile = false
 # Each task clears an inherited hi install's _HI_* first and names this
 # checkout's parent as _HI_HOME (CLAUDE.md, _HI_HOME points at this checkout).
 [tasks.setup]
-description = "Install the lint group's Markdown tools off .github's lockfile"
-run = "npm ci --prefix .github"
+description = "Install the lint group's Markdown tools and type checker off .github's lockfiles"
+run = ["npm ci --prefix .github", "npm ci --prefix .github/typecheck"]
 
 [tasks.test]
 description = "Run test_runner.sh: `mise run test --group fast`"

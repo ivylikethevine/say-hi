@@ -185,9 +185,11 @@ the helpers they call; plus the issue and pull request templates, `CODEOWNERS`,
 with), `package.json`/`package-lock.json` (the pinned Markdown linters),
 `osv-scanner.toml` (the advisories against that lockfile Scorecard's
 Vulnerabilities check skips, each with its reason and an expiry),
-`actionlint.yaml` and `zizmor.yml` (the workflow linters' settings), and
+`actionlint.yaml` and `zizmor.yml` (the workflow linters' settings),
 `prettier-plugin-docs.mjs` (writes each doc's `## Contents` list, the
-settings table, and USAGE.md's commands as prettier formats them).
+settings table, and USAGE.md's commands as prettier formats them), and
+`typecheck/` (the pinned type checker the lint group runs over that plugin:
+its `package.json`, lockfile, and `tsconfig.json`).
 
 ## Your files
 

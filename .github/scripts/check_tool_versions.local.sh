@@ -21,9 +21,11 @@ sh|tests/go/go.mod|mvdan.cc/sh/v3 v\([0-9][0-9.]*\)|github:mvdan/sh|'
 # shellcheck disable=SC2034 # read by check_tool_versions.sh
 CI_IMAGE_GLOBS='tests/dockerfiles/*.Dockerfile'
 
-# The Markdown tools' npm manifest; nothing else here has one.
+# The Markdown tools' npm manifest, and the type checker's, whose node types
+# stay at the node major ci.yml sets up; nothing else here has one.
 # shellcheck disable=SC2034 # read by check_tool_versions.sh
-CI_MANIFESTS='npm|.github/package.json'
+CI_MANIFESTS='npm|.github/package.json
+npm|.github/typecheck/package.json|@types/node@major'
 
 # Files that run a digest-pinned image outside a Dockerfile. The digest
 # section cannot read them, so each digest must be one of the tests/dockerfiles
@@ -33,7 +35,7 @@ _HI_IMAGE_FILES='packaging/mkrepo.sh'
 # The floors (and fish's ceiling) the docker `ignore:` rules in
 # .github/dependabot.yml hold still: each must still be a fixture pin, and
 # each ignore must still protect one of these.
-_HI_FLOOR_PINS='bash:3.2 zshusers/zsh:5.5.1 ohmyfish/fish:3.3.1 ubuntu:22.04 ubuntu:24.04 ubuntu:26.04'
+_HI_FLOOR_PINS='bash:3.2 zshusers/zsh:5.5.1 ohmyfish/fish:3.3.1 ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 rockylinux/rockylinux:8 opensuse/leap:16.0'
 
 function ci_local_checks() {
   local pins ignores f refs ref hex floor image pinned
