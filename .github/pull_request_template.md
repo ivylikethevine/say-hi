@@ -35,3 +35,4 @@ AI usage is allowed on this project, but "[agent] said _______" is not a valid e
 
 - [ ] (If applicable) This code was written with generative AI.
 - [ ] **(If yes to above)** I have reviewed, understood, and stand behind this code as if it were entirely hand written.
+- [ ] (If applicable) Agent settings (`.claude/settings.json`) were changed because ____________.
