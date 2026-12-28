@@ -330,8 +330,18 @@ jobs:
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          # audit until this job has an allowlist taken from its audit runs
-          egress-policy: audit
+          egress-policy: block
+          # Off this job's audit logs: the checkout, the cache receiver, and
+          # what setup-shells' `apt-get update` and install reach. An arm
+          # image takes its packages, security updates included, from
+          # ports.ubuntu.com on port 80, where test-ubuntu's amd64 image
+          # takes the archive mirrors.
+          allowed-endpoints: >
+            github.com:443
+            results-receiver.actions.githubusercontent.com:443
+            ports.ubuntu.com:80
+            esm.ubuntu.com:443
+            motd.ubuntu.com:443
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
