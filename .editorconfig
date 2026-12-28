@@ -21,6 +21,10 @@ indent_size = 4
 [{*.go,go.mod}]
 indent_style = tab
 
+# make reads a recipe line by its leading tab
+[{Makefile,*.mk}]
+indent_style = tab
+
 # plan-scan is kept byte for byte with copies elsewhere whose style indents case
 # branches
 [plan-scan]

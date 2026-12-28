@@ -3,8 +3,9 @@
 # root of the tree they scan.
 #
 # An allow list entry pins a path AND the exact value, so a real secret later
-# pasted into the same file still fails. Add one only with a comment saying
-# what the value is.
+# pasted into the same file still fails, and names its rule in `targetRules`:
+# without one, gitleaks 8.30 skips the whole file its `paths` match. Add one
+# only with a comment saying what the value is.
 
 [extend]
 useDefault = true

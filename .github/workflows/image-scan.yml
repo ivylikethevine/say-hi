@@ -44,18 +44,19 @@ jobs:
       contents: read
       issues: write # open, refresh or close the tracking issue
     steps:
-      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      # Off this job's audit logs: the pinned images' registries (Docker Hub
+      # serves its layers from CloudFront or S3), and trivy's database and
+      # version check. The release hosts serve the trivy binary on a
+      # setup-tools cache miss, which a warm-cache audit log never shows.
+      # ghcr.io and the host its layers come from are where trivy fetches its
+      # database when mirror.gcr.io fails, which no log of a run with a healthy
+      # mirror shows either. A rotating
+      # run-actions-N-azure-*.actions.githubusercontent.com host also appeared
+      # in say-hi; no fixed row covers it, and this job is advisory.
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: block
           disable-sudo: true
-          # Off this job's own audit log: the pinned images' registries, and
-          # trivy's database and version check. The release hosts serve the
-          # trivy binary on a setup-tools cache miss, which a warm-cache audit
-          # log never shows. ghcr.io and the host its layers come from are
-          # where trivy fetches its database when mirror.gcr.io fails, which
-          # no log of a run with a healthy mirror shows either. A rotating
-          # run-actions-N-azure-*.actions.githubusercontent.com host also
-          # appeared; no fixed row covers it, and this job is advisory.
           allowed-endpoints: >
             github.com:443
             api.github.com:443
@@ -65,6 +66,7 @@ jobs:
             index.docker.io:443
             auth.docker.io:443
             production.cloudfront.docker.com:443
+            docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
             mirror.gcr.io:443
             ghcr.io:443
             pkg-containers.githubusercontent.com:443

@@ -4,12 +4,12 @@
   "license": "MIT",
   "description": "Pins CI's Markdown tools (markdownlint-cli2, prettier) and their dependency tree with a lockfile, for `npm ci --prefix .github`.",
   "devDependencies": {
-    "markdownlint-cli2": "0.24.2",
+    "markdownlint-cli2": "0.25.0",
     "prettier": "3.10.3"
   },
   "overrides": {
     "katex": "0.19.1",
-    "markdown-it": "15.0.3",
+    "markdown-it": "15.2.0",
     "smol-toml": "1.9.1"
   }
 }
