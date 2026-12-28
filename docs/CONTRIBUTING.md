@@ -207,9 +207,9 @@ These are constraints the tree enforces, not requests:
 - **Every workflow job starts with `step-security/harden-runner`**
   (`lint_workflows.sh` rule 6) and sets `timeout-minutes`. Its
   `egress-policy` is `block`, with an allowlist taken from a real run's audit
-  log, on every Ubuntu x64 job and on CI's macOS and Windows jobs. It is
-  `audit` on arm64 Linux and `release.yml`'s `brew` until each has its own
-  allowlist; on `link-check.yml`, whose job is reaching any URL; and on the
+  log, on every Ubuntu job and on CI's macOS and Windows jobs. It is
+  `audit` on `release.yml`'s `brew` until it has its own allowlist; on
+  `link-check.yml`, whose job is reaching any URL; and on the
   Windows WSL job, where `block` hangs the distribution's own connections.
   Windows arm64 has no agent. Beside it:
   third-party actions pinned to a full SHA with a
