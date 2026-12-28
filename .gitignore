@@ -32,6 +32,14 @@ CLAUDE.local.md
 /.claude/skills
 /.claude/workflows
 /.claude/.cc-writes
+# the device alone: where one of these is a real folder, its files are the
+# repository's own
+!/.claude/agents/
+!/.claude/commands/
+!/.claude/hooks/
+!/.claude/output-styles/
+!/.claude/skills/
+!/.claude/workflows/
 # .claude/settings.json too: where it is tracked the ignore changes nothing,
 # and where it is not the device would show as untracked
 /.claude/settings.json
